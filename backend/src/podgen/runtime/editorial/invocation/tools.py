@@ -13,7 +13,7 @@ from podgen.persistence.private_journal.contracts import operation_id
 from podgen.runtime.editorial.attempts import MaterialPending
 from podgen.runtime.models import reading_view
 from podgen.runtime.models.read_navigation import unknown_reference
-from podgen.writing.revision.document import TOOLS as SCRIPT_TOOLS
+from podgen.writing.revision.session import SESSION_TOOLS as SCRIPT_TOOLS
 
 
 def execute_tool(journal, root, corpus, contract, call, index, step, guard, history, *, editor=None):
@@ -30,7 +30,8 @@ def execute_tool(journal, root, corpus, contract, call, index, step, guard, hist
             raise Conflict("source_tool_call_changed")
         projection = getattr(corpus, "model_result", None)
         visible, _ = reading_view.project(data["name"], data["result"], index, page_size)
-        return projection(data["name"], visible) if projection else visible
+        result = projection(data["name"], visible) if projection else visible
+        return editor.feedback(data["name"], result) if editor is not None else result
     try:
         arguments = load_unique_json(call["arguments"])
     except ValueError:
@@ -80,16 +81,17 @@ def execute_tool(journal, root, corpus, contract, call, index, step, guard, hist
         else:
             if editor is not None and call["name"] in SCRIPT_TOOLS:
                 guard()
-                return publish_result(
+                result = publish_result(
                     journal,
                     root,
                     corpus,
                     data,
-                    editor.execute(call["name"], arguments),
+                    editor.execute(call["name"], arguments, turn=turn),
                     history,
                     record_call=not intents,
                     page_size=page_size,
                 )
+                return editor.feedback(call["name"], result)
             execute = corpus.execute
             if intents or not durable_intent:
                 guarded = getattr(corpus, "execute_guarded", None)

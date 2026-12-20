@@ -10,8 +10,12 @@ For each edited range_id return the complete replacement utterances in order, in
 A text target with reply_to covers a reply opening. Change it only to repair a dependency broken by your direct edit to that zero-based preceding turn or by replacing a sequence containing it. An insertion or another conditional reply edit cannot authorize it. Leave a reply that still works untouched.
 {{endsection}}
 
+{{section finish_edits}}
+In the repair phase, change only what the assigned problems and their joins require. After checking the results, call finish_edits once with the latest successful version. Wait for its result before returning your final version. The corrected text will be locked. Follow any new assignment in the result.
+{{endsection}}
+
 {{section shortfall}}
-First apply the required edits together, then check words_to_minimum in the last tool result. If there are no tasks, use the initial shortfall. If still short, use the sources to develop a different underexplained event or consequence. Check the joins and word count. The accepted editorial decisions supersede the starting outline. Leave deliberate cuts in place. The minimum is sufficient. Approach target_words only when the material earns the time. If nothing useful remains, finish short instead of padding or inventing.
+The corrected script is short. Use words_missing as a rough guide, never a quota. Look in the sources for an event or consequence the listener still needs to understand. Insert a self-contained passage where it changes how the next moment lands. Only insert_text and read_script can affect or inspect the script now. Read the join. Respect the accepted decisions and cuts. Leave the script short if the only options are recap, extra specifications, or unsupported material.
 {{endsection}}
 
 {{section constraint}}

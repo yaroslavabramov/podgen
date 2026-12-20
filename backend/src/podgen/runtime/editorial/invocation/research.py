@@ -144,6 +144,8 @@ class ResearchContext:
             payload["current_script"] = dict(
                 version=editor.version, tool="read_script", first_index=None, last_index=None
             )
+        if editor is not None and (handoff := editor.continuation()):
+            payload["finished_edits"] = handoff
         return deepcopy(commission if commission is not None else self.original["input"]) + [
             dict(
                 role="user",
@@ -469,7 +471,9 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
             original_record=original_record,
             first=first,
         )
-    contract, editor = edits.prepare(journal, root, task, contract, metadata=history.result_metadata)
+    contract, editor = edits.prepare(
+        journal, root, task, contract, manifest_snapshot, metadata=history.result_metadata
+    )
     execution_contract = dict(
         contract, definitions=role_definitions(contract, root["stage"], profile.provider)
     )

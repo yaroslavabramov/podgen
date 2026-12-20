@@ -10,7 +10,7 @@ Solve each required `problem`. The `action` proposes a remedy. Judge `preserve` 
 
 {{include:spoken-detail.md|rstrip}}
 
-When asked to thin a passage, keep the action that explains the decision or reaction. Let the passage get shorter. Do not replace cut details with other figures{{if format=dialogue}}, summarize the list or transfer it to another speaker{{else}} or summarize the same list{{endif}}. If more material is needed, develop a different underexplained moment within scope. Check later echoes against your changes.
+When asked to thin a passage, keep the action that explains the decision or reaction. Let the passage get shorter. Do not replace cut details with other figures{{if format=dialogue}}, summarize the list or transfer it to another speaker{{else}} or summarize the same list{{endif}}. Check later echoes against your changes.
 
 Keep the existing completion unless an assignment changes it. When rebuilding an ending, write the whole passage with its transition. The last line may change.
 
@@ -18,7 +18,7 @@ Keep the existing completion unless an assignment changes it. When rebuilding an
 
 ## What you may edit
 
-`revision_operation` alone defines permissions. Follow any explicit `constraint`. Read across each join and restore any necessary connection. Check the duration after cuts and additions.
+`revision_operation` alone defines permissions. Follow any explicit `constraint`. Read across each join and restore any necessary connection.
 
 {{if format=dialogue}}After cutting or changing a premise, read the resulting exchange without the old wording. Check what the rest of the turn and the other speaker's response take for granted. Keep a necessary supported cue or adapt the dependent words to what listeners actually hear. Preserve an independent contribution. Never restore a rejected claim to save a reaction.
 

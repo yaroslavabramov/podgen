@@ -7,7 +7,7 @@ from .. import author_plan
 FIELDS = ("authority", "main_question", "listener_promise", "route_summary", "unresolved_questions")
 
 
-def frame_view(plan, composition, *, scoped, mode):
+def frame_view(plan, composition, *, scoped, include_plan):
     starting = author_plan.story(plan) if plan else None
     if starting is not None and scoped:
         starting["authority"] = "revisable_authorial_decisions"
@@ -22,6 +22,6 @@ def frame_view(plan, composition, *, scoped, mode):
             {key: deepcopy(composition[key]) for key in FIELDS if key != "authority" and key in composition}
         )
     result["editorial_frame"] = frame
-    if mode == "structural" and starting is not None:
+    if include_plan and starting is not None:
         result["accepted_plan"] = starting
     return result

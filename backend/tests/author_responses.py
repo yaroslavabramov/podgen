@@ -20,7 +20,8 @@ def read_work(body, text):
 
 def script_calls(body, actions):
     calls = [
-        dict(type="tool_use", id=f"edit_{i}", name=name, input=args) for i, (name, args) in enumerate(actions)
+        dict(type="tool_use", id=f"edit_{body['metadata']['podgen_source_turn']}_{i}", name=name, input=args)
+        for i, (name, args) in enumerate(actions)
     ]
     return WireReply(
         json.dumps(

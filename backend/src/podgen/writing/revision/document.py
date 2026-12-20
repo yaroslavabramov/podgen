@@ -1,6 +1,5 @@
 """A private script per revision. Indices identify speech even after moves and insertions."""
 
-from podgen.writing.duration_views import word_count
 from podgen.writing.roles import WriteOutput
 
 from .buffers import deletion_buffer, replacement_separator_check
@@ -10,13 +9,12 @@ TOOLS = CHANGES | {"read_script"}
 
 
 class ScriptDocument:
-    def __init__(self, script, shortfall=None):
+    def __init__(self, script):
         self.rows = {i: dict(row) for i, row in enumerate(script["utterances"])}
         self.order = list(self.rows)
         self.next_index = len(self.order)
         self.version = 0
         self.speakers = {row["speaker"] for row in self.rows.values()}
-        self.minimum = (shortfall or {}).get("minimum_words")
 
     def script(self):
         return dict(utterances=[dict(self.rows[i]) for i in self.order])
@@ -111,14 +109,4 @@ class ScriptDocument:
         else:
             if name in CHANGES:
                 self.version += 1
-        words = word_count(self.script())
-        result.update(version=self.version, word_count=words)
-        if self.minimum is not None:
-            result["words_to_minimum"] = max(0, self.minimum - words)
-        return result
-
-    def replay(self, receipts):
-        for data in receipts:
-            if data["name"] in CHANGES and "error" not in data["result"]:
-                if self.execute(data["name"], data["arguments"]) != data["result"]:
-                    raise ValueError("script_edit_replay_mismatch")
+        return dict(result, version=self.version)

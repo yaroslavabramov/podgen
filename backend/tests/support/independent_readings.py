@@ -75,25 +75,31 @@ class ReadingProvider:
                         composition=composition,
                     )
                 else:
-                    if self.fill_shortfall and (gap := operation.get("shortfall")):
-                        rows = result["utterances"]
-                        remaining = gap["target_words"] - sum(len(row["text"].split()) for row in rows)
+                    phase = operation.get("phase")
+                    first = body["metadata"]["podgen_source_turn"] == "0"
+                    rows = result["utterances"]
+                    if first and phase != "expand":
+                        change = dict(index=0, quote=None, replacement=rows[0]["text"])
+                        return script_calls(body, [("replace_text", change)])
+                    receipt = (
+                        dict(version=0, **operation) if first else json.loads(body["input"][-1]["output"])
+                    )
+                    assert "error" not in receipt
+                    if phase == "repair" and receipt.get("updated") == 0:
+                        return script_calls(body, [("finish_edits", dict(version=receipt["version"]))])
+                    if self.fill_shortfall and (remaining := receipt.get("words_missing")):
+                        inserted = []
                         for index in range(0, remaining, 20):
                             text = f"Observation {index} in the chronology of the investigation. " * 3
-                            rows.append(
+                            inserted.append(
                                 dict(
                                     speaker=rows[0]["speaker"],
                                     text=" ".join(text.split()[: min(20, remaining - index)]),
                                 )
                             )
-                    if body["metadata"]["podgen_source_turn"] == "0":
-                        rows = result["utterances"]
-                        actions = [("replace_text", dict(index=0, quote=None, replacement=rows[0]["text"]))]
-                        if inserted := rows[len(data["script"]["utterances"]) :]:
-                            actions.append(("insert_text", dict(before_index=None, utterances=inserted)))
-                        return script_calls(body, actions)
-                    receipt = json.loads(body["input"][-1]["output"])
-                    assert "error" not in receipt
+                        return script_calls(
+                            body, [("insert_text", dict(before_index=None, utterances=inserted))]
+                        )
                     result = dict(version=receipt["version"], composition_update=composition)
         else:
             index = int(stage.rsplit("-", 1)[1]) if stage[-1].isdigit() else 0

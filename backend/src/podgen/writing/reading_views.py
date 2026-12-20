@@ -51,7 +51,9 @@ def reading_payload(
         genre=packet.assignment.genre or "podcast",
         output_language=materials.output_language,
     )
-    if stage in ("reader-review", "revise"):
+    operation = revision_operation or {}
+    phase = operation.get("phase")
+    if stage == "reader-review" or (stage == "revise" and not phase):
         payload["duration_context"] = duration_context(
             packet.assignment, script, include_requested=stage == "reader-review"
         )
@@ -100,6 +102,8 @@ def reading_payload(
         }
         selected.update(needed_labels)
         payload["assignment"] = assignment_view(packet)
+        if phase:
+            payload["assignment"].pop("duration", None)
         for field in ("format", "genre", "audience", "listener_profile"):
             outer = "audience" if field == "listener_profile" else field
             if payload["assignment"].get(field) == payload[outer]:
@@ -109,10 +113,12 @@ def reading_payload(
                 plan,
                 composition,
                 scoped="revision_scope" in readings["reader"],
-                mode=revision_operation["mode"] if revision_operation is not None else None,
+                # The full outline carries per-act timing and the original length strategy.
+                include_plan=operation.get("mode") == "structural" and not phase,
             )
         )
-        pace_acts(payload.get("accepted_plan"), payload["duration_context"])
+        if not phase:
+            pace_acts(payload.get("accepted_plan"), payload["duration_context"])
         if revision_operation is not None:
             payload["revision_operation"] = deepcopy(revision_operation)
             if revision_operation["mode"] == "structural":
@@ -132,7 +138,7 @@ def reading_payload(
         payload["revision_tasks"] = edit_assignment.tasks(
             readings,
             payload["support"],
-            timing_repair=bool(revision_operation and revision_operation.get("shortfall")),
+            timing_repair=phase == "expand",
         )
         attach_task_passages(payload, materials)
     if packet.contract != "research-editorial-input/1":

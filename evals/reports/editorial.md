@@ -918,6 +918,37 @@ searches and the revised length guidance limits cost comparisons.
 Whether expansion should wait for a separate decision after required
 repairs remains open. This version has no recording clearance.
 
+### Separating required repairs from extra material, 20 December
+
+Run `78945446` repeated only `revise-2` from `ca8838a2`. Same 3,800
+words, six assignments, eight accepted judgments, Opus profile, evidence
+and archived acquisition restriction. The first request omitted the
+duration, count and timed outline. The writer kept the editorial frame.
+The new tool locked the corrected version before revealing the shortfall.
+The writer could then insert passages and read the script. The server
+rejected a second close after the insertion. No manual edits, new
+reviews, synthesis or model overrides.
+
+Nine edits left 3,707 words. Given the 217-word gap, the writer inserted
+49 words about the Lancellotti brothers, read the join and finished.
+It made no source calls. The return scene kept its original 148 words.
+The insertion repeated the two-year search from the preceding paragraph.
+It also juxtaposed suspected help transporting the painting with acting
+alone during the theft. The supplied French passage distinguishes those
+events by two years. The insertion omitted that distinction.
+
+The resulting 3,756 words predict 25:51, 168 words below the 27-minute
+minimum. Splitting the work protected the earlier cut on this example.
+It did not deliver the requested length or a convincing addition.
+Whether to commission more material earlier remains open. The existing
+pre-audio stop still applies. No recording clearance.
+
+Nine calls in 53 seconds cost $0.553399. Of 629,884 input tokens, 556,176
+were cached. Output was 3,682 tokens. All nine provider requests matched
+an offline replay interrupted immediately after the repairs were locked.
+The final script matched byte for byte. Timing and cost also reflect
+the smaller initial request and absence of searches.
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.

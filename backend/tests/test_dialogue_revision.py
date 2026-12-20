@@ -174,8 +174,6 @@ def test_rewrite_guidance_follows_the_actual_offer_even_with_the_same_pinned_for
     readings["fact"]["revision_scope"]["scale"] = "whole_episode"
     whole = guidance(operation(before, readings))
     assert "reply_to" not in whole and "shortfall" not in whole
-    short = script_revision.operation(before, readings, 0, shortfall={"target_words": 100})
-    assert "target_words" in guidance(short)
 
 
 @pytest.mark.parametrize("sources", ["cards", "sources", "research"])

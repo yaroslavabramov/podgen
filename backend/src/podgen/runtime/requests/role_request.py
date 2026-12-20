@@ -183,9 +183,12 @@ def compile_reading_request(
         compile_body(body, stage, profile, reader_response_transport), stage, profile, source_tool_contract
     )
     if base_stage(stage) == "revise" and (inputs.get("revision_operation") or {}).get("mode") == "structural":
+        from podgen.writing.revision.session import offered_tools
         from podgen.writing.revision.tools import definitions
 
-        body["tools"] = [*body.get("tools", []), *(revision_tools or definitions(materials.speaker_labels))]
+        allowed = offered_tools(inputs["revision_operation"])
+        tools = revision_tools or definitions(materials.speaker_labels)
+        body["tools"] = [*body.get("tools", []), *(tool for tool in tools if tool["name"] in allowed)]
         body["tool_choice"] = "auto"
     return request(
         body,

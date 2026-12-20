@@ -406,7 +406,7 @@ def invoke_tools(gateway, root, profile, contract, *, limits, totals, guard, man
         allowed_choices.add("none")
     conversation = deepcopy(original["input"])
     history = model_turns.EventHistory(journal, root, original_record, prefix_receipts)
-    contract, editor = edits.prepare(journal, root, original, contract)
+    contract, editor = edits.prepare(journal, root, original, contract, manifest_snapshot)
 
     turns = ModelTurns(
         gateway,

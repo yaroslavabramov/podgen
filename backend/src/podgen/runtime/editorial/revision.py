@@ -90,7 +90,7 @@ def bound_schema(manifest, selection):
     if "terminal_cut" in selection:
         return deepcopy(manifest[terminal_cut.SCHEMA_KEY])
     result = deepcopy(manifest["revision_response_schemas"][selection["mode"]])
-    if "shortfall" not in selection and not any("reply_to" in target for target in selection["targets"]):
+    if not selection.get("timing_only") and not any("reply_to" in target for target in selection["targets"]):
         result.pop("description", None)
     if prompt_cache.from_manifest(manifest) is not None:
         return result
@@ -127,7 +127,10 @@ def model_operation(selection):
         ],
     )
     if "shortfall" in selection:
-        view["shortfall"] = deepcopy(selection["shortfall"])
+        view["phase"] = "expand" if selection["timing_only"] else "repair"
+        if selection["timing_only"]:
+            gap = selection["shortfall"]
+            view["words_missing"] = gap["minimum_words"] - gap["current_words"]
     if "terminal_cut" in selection:
         view["constraint"] = prompt_text("revision", "constraint")
     return view

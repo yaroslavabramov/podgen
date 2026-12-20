@@ -67,10 +67,13 @@ def test_short_solo_is_saved_and_only_the_approved_version_can_run(
         assert revisions[1]["revision_tasks"] == []
         for data in revisions:
             assert data["revision_operation"]["mode"] == "structural"
-            assert data["revision_operation"]["shortfall"]["target_words"] == shortfall["target_words"]
-            assert (
-                sum(a["suggested_words"] for a in data["accepted_plan"]["acts"]) == shortfall["target_words"]
-            )
+            assert "duration_context" not in data and "duration" not in data["assignment"]
+            assert "accepted_plan" not in data and "shortfall" not in data["revision_operation"]
+        assert revisions[0]["revision_operation"]["phase"] == "repair"
+        assert "words_missing" not in revisions[0]["revision_operation"]
+        expansion = revisions[1]["revision_operation"]
+        assert expansion["phase"] == "expand"
+        assert expansion["words_missing"] == shortfall["minimum_words"] - shortfall["current_words"]
 
         writing_id = UUID(journal.read()["progress"]["writing_run_id"])
         outcome = read_outcome(WritingJournal(native, project), writing_id)
