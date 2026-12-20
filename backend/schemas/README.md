@@ -6,9 +6,6 @@ An editorial packet describes one assignment and the documents that support it. 
 
 | Contract | Definition |
 | --- | --- |
-| Current shared dossier | [editorial-input.v2](editorial-input.v2.schema.json) |
-| Fixed-plan import | [accepted forms](fixed-editorial-input.current.schema.json), [v2](fixed-editorial-input.v2.schema.json) |
-| First-generation inputs | [shared v1](editorial-input.v1.schema.json), [example](editorial-input.v1.example.json), [fixed v1](fixed-editorial-input.v1.schema.json) |
 | Planning model responses | [plan](planning-output.current.schema.json), [plan review](plan-review-output.current.schema.json) |
 
 [Reusable cases](../../evals/editorial-inputs/) contain matching `shared.json` and `fixed-plan.json` files. A fixed plan includes the canonical digest of its shared input. The shared packet has no dependency on the fixed plan. The active run freezes its inputs, including their exact source references and bytes.
@@ -18,8 +15,6 @@ An editorial packet describes one assignment and the documents that support it. 
 For each `source_path`, supply an authorized runtime record or source representation in `source-map.json`. Staged documents must come from the same import scope. A primary source must be eligible for generation. The importer validates quoted text and exact half-open Unicode code-point offsets `[start,end)` against the underlying document. It also checks the scope and digest when binding a fixed plan.
 
 The [writing walkthrough](../WRITING-EVALUATION.md) shows how to import the bundled GPS dossier. For a new case, `editorial-source-import --file FILE --source-path PATH --scope SCOPE --purpose primary --out REF.json` registers one file. Use the same scope for related files and assign their actual purposes (`primary`, `brief`, `dossier` or `fixed_plan`). Map the packet's paths to the resulting references before running `editorial-import` or `fixed-editorial-import`.
-
-In v2, `card_id` stays stable across display-name changes. `narrative_excerpt_indices` optionally selects narrative passages from a card's complete `excerpts` list. Entries are unique, nonnegative, zero-based indices. Omission or an empty list selects no narrative excerpts; `null` and out-of-range indices are invalid. For production author requests pinned to `selected-card-excerpts/1`, selected cards supply **all** their stored source excerpts for drafting and revision. Planning roles keep their own selection. See [card identity](card-identity.md).
 
 ## Preview inputs
 

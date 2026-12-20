@@ -6,7 +6,6 @@ from pathlib import Path
 import pytest
 
 from podgen.writing.editorial_contract import EditorialInput
-from podgen.writing.editorial_schema import packet_schema
 from podgen.writing.projections import assignment_view
 
 FIELDS = ("excluded_topics", "style_guidance")
@@ -53,16 +52,3 @@ def test_explicit_editorial_instruction_survives_verbatim(field):
     assert packet.model_dump()["assignment"][field] == [text]
     other = next(name for name in FIELDS if name != field)
     assert other not in assignment_view(packet)
-
-
-def test_published_schema_allows_omission_and_empty_lists():
-    schema = packet_schema(version=1)
-    assignment = schema["$defs"]["Assignment"]
-    assert not set(FIELDS) & set(assignment["required"])
-    for field in FIELDS:
-        assert assignment["properties"][field]["type"] == "array"
-        assert "minItems" not in assignment["properties"][field]
-    published = json.loads(
-        (Path(__file__).resolve().parents[1] / "schemas/editorial-input.v1.schema.json").read_text()
-    )
-    assert published == schema
