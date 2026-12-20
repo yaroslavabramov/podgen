@@ -552,6 +552,45 @@ narrator to quantify his motives. Whether the summary alone prompts a
 spoken caveat remains untested. The plans differ across runs, so this
 comparison cannot isolate the effect of the shorter instructions.
 
+### Louvre clearance and the solo writer's input, 20 December
+
+Run `d5ae3996` at `573c1135` reused revision `13485d5d` and the two
+readings `d7dbb9e7` and `ea0b05a4`. Only the local edit and both final
+readings ran. All three first requests matched their previews apart from
+metadata. No overrides, manual edits or new research. Eight model calls
+cost $0.161989 in 118 seconds.
+
+The planner changed exactly the two authorized passages. A4 dropped the
+qualification about why the investigation failed. A6 compared Peruggia's
+words with the payment he expected. The attribution to Medeiros, the
+correction about Napoleon, the summary and all timings survived. The
+general editor reopened the relevant S60 passage, selected X1 and accepted
+without findings. The journal verified clearance for this exact plan.
+
+The independent reader flagged four recaps, all optional on the final
+reading. The writer receives the instructions to recap in A2, A3, A5
+and A6, with none of the four objections. In A5 the handover before
+arrest matters, but repeating the full chain from the letter adds little.
+In A1 the elapsed time adds a consequence that listeners need.
+
+The original and revision requests both say “Its explanation or reflection
+comes once, after the scenes that earn it.” This dates to `c29fd890`, which
+also increased scene density to address stretched long episodes. Five of
+six acts now direct the writer to draw a conclusion. That pattern predates
+the local edit. The wording may encourage routine recaps. Its effect has
+not been isolated. For a future comparison keep the scene guidance and
+make reflection conditional on what the audience still needs.
+
+Captured the draft request locally at the production request builder,
+with no writer call. It includes the six approved acts, X1 and 4,360
+suggested words. Against the archived `de1b376d` whole draft request,
+the instructions fell from 1,645 to 1,018 words. The schema, narrator,
+timing target and five craft examples match. The writer already has
+directions to omit recaps. Keep those instructions for now. The request
+still commissions the full episode in one response. The 4,145-word
+sequential draft above used a different delivery method. Neither spoken
+repetition nor achieved duration has been measured on this plan.
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.
