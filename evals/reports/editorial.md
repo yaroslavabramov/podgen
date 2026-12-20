@@ -504,6 +504,27 @@ case for testing whether an editor verifies a disputed passage before
 asking to remove it. The attribution is supported even if cutting the
 detail for pacing is reasonable.
 
+### Rechecking the retained Medeiros account, 20 December
+
+Run `d7dbb9e7` at `298641a8` ran only the general recheck on the saved
+Louvre revision `13485d5d`. It reused the first readings, materials and
+X1 from `de1b376d` with the same retired-field projection as `27c59dbd`.
+No overrides, manual edits or new research. The first request matched
+the preview apart from metadata. The model, instructions, tools and
+schema matched `27c59dbd`. Four calls took 86 seconds and cost $0.089423.
+
+The editor searched S60 first and opened the passage about the table
+and the later false-bottomed crate. It also opened S3 on the late arrival.
+It accepted G1 as solved differently, keeping the attributed account,
+and G2 as achieved after A4 fell from 3:45 to 2:30. No new findings.
+Keep the editor prompt unchanged. The revised plan both retained the
+detail and named the passage, so this run cannot isolate which helped.
+
+The editor again justified time by counting scenes. The arrest in A5
+and the handover in A6 were already in the original plan. The review
+did not explain what new material earned the extra time in those acts.
+The independent qualification recheck remains open.
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.
