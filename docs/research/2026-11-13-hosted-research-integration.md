@@ -12,30 +12,6 @@ New commissions use `hosted-research-manifest/2`. The full assignment stays in t
 
 The November longitude trial used `deep-research-preview-04-2026`, REST `v1beta/interactions`, API revision `2026-05-20`, background execution and provider-side storage. The actual submitted input was compared byte for byte with the prepared request. These identifiers describe that recorded run.
 
-## CLI
-
-In an installed backend environment, supply an existing project, actor, object-store root and `PODGEN_DATABASE_URL`. Use the same identifiers across steps. Backend setup
-
-```sh
-python -m podgen.hosted_research_cli \
-  --project PROJECT_UUID --actor ACTOR_UUID --run-id RUN_UUID \
-  --objects OBJECT_STORE --env-file .env \
-  prepare --config research.json --export-dir EXPORT
-```
-
-`prepare` stores the configuration, complete request and hash locally. Commands with the same global arguments include the following.
-
-```text
-approve --request-hash HASH --reason REASON --accept-variable-provider-cost --export-dir EXPORT
-resume --export-dir EXPORT
-export --export-dir EXPORT
-cancel --export-dir EXPORT
-reprocess --export-dir EXPORT
-acquire-sources --source-config sources.json --export-dir EXPORT
-```
-
-`approve` authorizes one submission of the exact request at variable provider cost. `resume` then submits it or advances the known job. Each invocation can be interrupted between provider exchanges. `cancel` addresses the known job. `reprocess` parses the archived completed response without network access. Run `export` to inspect status, manifest, complete request and available results. The provider controls its internal research budget. [Provider documentation](https://ai.google.dev/gemini-api/docs/deep-research)
-
 ## Recovery and accounting
 
 The journal records an intent before POST and retains the complete received response and HTTP metadata. If submission may have reached the provider and the job ID is unknown, the state becomes `outcome_unknown`. A failed GET leaves the known job intact for the next resume. The runtime distinguishes failed, cancelled, incomplete, action-required and continuation-required responses. An unparsable completed job retains the raw response and `result_processing_required` for local recovery.

@@ -2,7 +2,7 @@
 
 Dated research note. It records what was known on that date and is not kept up to date.
 
-This research note defines the listening protocol for the Russian documentary fixtures. It describes the candidates and proposed sample sizes on 12 November 2026. A protocol alone does not report a winner. The fixture manifest pins the scripts and exact excerpts by checksum. [Evaluation fixtures](../../evals/audio/fixtures/ru-documentary-v1/manifest.json) · Source episodes
+This research note defines the listening protocol for the Russian documentary fixtures. It describes the candidates and proposed sample sizes on 12 November 2026. A protocol alone does not report a winner. The fixtures it used were removed with the comparison tooling and remain in git history.
 
 ## What the listener is judging
 

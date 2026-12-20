@@ -290,39 +290,3 @@ async def test_package_text_evidence_can_use_external_representation_without_pac
         *scope, ArtifactPackage.model_validate(raw), tmp_path, producer=producer
     )
     assert result[0].payload["exact_text"] == ARTICLE
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("changed", [False, True])
-async def test_reprocess_preserves_source_identity_unless_metadata_changes(repo, scope, producer, changed):
-    from podgen.domain.acquisition import ReExtractionRequest
-    from podgen.sources.acquisition.reprocess import reprocess_source
-
-    request, _ = setup(repo, scope, producer)
-
-    class First:
-        async def extract(self, *args, **kwargs):
-            return ExtractedDocument(
-                ARTICLE, "synthetic-metadata", "1", title="Original title", published_date="2026-01-02"
-            )
-
-    first = await service.acquire_source(repo, scope[0], request, fetcher=Fetcher(), extractors=First())
-    source = first.sources[0].source_revision_ref
-
-    class Second:
-        async def extract(self, *args, **kwargs):
-            return ExtractedDocument(
-                ARTICLE, "synthetic-metadata", "1", title="Corrected title" if changed else "Original title"
-            )
-
-    command = ReExtractionRequest(
-        operation_id=uuid4(),
-        source_revision_ref=source,
-        profile_ref=request.profile_ref,
-        reason="Synthetic metadata recheck",
-    )
-    second = await reprocess_source(repo, scope[0], command, extractors=Second())
-    result = repo.get(scope[0], second.sources[0].source_revision_ref)
-    assert (result.ref != source) == changed
-    assert result.payload["title"] == ("Corrected title" if changed else "Original title")
-    assert result.payload["published_at"]["value"] == "2026-01-02"

@@ -42,6 +42,6 @@ PostgreSQL records the exact inputs, decisions and provider receipts behind a ru
 - [Working prompts for the editorial roles](backend/src/podgen/writing/prompts/current/)
 - [Writing evaluations and recovery](backend/WRITING-EVALUATION.md)
 - [Data contracts and cross-language validation](contracts/README.md)
-- [Evaluation cases, listening materials and operator tools](evals/README.md)
+- [Evaluation reports and operator tools](evals/README.md)
 
 The documentation is in English. Recorded scripts, editorial evidence and source quotations keep their original languages and wording.

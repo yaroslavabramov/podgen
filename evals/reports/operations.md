@@ -203,7 +203,7 @@ the same transaction. Of 1,373 standalone membership reads, 350 acquired a share
 lock. These counts overlap other categories. Matching SQL alone does not prove
 that two permission decisions are interchangeable.
 
-After successive handoffs, [resume](../../backend/src/podgen/runtime/editorial/technical_recovery.py)
+After successive handoffs, resume
 refreshed 2, 4, 6 and 8 existing input sets. Refresh alone took 44, 88, 134 and
 180 statements. All 46 resource insertion batches during refresh matched earlier
 SQL and parameters. The freshness check

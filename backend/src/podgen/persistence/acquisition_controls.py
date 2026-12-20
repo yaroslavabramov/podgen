@@ -54,7 +54,6 @@ def prepare(repo, tx, project, batch, bodies, rows, controls):
         }
     )
     required = []
-    reprocess_sources = {}
     for binding in bindings:
         if not isinstance(binding, JournalBinding):
             raise ContractError("acquisition_journal_binding_invalid")
@@ -68,26 +67,16 @@ def prepare(repo, tx, project, batch, bodies, rows, controls):
         command = request["payload"]
         if command.get("operation_id") != str(binding.operation_id):
             raise ContractError("acquisition_request_owner_mismatch")
-        if "rights" in command:
-            required.extend(
-                ArtifactRef.model_validate(command["rights"][field])
-                for field in ("storage_policy_ref", "publication_policy_ref")
-            )
-        elif "source_revision_ref" in command:
-            ref = ArtifactRef.model_validate(command["source_revision_ref"])
-            required.append(ref)
-            row = repo._resolve(tx, project, ref)
-            reprocess_sources[binding.operation_id] = row["payload"]
-        else:
+        if "rights" not in command:
             raise ContractError("acquisition_request_contract_invalid")
+        required.extend(
+            ArtifactRef.model_validate(command["rights"][field])
+            for field in ("storage_policy_ref", "publication_policy_ref")
+        )
         if binding.stage == "extracted":
             payload = bodies[next(node.key for node in batch.runtimes if node.journal == binding)]
             original = RuntimeRef.model_validate(payload["original_ref"])
             expected = JournalBinding(binding.operation_id, "original", binding.role).reference()
-            if "source_revision_ref" in command:
-                expected = RuntimeRef.model_validate(
-                    reprocess_sources[binding.operation_id]["acquisition_record_ref"]
-                )
             if original != expected:
                 raise ContractError("acquisition_journal_parent_mismatch")
             parent = rows.get(original.record_id)

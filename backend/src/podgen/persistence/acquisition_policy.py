@@ -1,6 +1,6 @@
 """Derive document inputs and storage relations from validated acquisition models."""
 
-from podgen.domain.acquisition import AcquisitionRequest, AcquisitionResult, ReExtractionRequest
+from podgen.domain.acquisition import AcquisitionRequest, AcquisitionResult
 from podgen.domain.contracts.common import ArtifactRef, BlobRef
 from podgen.domain.errors import ContractError
 from podgen.domain.references import walk_values
@@ -20,10 +20,6 @@ SOURCE = "source-document/2"
 def request_inputs(request):
     if request.profile_ref.kind != "ProcessingProfile":
         raise ContractError("acquisition_profile_kind_mismatch")
-    if isinstance(request, ReExtractionRequest):
-        if request.source_revision_ref.kind != "SourceRevision":
-            raise ContractError("acquisition_source_kind_mismatch")
-        return [request.profile_ref, request.source_revision_ref]
     policies = request.rights.storage_policy_ref, request.rights.publication_policy_ref
     if any(ref.kind != "Policy" for ref in policies):
         raise ContractError("acquisition_policy_kind_mismatch")
@@ -35,7 +31,7 @@ def references(binding, ref, payload):
     if ref != binding.reference():
         raise ContractError("acquisition_journal_identity_mismatch")
     value = validate(binding, payload)
-    if isinstance(value, (AcquisitionRequest, ReExtractionRequest)):
+    if isinstance(value, AcquisitionRequest):
         inputs = request_inputs(value)
         return inputs, inputs[1:]
     if isinstance(value, (OriginalReceipt, ExtractedReceipt)):

@@ -10,7 +10,6 @@ from podgen.domain.acquisition import (
     AcquiredSource,
     AcquisitionRequest,
     AcquisitionResult,
-    ReExtractionRequest,
 )
 from podgen.domain.contracts.common import BlobRef, Contract, RuntimeRef, Text
 from podgen.domain.errors import ContractError
@@ -93,11 +92,7 @@ def validate(binding, payload):
     )
     try:
         if binding.stage == "request":
-            model = (
-                ReExtractionRequest
-                if payload.get("contract") == "source-reextraction-request/1"
-                else AcquisitionRequest
-            )
+            model = AcquisitionRequest
         else:
             model = models[binding.stage]
         value = model.model_validate(payload)

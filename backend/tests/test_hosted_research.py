@@ -1,5 +1,4 @@
 import json
-from uuid import uuid4
 
 import pytest
 
@@ -199,62 +198,6 @@ def test_interrupted_export_binding_can_be_retried(monkeypatch, tmp_path):
     monkeypatch.setattr(module.os, "link", original)
     export(journal, tmp_path / "export")
     assert json.loads((tmp_path / "export/binding.json").read_text())["run_id"] == str(journal.run_id)
-
-
-def test_report_source_acquisition_is_resumable_and_not_evidence(monkeypatch):
-    import asyncio
-
-    from podgen.domain.acquisition import AcquisitionResult
-    from podgen.research.hosted.sources import SourceSelection, acquire_report_sources
-
-    journal, _ = ready(monkeypatch)
-    provider = Provider(
-        response(
-            "completed",
-            steps=[
-                dict(
-                    type="model_output",
-                    content=[dict(type="text", text="https://example.org/one https://example.org/two")],
-                )
-            ],
-        )
-    )
-    advance(journal, provider)
-    ref = dict(kind="Policy", artifact_id=uuid4(), revision_id=uuid4())
-    selection = SourceSelection(
-        operation_id=uuid4(),
-        profile_ref={**ref, "kind": "ProcessingProfile"},
-        rights=dict(access_class="public_web", storage_policy_ref=ref, publication_policy_ref=ref),
-    )
-    calls = []
-
-    async def acquire(repo, project, request):
-        calls.append(request.url)
-        if request.url.endswith("two") and len(calls) == 2:
-            raise RuntimeError("process stopped")
-        return AcquisitionResult(
-            acquisition_record_ref=journal.ref("unused"),
-            sources=[],
-            status="failed",
-            diagnostics=["unavailable fixture"],
-        )
-
-    with pytest.raises(RuntimeError):
-        asyncio.run(acquire_report_sources(journal, selection, acquire=acquire))
-    result = asyncio.run(acquire_report_sources(journal, selection, acquire=acquire))
-    assert calls == ["https://example.org/one", "https://example.org/two", "https://example.org/two"]
-    assert all(row["evidence_status"] == "no_exact_citation_binding" for row in result["sources"])
-    assert all(row["acquisition"]["status"] == "failed" for row in result["sources"])
-    assert asyncio.run(acquire_report_sources(journal, selection, acquire=acquire)) == result
-    assert len(calls) == 3
-    with pytest.raises(ContractError, match="not_in_report"):
-        asyncio.run(
-            acquire_report_sources(
-                journal,
-                selection.model_copy(update={"urls": ["https://example.org/invented"]}),
-                acquire=acquire,
-            )
-        )
 
 
 def test_cross_block_and_out_of_range_annotation_offsets_stay_unvalidated():

@@ -16,4 +16,4 @@ Both reviewers accepted the same final script in each case. The fixture manifest
 | Apollo 13 | [Outcome](apollo13-air/review-outcome.json) · [Listener's review](apollo13-air/reader-review-2.json) · [Factual review](apollo13-air/fact-review-2.json) |
 | Rain and soil | [Outcome](rain-soil/review-outcome.json) · [Listener's review](rain-soil/reader-review-1.json) · [Factual review](rain-soil/fact-review-1.json) |
 
-[Run IDs, hashes and recorded usage](verification.json) · [Listening fixtures](../../audio/README.md)
+[Run IDs, hashes and recorded usage](verification.json) · Listening fixtures

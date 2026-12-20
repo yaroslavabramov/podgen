@@ -45,15 +45,6 @@ class AcquisitionRequest(Contract):
     language: Text = "und"
 
 
-class ReExtractionRequest(Contract):
-    contract: Literal["source-reextraction-request/1"] = "source-reextraction-request/1"
-    operation_id: UUID
-    source_revision_ref: ArtifactRef
-    profile_ref: ArtifactRef
-    reason: Text
-    language: Text | None = None
-
-
 class AcquiredSource(Contract):
     source_revision_ref: ArtifactRef
     representation_refs: list[ArtifactRef]

@@ -10,7 +10,6 @@ from podgen.audio.assembly.pcm import read
 from podgen.audio.http import HttpReceipt
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.domain.errors import ContractError
-from podgen.runtime.evaluation.audio.local_replacement.export import export_master
 from podgen.runtime.recording.exchange_history import attempts
 from podgen.runtime.recording.local_replacement.apply import apply
 from podgen.runtime.recording.local_replacement.approval import approve
@@ -136,9 +135,6 @@ def test_apply_preserves_outside_pcm_and_shifts_timeline_then_repairs_new_group(
             assert after["start_frame"] == before["start_frame"] + edit["delta_frames"]
     assert not any(a <= word["start_frame"] < edit["new_end_frame"] for word in timeline["word_segments"])
     assert len(result["joins"]) == 2 and not result["splice_proof"]["global_normalization"]
-    export_master(j, ref.model_dump(mode="json"), tmp_path)
-    page = (tmp_path / "index.html").read_text()
-    assert page.index("replacement-1-context.wav") < page.index("<details>") < page.index("join-1-start.wav")
     follow = config.model_copy(
         update=dict(
             proposal_id=uuid4(),
