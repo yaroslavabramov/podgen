@@ -2,7 +2,7 @@ from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import uuid5
 
-from pydantic import AfterValidator, Field, StringConstraints, field_validator, model_validator
+from pydantic import AfterValidator, Field, StringConstraints, model_validator
 
 from podgen.domain.contracts.common import UUID, ArtifactRef, Contract, PositiveInt, RuntimeRef
 from podgen.domain.errors import RunFailure as RunFailure
@@ -75,15 +75,6 @@ class WritingRunCommand(Contract):
             and value.get("initial_script_ref") is None
         ):
             value = {**value, "plan_mode": "own-plan"}
-        return value
-
-    @field_validator("author_ref", mode="before")
-    @classmethod
-    def restore_staging_selector(cls, value):
-        if isinstance(value, dict) and value.get("selector") == "staged-author":
-            if set(value) != {"selector", "record_id"}:
-                raise ValueError("invalid_staged_author_selector")
-            return RuntimeRef(record_kind="user_input", record_id=value["record_id"])
         return value
 
     @model_validator(mode="after")

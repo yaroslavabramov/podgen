@@ -54,24 +54,6 @@ def narrative_decisions(plan):
     return result
 
 
-def story_intent(plan):
-    if plan is None or plan.get("plan") is None:
-        raise ContractError("writing_plan_required")
-    body = plan["plan"]
-    return dict(
-        answer=body["ending"].get("answer_to_deliver", body["working_answer"]),
-        qualifications=deepcopy(body["ending"].get("qualifications", [])),
-        steps=[
-            dict(
-                question=act["listener_question"],
-                change=act["intended_change_in_understanding"],
-                transition=deepcopy(act["transitions"]),
-            )
-            for act in body["acts"]
-        ],
-    )
-
-
 def editorial_frame(plan):
     if plan is None or plan.get("plan") is None:
         raise ContractError("writing_plan_required")

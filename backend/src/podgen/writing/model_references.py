@@ -121,10 +121,6 @@ def run_references(materials, manifest):
     return actual
 
 
-def context_references(context):
-    return ModelReferences.restore(context[CATALOG_KEY]) if CATALOG_KEY in context else None
-
-
 def bind_schema(schema, references):
     if references is None:
         return schema
