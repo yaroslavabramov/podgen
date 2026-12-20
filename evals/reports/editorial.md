@@ -639,6 +639,50 @@ on paper. The earlier first plan used different instructions, schema
 and tools, so this comparison cannot isolate the wording. No review or
 draft ran. This does not replace the approved plan.
 
+### Full review of the seven-act Louvre plan, 20 December
+
+Run `1bfe162a` at `413dfce0` restored the eleven saved planner replies
+from `01a4c5fe` locally. Each request matched apart from run metadata.
+The restored plan was byte-identical. The normal planning workflow then
+ran through clearance with the same fixed corpus, including X1. No prompt
+overrides, manual edits, new research, draft or audio. The eight live
+editorial stages took 8:59 and cost $0.595098 across 24 calls.
+
+The general editor caught a jump from the autumn police visit back to
+the August newspaper story and an unsupported promise to explain Italy's
+motives. The independent reading flagged a redundant reminder of the
+portrait's earlier fame. The planner marked the time shift, documented
+the return order of 16 December separately from the handover on the 21st
+and kept the film and empty-wall scenes while dropping the reminder.
+The second general review accepted both repairs. The independent reading
+found a repeated time cue. A local edit changed exactly its three
+authorized fields. Both final readings had zero findings. Clearance
+binds plan `d12d299a954a` and X1. The separate theft is still signalled
+before the statuettes appear and described again during that act.
+Spoken repetition and the estimated 28:15–31:45 remain untested.
+
+Compared with `de1b376d` on 18 December, counting each stage's assembled
+system instruction once, in whitespace-separated words:
+
+| Stage | 18 Dec | 20 Dec |
+| --- | ---: | ---: |
+| Initial plan | 1,992 | 1,071 |
+| General review | 2,195 | 916 |
+| Independent reading, each of three | 219 | 175 |
+| Full revision | 1,972 | 1,111 |
+| General recheck, each of two | 2,217 | 1,022 |
+| Local revision | 83 | 78 |
+| All nine stages | 11,333 | 5,745 |
+
+Instruction words fell 49.3%. Including inputs, tools and schemas,
+first calls totalled 99,484 → 97,559 input tokens (−1.9%). Including
+all model turns and cached input, 43 → 35 calls used 1,531,157 →
+1,486,837 tokens (−2.9%). Editorial stages alone used 973,641 →
+933,871 (−4.1%). Excluded a pre-send budget rejection on 18 December.
+The new first plan was 12.6% longer in compact JSON. The plans,
+review notes, retrieved passages and call counts differed, so these
+totals do not isolate the effect of shortening the instructions.
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.
