@@ -14,7 +14,7 @@ from podgen.domain.source_tools import RESEARCH_TOOLS
 from podgen.runtime.editorial.accounting import incoming
 from podgen.runtime.editorial.attempts import continuation
 from podgen.runtime.editorial.invocation import edits, sections
-from podgen.runtime.editorial.invocation.research import invoke, parse_tool_calls
+from podgen.runtime.editorial.invocation.research import append_response, invoke, parse_tool_calls
 from podgen.runtime.editorial.invocation.tools import execute_tool
 from podgen.runtime.editorial.invocation.turns import ModelTurns
 from podgen.runtime.models import provider_contracts, reader_transport
@@ -441,6 +441,12 @@ def invoke_tools(gateway, root, profile, contract, *, limits, totals, guard, man
             gateway._fail(root, "tool_call_after_tools_closed", status="validation_failed")
         if not calls:
             text = gateway._output_text(root, response)
+            if index + 1 < contract["max_model_turns"] and (
+                followup := edits.followup(editor, root["stage"], text, conversation)
+            ):
+                append_response(conversation, response, profile.provider)
+                conversation.append(followup)
+                continue
             return text, turns.finish()
         if call_index + len(calls) > contract["max_tool_calls"]:
             gateway._fail(root, "source_tool_call_limit_exceeded", status="validation_failed")

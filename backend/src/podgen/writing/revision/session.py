@@ -44,11 +44,13 @@ class RevisionSession:
         return result
 
     def continuation(self):
-        if self.closed_turn is not None:
-            return self.feedback(FINISH, dict(words_missing=self.remaining()))
-        return None
+        if self.minimum is None or self.repair_pending:
+            return None
+        return self.feedback(FINISH, dict(version=self.version, words_missing=self.remaining()))
 
     def execute(self, name, arguments, *, turn):
+        if self.minimum is not None and not self.repair_pending:
+            return self._expand(name, arguments, turn)
         if name == FINISH:
             if not self.repair_pending:
                 return dict(error="repairs_closed", version=self.version)
@@ -59,13 +61,19 @@ class RevisionSession:
             self.repair_pending = False
             self.closed_turn = turn
             return dict(version=self.version, words_missing=self.remaining())
-        if self.minimum is not None and not self.repair_pending and name in CHANGES:
-            if self.closed_turn == turn or name != "insert_text" or not self.remaining():
-                return dict(error="script_edit_not_permitted", version=self.version)
         result = self.document.execute(name, arguments)
         if self.minimum is None:
             result["word_count"] = word_count(self.script())
         return result
+
+    def _expand(self, name, arguments, turn):
+        missing = self.remaining()
+        if name == FINISH:
+            return dict(error="repairs_closed", version=self.version, words_missing=missing)
+        if name in CHANGES and (self.closed_turn == turn or name != "insert_text" or not missing):
+            return dict(error="script_edit_not_permitted", version=self.version, words_missing=missing)
+        result = self.document.execute(name, arguments)
+        return dict(result, words_missing=self.remaining() if "inserted" in result else missing)
 
     def replay(self, receipts):
         for data in receipts:

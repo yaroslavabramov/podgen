@@ -1,5 +1,6 @@
 """The host can listen to a shorter cut only after a revision-bound decision."""
 
+import json
 from uuid import UUID, uuid4
 
 from podgen.episodes.production import providers
@@ -75,6 +76,15 @@ def test_short_solo_is_saved_and_only_the_approved_version_can_run(
         assert expansion["phase"] == "expand"
         assert expansion["words_missing"] == shortfall["minimum_words"] - shortfall["current_words"]
 
+        # This provider always tries to submit a short version. Return it once in
+        # each round and keep the existing user decision if it still comes back short.
+        followups = [
+            json.loads(body["input"][-1]["content"][0]["text"])["unfinished_revision"]
+            for body in models.writer.requests
+            if body["input"][-1].get("role") == "user" and len(body["input"]) > 1
+        ]
+        assert [item["words_missing"] for item in followups] == [expansion["words_missing"]] * 2
+        assert all(item["assignment"] for item in followups)
         writing_id = UUID(journal.read()["progress"]["writing_run_id"])
         outcome = read_outcome(WritingJournal(native, project), writing_id)
         assert outcome["shortfall"] == shortfall

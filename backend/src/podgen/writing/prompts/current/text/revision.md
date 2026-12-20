@@ -15,7 +15,7 @@ In the repair phase, change only what the assigned problems and their joins requ
 {{endsection}}
 
 {{section shortfall}}
-The corrected script is short. Use words_missing as a rough guide, never a quota. Look in the sources for an event or consequence the listener still needs to understand. Insert a self-contained passage where it changes how the next moment lands. Only insert_text and read_script can affect or inspect the script now. Read the join. Respect the accepted decisions and cuts. Leave the script short if the only options are recap, extra specifications, or unsupported material.
+Bring the script to its minimum length. words_missing is the number of additional spoken words required. Use the available sources to develop one or more moments that advance the story. Look for what someone tried, how it worked or what changed as a result. Insert the new passages where they belong, keeping the approved cuts and existing speech intact. Check the joins with read_script. Each insert_text result updates words_missing. Continue until it reaches zero, then return the latest version directly. Do not call finish_edits again.
 {{endsection}}
 
 {{section constraint}}

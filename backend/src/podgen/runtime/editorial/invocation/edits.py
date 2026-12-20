@@ -1,8 +1,13 @@
 """Use the existing tool journal as the only durable state of a script editing session."""
 
+import json
+
 from podgen.domain.errors import Conflict
 from podgen.runtime.editorial.attempts import lineage
 from podgen.runtime.editorial.turns import request_payload
+from podgen.runtime.editorial.workflow import unwrap_author_result
+from podgen.writing.author_reply import MaterialRequest
+from podgen.writing.revision.contracts import StructuralRevision
 from podgen.writing.revision.session import RECEIPTS, SESSION_TOOLS, RevisionSession, offered_tools
 
 
@@ -45,3 +50,40 @@ def prepare(journal, root, task, contract, manifest, *, metadata=None):
     except ValueError as error:
         raise Conflict("script_edit_history_mismatch") from error
     return dict(contract, definitions=[*contract["definitions"], *tools]), session
+
+
+def returned_for_length(conversation):
+    """Use the durable user turn to bound reminders even when a model call resumes."""
+    for item in conversation[1:]:
+        if item.get("role") != "user":
+            continue
+        for part in item["content"]:
+            if part.get("type") != "input_text":
+                continue
+            try:
+                payload = json.loads(part["text"])
+            except ValueError:
+                continue
+            if isinstance(payload, dict) and "unfinished_revision" in payload:
+                return True
+    return False
+
+
+def followup(session, stage, text, conversation):
+    """Return a premature hand-in once. A second short version follows the usual pre-audio decision."""
+    if session is None or not (task := session.continuation()) or not task["words_missing"]:
+        return None
+    if returned_for_length(conversation):
+        return None
+    try:
+        result = unwrap_author_result(text, stage)
+        if isinstance(result, MaterialRequest):
+            return None
+        version = StructuralRevision.model_validate_json(result).version
+    except ValueError:
+        # Keep ordinary validation and source requests on their original paths.
+        return None
+    if version != session.version:
+        return None
+    message = json.dumps(dict(unfinished_revision=task), ensure_ascii=False, separators=(",", ":"))
+    return dict(role="user", content=[dict(type="input_text", text=message)])

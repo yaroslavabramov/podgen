@@ -119,6 +119,11 @@ class ResearchContext:
                 checkpoint_result_ref=RuntimeRef(
                     record_kind="tool_execution", record_id=saved["_record_id"]
                 ).model_dump(mode="json"),
+                **(
+                    {"returned_for_length": True}
+                    if self.root["stage"].startswith("revise-") and edits.returned_for_length(conversation)
+                    else {}
+                ),
                 history_view=research_history_view.VERSION,
                 history_blob=phase.blob(semantic.encode()).model_dump(mode="json"),
             ),
@@ -145,7 +150,9 @@ class ResearchContext:
                 version=editor.version, tool="read_script", first_index=None, last_index=None
             )
         if editor is not None and (handoff := editor.continuation()):
-            payload["finished_edits"] = handoff
+            payload[
+                "unfinished_revision" if segment["data"].get("returned_for_length") else "finished_edits"
+            ] = handoff
         return deepcopy(commission if commission is not None else self.original["input"]) + [
             dict(
                 role="user",
@@ -594,6 +601,10 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
                 )
                 continue
             text = gateway._output_text(root, response, web_search=search_enabled)
+            if followup := edits.followup(editor, root["stage"], text, conversation):
+                append_response(conversation, continuation_response, profile.provider)
+                conversation.append(followup)
+                continue
             if sectioned:
                 conversation, text = sections.advance(body, text)
                 if conversation is not None:

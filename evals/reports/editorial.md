@@ -949,6 +949,30 @@ an offline replay interrupted immediately after the repairs were locked.
 The final script matched byte for byte. Timing and cost also reflect
 the smaller initial request and absence of searches.
 
+### Required minimum after repairs, 20 December
+
+In `78945446` the expansion assignment explicitly allowed early delivery.
+It called the 217 words a guide, and neither the 49-word insertion nor
+the subsequent script read showed the remaining 168. The author returned
+the current version after trying to close repairs a second time.
+
+The new assignment requires reaching the minimum through supported
+additions. The author sees the remaining count during expansion only.
+A premature final version gets one follow-up within the same revision.
+A second short submission goes through ordinary review and the existing
+short-script decision before audio. Research access and edit permissions
+are unchanged.
+
+Replayed all nine archived answers through the production revision path
+with the original inputs and acquisition restriction. The first five
+Messages requests matched exactly. Only the expansion task and remaining
+counts changed in the next four. The follow-up requested 168 more words.
+A simulated repeat submission preserved the 3,756 words. In a separate
+replay a synthetic 168-word insertion reached zero remaining, including
+after a restart, with the original speech intact. The hosted test also
+confirmed the audio stop. No manual script edits or paid calls. The new
+model output, cost and listening quality remain untested.
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.

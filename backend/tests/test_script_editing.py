@@ -80,7 +80,7 @@ def test_invalid_edit_can_be_corrected_without_corrupting_the_draft():
     assert document.script()["utterances"][-1]["text"] == "Maybe."
 
 
-def test_no_new_material_can_leave_a_length_only_request_short():
+def test_short_script_can_still_be_saved_after_ending_the_length_only_turn():
     assert finish(0, [], required=False)[0] == SOURCE
     with pytest.raises(ValueError, match="revision_is_noop"):
         finish(0, [])
@@ -105,7 +105,7 @@ def test_expansion_is_based_on_repaired_text_and_cannot_rewrite_it():
     assert "error" in edit(3, "insert_text", **passage)
     assert "error" in edit(4, "replace_text", index=1, quote=None, replacement="Undo.")
     assert "error" in edit(4, "finish_edits", version=1)
-    assert edit(5, "insert_text", **passage) == dict(inserted=[2], version=2)
+    assert edit(5, "insert_text", **passage) == dict(inserted=[2], version=2, words_missing=0)
     output, _, proof = finish(2, receipts)
     assert [row["text"] for row in output["utterances"]] == ["First words.", "New event here.", "One three."]
     assert proof["application"]["edit_calls"] == [1, 7]
@@ -115,6 +115,36 @@ def test_timing_only_starts_with_insertions_and_never_reopens_the_source():
     session = RevisionSession(SOURCE, minimum=7, timing_only=True)
     assert "error" in session.execute("delete_text", dict(index=1, quote=None), turn=0)
     passage = dict(before_index=None, utterances=[dict(speaker="A", text="Two words.")])
-    assert session.execute("insert_text", passage, turn=1) == dict(inserted=[2], version=1)
+    assert session.execute("insert_text", passage, turn=1) == dict(inserted=[2], version=1, words_missing=0)
     assert "error" in session.execute("insert_text", passage, turn=2)
     assert session.script()["utterances"][:2] == SOURCE["utterances"]
+
+
+def test_short_insert_recounts_the_gap_and_resumes_without_reopening_repairs():
+    session = RevisionSession(SOURCE, minimum=7)
+    receipts = []
+
+    def edit(name, **arguments):
+        turn = len(receipts)
+        result = session.execute(name, arguments, turn=turn)
+        receipts.append(dict(turn_index=turn, call_index=turn, name=name, arguments=arguments, result=result))
+        return result
+
+    assert edit("delete_text", index=1, quote="three.") == dict(updated=1, version=1)
+    assert edit("finish_edits", version=1)["words_missing"] == 3
+    assert (
+        edit("insert_text", before_index=1, utterances=[dict(speaker="A", text="Here.")])["words_missing"]
+        == 2
+    )
+    assert edit("read_script", first_index=0, last_index=1)["words_missing"] == 2
+    assert edit("finish_edits", version=2)["words_missing"] == 2
+    session = RevisionSession(SOURCE, minimum=7)
+    session.replay(receipts)
+    assert session.continuation()["words_missing"] == 2
+    assert (
+        edit("insert_text", before_index=1, utterances=[dict(speaker="B", text="More than enough.")])[
+            "words_missing"
+        ]
+        == 0
+    )
+    assert finish(3, receipts)[0] == session.script()
