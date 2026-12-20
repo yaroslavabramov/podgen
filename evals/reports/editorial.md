@@ -1091,6 +1091,39 @@ the cracks. S3 gives Poggi the quick inspection and Ricci the comparison.
 The new script combines the two versions. Verification and the separate
 question of passing explicit exclusions to the writer remain open.
 
+### Rechecking the expanded Louvre script, 20 December
+
+Both second rechecks of `40c8ab43` received the same 3,928 words, prior
+reports and relevant assignments. The listener received six tasks, the
+fact checker three. Eight live submissions in `a3607ce6` matched the
+wire captures and cost $0.275777. No prompt overrides or manual edits.
+The fixed corpus allowed quick web search. One research request and one
+document request returned unavailable, as in the earlier comparison.
+
+The isolated replay could not save the fact report because its prior
+evidence belonged to a different run. The resulting anchor repair error
+masked the access failure. Offline replay `edd00ff0` restored the chain
+in a single run using 69 saved responses and the same ranked passages.
+The two earlier listener readings and first revision reused historical
+responses despite instruction changes. The second revision and both
+new rechecks matched their live requests except for run metadata.
+Both reports validated. No new calls, third edit or audio.
+
+All six previous corrections passed. The listener accepted the border
+scene but requested three passage edits in paragraphs 49, 52 and 54
+(one-based). Cut the luggage inventory, clarify what the cracks were
+compared with, and end the arrest before the calls and repeated escape.
+The fact checker also required removing the specific duration of the
+crack comparison and the attribution of the calls to Ricci. D25 and D26
+both said `supported` despite the inconclusive rationales and required
+findings. This inconsistency remains open.
+
+The product stopped at `revision_limit_exhausted`. A third revision
+allows quoted local edits only. The listener requested three whole
+paragraphs. The estimate passed by four words. Removing just the 93-word
+post-arrest addition would leave 3,835 words (26:24). The fresh brief
+preserved earlier cuts but did not yield a recordable episode.
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.
