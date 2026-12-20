@@ -6,7 +6,7 @@ from podgen.writing.prompts import load_role
 from podgen.writing.prompts.composition import read
 
 
-def instructions(role, format, *, sources="cards"):
+def instructions(role, format, *, sources="research"):
     return load_role(role, format, sources=sources)
 
 

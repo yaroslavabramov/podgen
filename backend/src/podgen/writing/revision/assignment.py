@@ -37,7 +37,7 @@ def history_entry(readings):
 
 
 def tasks(readings, support, *, timing_repair=False):
-    cards = {card.get("card_id", card.get("label")): card for card in support}
+    cards = {card["card_id"] for card in support}
     result = []
     for origin, finding in _assignments(readings):
         task = _summary(origin, finding, anchors=deepcopy(finding["anchors"]))
@@ -46,17 +46,11 @@ def tasks(readings, support, *, timing_repair=False):
         if origin == "fact":
             if finding.get("source_read_ids"):
                 task["source_read_ids"] = list(finding["source_read_ids"])
-            evidence, context = [], []
+            context = []
             for identity in dict.fromkeys(finding["support_labels"]):
                 if identity not in cards:
                     raise ContractError("revision_support_card_missing", identity)
-                excerpts = cards[identity].get("source_excerpts", [])
-                if excerpts:
-                    evidence.append(dict(card_id=identity, source_excerpt_indices=list(range(len(excerpts)))))
-                else:
-                    context.append(dict(card_id=identity))
-            if evidence:
-                task["evidence_refs"] = evidence
+                context.append(dict(card_id=identity))
             if context:
                 task["support_refs"] = context
         result.append(task)

@@ -176,7 +176,7 @@ def test_rewrite_guidance_follows_the_actual_offer_even_with_the_same_pinned_for
     assert "reply_to" not in whole and "shortfall" not in whole
 
 
-@pytest.mark.parametrize("sources", ["cards", "sources", "research"])
+@pytest.mark.parametrize("sources", ["sources", "research"])
 def test_only_dialogue_reviews_receive_exchange_instructions(sources):
     for role, marker in [
         ("reader-review", "revision_scope.dependent_passages"),

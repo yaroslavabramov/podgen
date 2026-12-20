@@ -5,7 +5,8 @@ import pytest
 from podgen.domain.errors import AccessDenied, ContractError
 from podgen.persistence.database import query
 from podgen.research.materials.sections import partition, source_mapping
-from podgen.runtime.editorial.inputs import generation_repo, load_editorial_materials
+from podgen.runtime.editorial.inputs import generation_repo, load_materials
+from podgen.runtime.editorial.invocation.research import ResearchHistory
 from podgen.runtime.requests.source_tool_contract import applies, create, from_manifest
 from podgen.writing.research_materials.pinning import KEY, pin, validate
 from podgen.writing.research_materials.views import planning_view, selected_sections
@@ -14,7 +15,7 @@ from tests.research_material_cases import REPORT, saved
 
 
 def load(repo, project, ref):
-    return load_editorial_materials(generation_repo(repo), project, ref, case_id="hosted-case")
+    return load_materials(generation_repo(repo), project, ref, case_id="hosted-case")
 
 
 def test_partition_keeps_full_unicode_and_uses_final_source_numbers():
@@ -68,7 +69,7 @@ def test_admission_catalog_paging_and_original_evidence(repo, scope, producer, m
     assert original["text"] == article[:150]
     with pytest.raises(ContractError):
         resolve_review_reads(dict(findings=[dict(source_read_ids=["R3"])]), [original], m)
-    contract = create(m)
+    contract = create()
     assert from_manifest(dict(behavior_profile="production/1", source_tool_contract=contract)) == contract
     assert all(
         applies(stage, contract)
@@ -82,8 +83,6 @@ def test_admission_catalog_paging_and_original_evidence(repo, scope, producer, m
             "revise-2",
         )
     )
-    old = create()
-    assert old["version"] == "frozen-corpus-tools/6" and not applies("plan", old)
     manifest = {KEY: pin(m), "source_tool_contract": contract}
     validate(m, manifest)
     with pytest.raises(ContractError):
@@ -109,7 +108,6 @@ def test_unavailable_override_cannot_leave_a_readable_document(repo, scope, prod
 def test_report_tool_receipt_replays_without_reading_again(repo, scope, producer, monkeypatch):
     import json
 
-    import podgen.runtime.editorial.turns as model_turns
     from podgen.domain.errors import Conflict
     from podgen.runtime.editorial.invocation.tools import execute_tool
     from tests.source_tool_runtime_support import MemoryJournal
@@ -117,9 +115,9 @@ def test_report_tool_receipt_replays_without_reading_again(repo, scope, producer
     ref, *_ = saved(repo, scope, producer, monkeypatch)
     materials = load(repo, scope[0], ref)
     corpus = SourceCorpus(materials)
-    contract = create(materials)
+    contract = create()
     journal = MemoryJournal({}, {})
-    history = model_turns.EventHistory(journal, journal.root)
+    history = ResearchHistory(journal, journal.root)
     call = dict(
         call_id="material-1",
         name="read_material",

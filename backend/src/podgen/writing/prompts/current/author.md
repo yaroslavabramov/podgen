@@ -30,12 +30,12 @@ When supplied, use `craft_reference` to study editing decisions within excerpts.
 
 {{if format=solo}}When supplied, use `duration_context.estimated_word_target` as the scale of the finished script. It takes precedence over pace guesses in the plan. Each act's `suggested_words` translates its share of the time into speech. Shift space between acts as needed. Develop consequential turns that the outline compresses into a sentence. Show what someone tried, what evidence changed their mind or how a mechanism worked, drawing on the sources. If an act runs out of substance, spend its remaining space on another supported part of the story. Avoid padding, recaps and invented detail.
 
-{{endif}}{{section gap}}If a necessary passage lacks evidence, check the available sources first. {{if sources=research}}Use `request_research` to investigate a remaining gap within this task. {{endif}}Returning `material_request` ends this writing run. Reserve it for a blocking gap with no supported alternative.{{endsection}}{{include:author.md#gap}}
+{{endif}}{{section gap}}If a necessary passage lacks evidence, check the available sources first. Use `request_research` to investigate a remaining gap within this task. Returning `material_request` ends this writing run. Reserve it for a blocking gap with no supported alternative.{{endsection}}{{include:author.md#gap}}
 
 {{if sectioned}}Return only the new spoken paragraphs in playback order.{{else}}Return the complete script in playback order.{{endif}} Use only spoken words and punctuation in utterance `text`.
-{{section materials}}{{if sources=research}}
+{{section materials}}
 
 # Reading the supplied research materials
 
 {{include:research-materials.md|rstrip}}
-{{endif}}{{endsection}}{{include:author.md#materials}}
+{{endsection}}{{include:author.md#materials}}

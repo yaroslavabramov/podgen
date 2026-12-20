@@ -7,7 +7,6 @@ from pydantic import ValidationError
 
 from podgen.domain.canonical import load_unique_json as load_unique_json
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.research.materials.contracts import is_research
 from podgen.writing import plan_editing
 from podgen.writing.author_reply import MaterialRequest, offered
 from podgen.writing.model_policy import BASES as BASES
@@ -213,8 +212,8 @@ def output_model(stage):
 
 def response_schema(stage, *, materials=None):
     if base_stage(stage) in ("reader-review", "fact-review"):
-        return audit_schema(stage, research=is_research(getattr(materials, "packet", None)))
-    if stage == "draft" and is_research(getattr(materials, "packet", None)) and materials.format == "solo":
+        return audit_schema(stage)
+    if stage == "draft" and materials is not None and materials.format == "solo":
         return WriteSection.model_json_schema()
     schema = planning_schema(output_model(stage).model_json_schema())
     if stage in ("plan", "plan-revise"):

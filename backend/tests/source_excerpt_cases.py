@@ -11,11 +11,6 @@ import podgen.runtime.editorial.profiles as profiles
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
 from podgen.runtime.editorial.contracts import WritingRunCommand
-from podgen.runtime.editorial.inputs import EditorialMaterials
-from podgen.writing.editorial_contract import EditorialInput
-from podgen.writing.model_references import preview_references
-from tests.support.editorial_independence import payload
-from tests.support.source_passage_handoff import current_materials, selected_plan
 from tests.support.v5_role_wire import fixture
 
 
@@ -48,6 +43,7 @@ class Journal:
         self.rows, self.records = {}, {}
         # Only persisted requests are available to this in-memory journal.
         self.execution = SimpleNamespace(issued_request=lambda row: None)
+        self.repo = SimpleNamespace(get_runtime=lambda project, ref: {})
 
     def blob(self, raw):
         return SimpleNamespace(model_dump=lambda **kwargs: dict(sha256=digest(raw.decode())))
@@ -112,16 +108,12 @@ class CaptureGateway:
 
 
 def data_and_profile():
-    source = current_materials()
-    plan, chosen = selected_plan(source)
-    raw = source.packet.model_dump(mode="json")
-    for card in raw["dossier"]["knowledge_cards"]:
-        if card["card_id"] in chosen:
-            card["narrative_excerpt_indices"] = []
-    packet = EditorialInput.model_validate(raw)
-    materials = EditorialMaterials(packet, source.shared_ref, ())
-    extra = next(card.card_id for card in packet.dossier.knowledge_cards if card.card_id not in chosen)
-    _, _, _, template, _, reader, fact, plan_review = fixture()
+    materials, _, plan, template, _, reader, fact, plan_review = fixture()
+    plan["research_requests"] = []
+    chosen = {plan["plan"]["opening"]["material_refs"][0]}
+    for act in plan["plan"]["acts"]:
+        act["material_refs"] = sorted(chosen)
+    extra = next(key for key in materials.material_catalog if key not in chosen)
     script = dict(
         utterances=[
             dict(speaker=materials.speaker_labels[0], text="First observation. A second sentence."),
@@ -200,21 +192,3 @@ def release(monkeypatch, materials, profile):
     )
     manifest = manifests.create_manifest(store, store, command, journal, materials)
     return store, journal, command, manifest
-
-
-def assert_sources(body, materials, selected):
-    actual = {card["card_id"]: card for card in payload(body)["support"]}
-    refs = preview_references(materials)
-    documents = {doc.key: doc for doc in materials.packet.documents}
-    aliases = dict(zip(refs.card_ids, refs.aliases, strict=True))
-    expected = {
-        aliases[card.card_id]: card
-        for card in materials.packet.dossier.knowledge_cards
-        if card.card_id in selected
-    }
-    assert actual.keys() == expected.keys()
-    for identity, card in expected.items():
-        assert actual[identity]["source_excerpts"] == [
-            dict(source=documents[excerpt.document].title, text=excerpt.text) for excerpt in card.excerpts
-        ]
-    return actual

@@ -5,6 +5,7 @@ from uuid import uuid4
 
 import podgen.runtime.editorial.turns as model_turns
 from podgen.runtime.editorial.contracts import WritingRunCommand, command_payload
+from podgen.runtime.editorial.invocation.research import ResearchHistory
 from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.editorial.profiles import create_profile
 
@@ -44,7 +45,7 @@ def setup(repo, scope, *, context=None, source_tool_contract=None):
         body,
         dict(context or {}, profile_ref=command.writer_profile_ref.model_dump(mode="json")),
     )
-    history = model_turns.EventHistory(journal, root)
+    history = ResearchHistory(journal, root)
     turn_journal = model_turns.TurnJournal(journal, root, 0)
     turn, phase, snapshot = turn_journal.stage_prepare(body)
     profile = SimpleNamespace(

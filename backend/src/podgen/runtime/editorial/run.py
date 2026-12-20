@@ -20,7 +20,6 @@ from podgen.runtime.editorial.contracts import (
     command_payload,
     run_manifest_ref,
 )
-from podgen.runtime.editorial.inputs import ResearchMaterials
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
 from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.editorial.manifest import create_manifest
@@ -52,8 +51,7 @@ def _corpus(journal, run, materials, source):
 
             index = StreamingSearchIndex(journal, command.run_id, retrieval, reopen=run.resumed)
         corpus = SourceCorpus(materials, retrieval=retrieval, index=index, defer_indexing=True)
-        if contract["version"] == source_tool_contract.CURRENT_RESEARCH_VERSION:
-            corpus.material_resolver = source.resolver(command, materials, manifest=run.manifest)
+        corpus.material_resolver = source.resolver(command, materials, manifest=run.manifest)
         return corpus
     except (ImportError, RetrievalUnavailable) as error:
         code = "source_search_dependencies_missing" if isinstance(error, ImportError) else str(error)
@@ -116,11 +114,7 @@ class OperationGuard:
     def __init__(self, *, journal, command, materials, checkpoint):
         self.store, self.run_id = journal.execution, command.run_id
         self.checkpoint = checkpoint
-        references = (
-            [materials.shared_ref]
-            if isinstance(materials, ResearchMaterials)
-            else [command.author_ref, *(doc.ref for doc in materials.documents)]
-        )
+        references = [materials.shared_ref]
         references.extend(
             ref
             for assignment in journal.open_stages.values()

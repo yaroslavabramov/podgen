@@ -4,7 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
-from podgen.domain import editorial_staging, packages
+from podgen.domain import packages
 from podgen.domain.canonical import canonical_bytes, content_hash
 from podgen.domain.contracts import REGISTRY, common, runtime
 
@@ -20,7 +20,7 @@ def export(root: Path):
         manifest[kind] = dict(
             owner=owner.owner, schema_version=owner.schema_version, file=f"{kind}.schema.json"
         )
-    for module in (common, runtime, packages, editorial_staging):
+    for module in (common, runtime, packages):
         for name, model in vars(module).items():
             if (
                 isinstance(model, type)

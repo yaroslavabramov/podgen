@@ -84,13 +84,8 @@ def _selectors(content, materials, snapshot_index=None):
     available = available_snapshots(materials, snapshot_index)
     if all(key in content for key in ("source_id", "start", "end")):
         source_id = content["source_id"]
-        if getattr(materials.packet, "contract", None) == "research-editorial-input/1":
-            source = next((row for row in materials.packet.sources if row.source_id == source_id), None)
-            key = source.document if source is not None and source.document else "admission:" + source_id
-        else:
-            primary = [row.key for row in materials.packet.documents if row.purpose == "primary"]
-            position = int(source_id[1:]) - 1
-            key = primary[position] if 0 <= position < len(primary) else None
+        source = next((row for row in materials.packet.sources if row.source_id == source_id), None)
+        key = source.document if source is not None and source.document else "admission:" + source_id
         doc = available.get(key)
         start, end = content["start"], content["end"]
         if (

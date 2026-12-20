@@ -258,14 +258,6 @@ Severity of the demonstrated contextual discrepancy: required important or block
 Essential supported meaning, factual conditions and useful contribution to retain. May be empty.
 {{endsection}}
 
-{{section support_labels}}
-Exact offered card IDs supporting this finding; historical cards without card_id use their offered label keys.
-{{endsection}}
-
-{{section source_read_ids}}
-Read aliases supporting the finding and correction. Empty only when the original cards suffice.
-{{endsection}}
-
 {{section dependent_passages}}
 Quote all passages that must change with this repair. Outside explicit permissions only a reply opening can be adjusted together with its edited setup.
 {{endsection}}

@@ -7,14 +7,9 @@ from podgen.writing.prompts.text import text as prompt_text
 
 from . import fact_context
 from .duration_views import duration_context, pace_acts
-from .projections import (
-    assignment_view,
-    attach_author_support,
-    indexed_draft,
-    knowledge_view,
-    validate_model_content,
-)
+from .projections import assignment_view, attach_author_support, indexed_draft
 from .prompt_cache import validate as validate_cache_layout
+from .research_materials.views import contents, fact_bibliography
 from .revision import assignment as edit_assignment
 from .revision.frame import frame_view
 from .revision.task_verification import accepted_editorial_decisions
@@ -73,23 +68,14 @@ def reading_payload(
         for field in ("required_topics", "excluded_topics"):
             if topics := getattr(assignment, field):
                 payload["factual_remit"][field] = list(topics)
-        primary_evidence, context_excerpts = fact_context.evidence_for_materials(materials)
-        context = knowledge_view(packet, labels=True)
-        for card in context:
-            card.pop("limitations", None)
-        if primary_evidence:
-            payload["evidence"] = primary_evidence
         if research_navigation:
             payload["source_bibliography"] = research_navigation.entry(includes="coverage_and_limitations")
         else:
-            payload["source_bibliography"] = fact_context.bibliography(materials)
+            payload["source_bibliography"] = fact_bibliography(materials)
             if cautions := fact_context.research_cautions(packet):
                 payload["research_cautions"] = cautions
-        if context:
-            key = "research_contents" if packet.contract == "research-editorial-input/1" else "context"
-            payload[key] = context
-        if context_excerpts:
-            payload["context_excerpts"] = context_excerpts
+        if context := contents(packet):
+            payload["research_contents"] = context
     else:
         if readings is None or set(readings) != {"reader", "fact"}:
             raise ContractError("independent_readings_required")
@@ -137,9 +123,6 @@ def reading_payload(
             return payload
         attach_author_support(
             payload,
-            packet,
-            plan,
-            draft=False,
             research_materials=materials,
             research_navigation=research_navigation,
             selected=selected,
@@ -152,6 +135,4 @@ def reading_payload(
             timing_repair=phase == "expand",
         )
         attach_task_passages(payload, materials)
-    if packet.contract != "research-editorial-input/1":
-        validate_model_content(payload)
     return payload

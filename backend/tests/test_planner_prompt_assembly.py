@@ -45,13 +45,10 @@ def test_only_first_research_plan_explores_alternatives_before_choosing_the_stor
     assert exploration not in revision
     assert revision.index("search_sources") < revision.index("request_research")
     assert "later turn" in revision and "later turn" not in initial
-    for role, research in (("plan", initial), ("plan-revise", revision)):
+    for research in (initial, revision):
         assert research.count(evidence) == 1
         assert research.count(selection) == 1
         assert "material_refs" in selection
-        cards = composition.body(role, sources="cards")
-        assert exploration not in cards and evidence not in cards and selection not in cards
-        assert "request_research" not in cards and "search_sources" not in cards
 
 
 def test_wheel_includes_the_versioned_initial_research_brief(installed_package):

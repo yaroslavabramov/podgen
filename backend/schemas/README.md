@@ -1,6 +1,6 @@
-# Editorial input and writing contracts
+# Writing contracts
 
-An editorial packet describes one assignment and the documents that support it. The assignment sets the language, speakers, format, target duration and acceptable duration range. Each card records a claim and its supporting passages. A separate fixed-plan packet lets an operator compare authors on the same plan. An own-plan run starts from the shared packet alone.
+A writing run reads one frozen research packet: the assignment, the hosted research report split into sections, and the retained sources. The assignment sets the language, speakers, format, target duration and acceptable duration range. An own-plan run starts from the packet alone. A fixed-plan run also receives a plan accepted in an earlier run.
 
 ## Published schemas
 
@@ -8,13 +8,7 @@ An editorial packet describes one assignment and the documents that support it. 
 | --- | --- |
 | Planning model responses | [plan](planning-output.current.schema.json), [plan review](plan-review-output.current.schema.json) |
 
-[Reusable cases](../../evals/editorial-inputs/) contain matching `shared.json` and `fixed-plan.json` files. A fixed plan includes the canonical digest of its shared input. The shared packet has no dependency on the fixed plan. The active run freezes its inputs, including their exact source references and bytes.
-
-## Source admission
-
-For each `source_path`, supply an authorized runtime record or source representation in `source-map.json`. Staged documents must come from the same import scope. A primary source must be eligible for generation. The importer validates quoted text and exact half-open Unicode code-point offsets `[start,end)` against the underlying document. It also checks the scope and digest when binding a fixed plan.
-
-The [writing walkthrough](../WRITING-EVALUATION.md) shows how to import the bundled GPS dossier. For a new case, `editorial-source-import --file FILE --source-path PATH --scope SCOPE --purpose primary --out REF.json` registers one file. Use the same scope for related files and assign their actual purposes (`primary`, `brief`, `dossier` or `fixed_plan`). Map the packet's paths to the resulting references before running `editorial-import` or `fixed-editorial-import`.
+The active run freezes its inputs, including their exact source references and bytes.
 
 ## Preview inputs
 
@@ -22,13 +16,12 @@ The [writing walkthrough](../WRITING-EVALUATION.md) shows how to import the bund
 
 | Stage | Additional input |
 | --- | --- |
-| `plan` | The shared dossier |
+| `plan` | The research packet |
 | `plan-review` or `plan-review-revised` | `--candidate` |
 | `plan-revise` or `plan-target-repair` | `--candidate` and `--plan-review` |
 | `draft` | Exactly one of `--approved-plan` and `--fixed-ref` |
 | `reader-review` or `fact-review` | `--draft` |
 | `revise-1` or `revise-2` | `--draft`, `--reader-feedback` and `--fact-feedback`; a supplied `--composition` can carry forward the current narrative choices |
-| Historical informed `review` or `revise` | One source of the plan and `--draft`; revision also requires `--feedback` |
 | `anchor-repair` | `--draft` and `--feedback` |
 
 Preview preserves the full request and reports its size. A live run estimates input locally, reserves output and tool cost against its pinned per-stage dollar budget, and settles provider-reported usage.

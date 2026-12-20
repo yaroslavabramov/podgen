@@ -4,7 +4,7 @@
     "sources": {
       "S1": {
         "sha256": "de0a20f30271a2dcea58e00f4f784ae2ebb2b97af993b99639f2607ef7c16852",
-        "path": "evals/editorial-inputs/experiments/rain-soil/sources/joung-ge-buie-2017.txt",
+        "path": "evals/operator/source-search/sources/joung-ge-buie-2017.txt",
         "title": "Joung, Ge & Buie, Bioaerosol generation by raindrops on soil (2017)"
       }
     },
@@ -51,22 +51,22 @@
     "sources": {
       "S1": {
         "sha256": "d143459daa49284ad368283de1e95866c3050669d841c5fc202866a142c4a2ee",
-        "path": "evals/editorial-inputs/experiments/apollo13-air/sources/mission-report.txt",
+        "path": "evals/operator/source-search/sources/mission-report.txt",
         "title": "NASA, Apollo 13 Mission Report (1970)"
       },
       "S2": {
         "sha256": "19889e9ea095e6239d42c59fd01e38c6c9cf57711ac7233b591d491e659d22df",
-        "path": "evals/editorial-inputs/experiments/apollo13-air/sources/ground-test.txt",
+        "path": "evals/operator/source-search/sources/ground-test.txt",
         "title": "J. C. LeBlanc, Apollo 13 LiOH Canister Breakthrough Test (1970)"
       },
       "S3": {
         "sha256": "c14a6e8d10e0d13e2a21a700935d818ca165f4a11bb57ddef90f948a11db4fdf",
-        "path": "evals/editorial-inputs/experiments/apollo13-air/sources/air-to-ground.txt",
+        "path": "evals/operator/source-search/sources/air-to-ground.txt",
         "title": "NASA, Apollo 13 Technical Air-to-Ground Voice Transcription (1970)"
       },
       "S4": {
         "sha256": "5ad7902787e805f5bfdd99fcfade888e3315e5a9be02eb367d601dda850da654",
-        "path": "evals/editorial-inputs/experiments/apollo13-air/sources/lovell.txt",
+        "path": "evals/operator/source-search/sources/lovell.txt",
         "title": "James A. Lovell, Apollo Expeditions to the Moon, chapter 13 (1975)"
       }
     },
@@ -88,12 +88,12 @@
     "sources": {
       "S1": {
         "sha256": "42e641eb17a9a3295e4846c3b5b76da7596475bd80d30b31e0d46f44fa4a95ca",
-        "path": "evals/cases/development/wp02-batch-01/sources/snow/snow-1855.txt",
+        "path": "evals/operator/source-search/sources/snow-1855.txt",
         "title": "John Snow. On the Mode of Communication of Cholera, 2-е издание, 1855"
       },
       "S2": {
         "sha256": "b793e19dfb610899a4c355afe9ac258d8d9304b5a998b1e616ddf11f22e7c546",
-        "path": "evals/cases/development/wp02-batch-01/sources/snow/parish-1855-b21363870.txt",
+        "path": "evals/operator/source-search/sources/parish-1855-b21363870.txt",
         "title": "Приход Сент-Джеймс, Вестминстер. Report on the cholera outbreak; доклады комиссии, Уайтхеда, Йорка и письмо Роджерса, 1855"
       }
     },

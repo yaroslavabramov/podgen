@@ -174,9 +174,6 @@ def main(argv=None):
             return 0
         if args.command in (
             "research-materials-prepare",
-            "editorial-source-import",
-            "editorial-import",
-            "fixed-editorial-import",
             "preview",
         ):
             from podgen.editorial_cli import execute

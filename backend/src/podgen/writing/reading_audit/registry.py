@@ -22,7 +22,7 @@ def model(stage):
     return admitted_model(stage)
 
 
-def schema(stage, *, research=False):
+def schema(stage):
     from .descriptions import describe_fact, describe_reader, describe_revision
     from .uncited import require_evidence_schema
 
@@ -38,6 +38,6 @@ def schema(stage, *, research=False):
         properties["finding_links"] = properties.pop("finding_links")
         result["required"] = [key for key in properties if key in result["required"]]
     else:
-        describe_fact(result, recheck=recheck, research=research)
+        describe_fact(result, recheck=recheck)
         require_evidence_schema(result)
     return result

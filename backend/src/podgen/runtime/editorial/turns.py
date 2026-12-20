@@ -11,7 +11,7 @@ from podgen.persistence.private_journal.objects import prepare
 from podgen.persistence.private_journal.state import turn
 from podgen.persistence.private_journal.store import save
 from podgen.runtime.editorial.workflow import load_unique_json
-from podgen.writing.prompt_cache import VERSIONS
+from podgen.writing.prompt_cache import VERSION as PROMPT_CACHE
 
 FIELDS = (
     "project_id",
@@ -221,39 +221,6 @@ def events(journal, root, *, kinds=None):
     return records
 
 
-class EventHistory:
-    """Invocation-local immutable event cache; each relevant receipt is loaded at most once."""
-
-    KINDS = {
-        "source_tool_call",
-        "source_tool_result",
-    }
-
-    def __init__(self, journal, root, request=None, prefix=()):
-        from podgen.runtime.models.read_navigation import ReadingLinks
-
-        self.journal = journal
-        self.records = events(journal, root, kinds=self.KINDS)
-        self.reading = ReadingLinks(request)
-        for row in [*prefix, *self.records]:
-            if row["event_kind"] == "source_tool_result":
-                self.reading.remember(row["data"])
-
-    def of_kind(self, kind):
-        return [record for record in self.records if record["event_kind"] == kind]
-
-    def for_call(self, kind, index):
-        return [row for row in self.of_kind(kind) if row["data"].get("call_index") == index]
-
-    def appended(self, ref, kind, *, data=None, record=None):
-        if kind in self.KINDS:
-            self.records.append(
-                dict(record if record is not None else self.journal.read(ref), _record_id=ref.record_id)
-            )
-            if kind == "source_tool_result":
-                self.reading.remember(self.records[-1]["data"])
-
-
 class TurnJournal:
     def __init__(self, journal, root, index, *, saved=None):
         self.journal, self.root, self.index = journal, root, index
@@ -312,9 +279,9 @@ class TurnJournal:
 
 def request_payload(body):
     version = body.get("metadata", {}).get("podgen_prompt_cache_layout")
-    if version not in (None, "", *VERSIONS):
+    if version not in (None, "", PROMPT_CACHE):
         raise ContractError("unsupported_prompt_cache_layout")
-    if version not in VERSIONS:
+    if version != PROMPT_CACHE:
         return load_unique_json(body["input"][0]["content"][0]["text"])
     # The saved conversation also contains provider reasoning and tool exchanges.
     # Extract the user commission without mutating or folding those items into it.

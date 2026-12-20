@@ -234,10 +234,6 @@ def lineage(journal, root):
     return list(reversed(result))
 
 
-def continuation(journal, root):
-    return resume_lineage(journal, lineage(journal, root))
-
-
 def resume_lineage(journal, ancestors, *, receipt_metadata=None):
     """Carry only the previous model turn and the source results needed by the new request."""
     if len(ancestors) == 1:

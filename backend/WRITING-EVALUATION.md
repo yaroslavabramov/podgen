@@ -1,36 +1,25 @@
 # Writing and editorial evaluation
 
-Use `podgen.writing_cli` to run the writing stages against a saved dossier or research packet. It also supports replaying a specific draft or inspecting a model-facing request without calling a provider. For a new episode that needs research and audio, use the [episode coordinator](../docs/operations/running-an-episode.md).
+Use `podgen.writing_cli` to run the writing stages against a saved research packet. It also supports replaying a specific draft or inspecting a model-facing request without calling a provider. For a new episode that needs research and audio, use the [episode coordinator](../docs/operations/running-an-episode.md).
 
 A writing run has a persistent ID. The planner proposes a plan, a separate editor reviews it, and the author receives the approved version. After the first draft, a listener editor reviews the spoken text and a fact reviewer checks its claims against the available sources. Both read the revised script before reaching a decision. Production uses the model profiles pinned to that run. The saved material, plan, scripts and both reviews are available individually.
 
-## Import the example case
+## Choose the research packet
 
-Start with the [local setup and editorial staging example](README.md#try-the-storage-and-editorial-contracts). Keep `PODGEN_DATABASE_URL` set to that database. The following shell commands run from the repository root and use `jq` and Python 3. The working directory is local and may contain private source material.
+Every writing run reads a frozen research packet: the report, its sections and the retained sources. Take the `author_ref` and `case_id` from `manifest.json` in the writing export of an existing episode, or prepare a packet from a completed hosted research run with `research-materials-prepare --input CONFIG.json --out shared-ref.json`. The configuration follows `CompleteResearchPreparation` in [preparation.py](src/podgen/research/materials/preparation.py). The commands below run from the repository root and keep their files in a local working directory that may contain private source material.
 
 ```sh
-export PODGEN_DEMO_DIR="$(pwd)/tmp/editorial-demo"
-PROJECT_UUID="$(jq -r '.project_id' "$PODGEN_DEMO_DIR/staging.json")"
-ACTOR_UUID="$(jq -r '.actor_id' "$PODGEN_DEMO_DIR/staging.json")"
-jq '.file_refs' "$PODGEN_DEMO_DIR/staging.json" > "$PODGEN_DEMO_DIR/source-map.json"
+export PODGEN_DEMO_DIR="$(pwd)/tmp/writing-demo"
+CASE="assignment key of the packet"
 
 pgwrite() {
   uv run --directory backend python -m podgen.writing_cli \
     --project "$PROJECT_UUID" --actor "$ACTOR_UUID" \
-    --objects "$PODGEN_DEMO_DIR/objects" "$@"
+    --objects "$OBJECT_STORE" "$@"
 }
-
-pgwrite editorial-import \
-  --input ../evals/editorial-inputs/current/gps-clock/shared.json \
-  --source-map "$PODGEN_DEMO_DIR/source-map.json" --out "$PODGEN_DEMO_DIR/shared-ref.json"
-
-pgwrite fixed-editorial-import \
-  --input ../evals/editorial-inputs/current/gps-clock/fixed-plan.json \
-  --source-map "$PODGEN_DEMO_DIR/source-map.json" \
-  --shared-ref "@$PODGEN_DEMO_DIR/shared-ref.json" --out "$PODGEN_DEMO_DIR/fixed-ref.json"
 ```
 
-The shared packet contains the assignment and cited documents. The fixed plan binds to the digest of that exact packet. Each mapped path must resolve to an authorized source with the expected bytes. See [editorial schemas](schemas/README.md) for other topics, `solo` or `dialogue` formats, and importing a new source.
+Save the packet reference as `$PODGEN_DEMO_DIR/shared-ref.json`.
 
 ## Register profiles and preview the request
 
@@ -50,13 +39,12 @@ pgwrite profile-create --model gpt-6.1-terra --context-limit 200000 \
   --out "$PODGEN_DEMO_DIR/reviewer.json"
 
 PREVIEW_UUID="$(python3 -c 'import uuid; print(uuid.uuid4())')"
-pgwrite preview --run-id "$PREVIEW_UUID" --case gps-clock --stage draft \
+pgwrite preview --run-id "$PREVIEW_UUID" --case "$CASE" --stage plan \
   --shared-ref "@$PODGEN_DEMO_DIR/shared-ref.json" \
-  --fixed-ref "@$PODGEN_DEMO_DIR/fixed-ref.json" \
-  --profile "@$PODGEN_DEMO_DIR/writer.json" --out "$PODGEN_DEMO_DIR/draft-preview.json"
+  --profile "@$PODGEN_DEMO_DIR/planner.json" --out "$PODGEN_DEMO_DIR/plan-preview.json"
 ```
 
-The preview contains the request body, its UTF-8 byte counts and the role-specific schema. It reads local records; the provider client and token-count endpoint are unused. To inspect a planning request, use `--stage plan` with the shared packet and planner profile. Omit `--fixed-ref`. To preview a later stage, supply its accepted input objects as described in [the stage reference](schemas/README.md#preview-inputs). A preview bound to an existing run uses its pinned schemas and instructions.
+The preview contains the request body, its UTF-8 byte counts and the role-specific schema. It reads local records; the provider client and token-count endpoint are unused. To preview the draft, pass `--stage draft`, the writer profile and either `--approved-plan` or `--fixed-ref` with an exported accepted plan. To preview a later stage, supply its accepted input objects as described in [the stage reference](schemas/README.md#preview-inputs). A preview bound to an existing run uses its pinned schemas and instructions.
 
 ## Run an evaluation
 
@@ -66,7 +54,7 @@ Live model calls require provider credentials for the chosen profiles, available
 RUN_UUID="$(python3 -c 'import uuid; print(uuid.uuid4())')"
 RUN_DIR="$PODGEN_DEMO_DIR/$RUN_UUID"
 
-pgwrite run --run-id "$RUN_UUID" --case gps-clock --plan-mode own-plan \
+pgwrite run --run-id "$RUN_UUID" --case "$CASE" --plan-mode own-plan \
   --author-ref "@$PODGEN_DEMO_DIR/shared-ref.json" \
   --writer-profile "@$PODGEN_DEMO_DIR/writer.json" \
   --reviewer-profile "@$PODGEN_DEMO_DIR/reviewer.json" \
@@ -76,7 +64,7 @@ pgwrite run --run-id "$RUN_UUID" --case gps-clock --plan-mode own-plan \
 ```
 
 - For a planning-only evaluation, add `--stop-after-plan` to this command before running it. When the plan passes, inspect `planning-clearance.json` and compare the plan with its separate review. A subsequent `resume` on the same ID begins writing.
-- For an existing plan, use `--plan-mode fixed-plan --fixed-plan-input-ref "@$PODGEN_DEMO_DIR/fixed-ref.json"` and omit the two planning profiles.
+- For a plan accepted in an earlier run, save its reference with `pgwrite accepted-plan-export --run-id PLAN_RUN_UUID --out "$PODGEN_DEMO_DIR/plan-ref.json"`. Then use `--plan-mode fixed-plan --fixed-plan-input-ref "@$PODGEN_DEMO_DIR/plan-ref.json"` and omit the two planning profiles.
 - For a saved script, import a complete `WriteOutput` using `pgwrite script-import --file "$SCRIPT_FILE" --out "$PODGEN_DEMO_DIR/script-ref.json"`. Use a new run ID, `--plan-mode fixed-plan` and `--initial-script-ref "@$PODGEN_DEMO_DIR/script-ref.json"`. The cycle begins with the two readings of the supplied text. A fixed plan reference is optional on this path.
 
 The standard allowance is one plan revision and up to two script revisions. For priced production profiles a fresh manifest pins a default **$5 writing budget** and the cumulative share reserved for each stage group. Hosted research and speech synthesis have separate accounting. Other runs use their pinned limits. The journal records provider counts, cache usage, reservations and completed receipts. See budget and recovery.

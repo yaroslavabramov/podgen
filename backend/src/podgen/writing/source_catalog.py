@@ -1,7 +1,6 @@
 """Document identities, material references and exact passages used in review and revision."""
 
 from dataclasses import dataclass
-from hashlib import sha256
 
 from podgen.domain.errors import ContractError
 
@@ -32,50 +31,20 @@ class SourceCatalog:
 
         self._execution = None
         self.fact_input_mode = validate(fact_input_mode)
-        if (
-            self.fact_input_mode is not None
-            and getattr(materials.packet, "contract", None) != "research-editorial-input/1"
-        ):
-            raise ContractError("fact_source_only_requires_research_materials")
-        loaded = {doc.path: doc for doc in materials.documents}
         self.documents = {}
         # Excerpts have exact offsets. A whole source has an open end until
         # the requested page needs its verified Unicode length.
         self.cards: dict[str, list[tuple[str, int, int | None]]] = {}
-        source_ids = {}
         self.research_materials = None
         self.material_resolver = None
         self.supplemental_reports = {}
         self.admission_catalog = {}
         self._materials = materials
-        if getattr(materials.packet, "contract", None) == "research-editorial-input/1":
-            from podgen.writing.research_materials.tools import initialize
+        from podgen.writing.research_materials.tools import initialize
 
-            if self.fact_input_mode is not None:
-                from podgen.writing.research_materials.fact_source_mode import initialize
-            initialize(self, materials, Source)
-        else:
-            for source in materials.packet.documents:
-                if source.purpose != "primary":
-                    continue
-                doc = loaded.get(source.source_path)
-                if (
-                    doc is None
-                    or doc.sha256 != source.sha256
-                    or sha256(doc.text.encode()).hexdigest() != source.sha256
-                ):
-                    raise ContractError("source_tool_frozen_document_mismatch")
-                key = f"S{len(self.documents) + 1}"
-                source_ids[source.key] = key
-                self.documents[key] = Source(source.title, doc.text, doc.sha256)
-            for card_number, card in enumerate(materials.packet.dossier.knowledge_cards, 1):
-                self.cards[f"M{card_number}"] = list(
-                    dict.fromkeys(
-                        (source_ids[e.document], e.start, e.end)
-                        for e in card.excerpts
-                        if e.document in source_ids
-                    )
-                )
+        if self.fact_input_mode is not None:
+            from podgen.writing.research_materials.fact_source_mode import initialize
+        initialize(self, materials, Source)
 
         for admission in getattr(materials, "runtime_admissions", ()):
             self._include(admission)

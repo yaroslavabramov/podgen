@@ -10,7 +10,6 @@ from podgen.persistence.archive_authorization import archive_write
 from podgen.persistence.artifact_batch import publish
 from podgen.persistence.publication_plan import ArtifactNode, PublicationBatch
 from podgen.persistence.repository import timestamp
-from podgen.research.materials.contracts import is_research
 from podgen.runtime.editorial.budgets import material_continuation
 from podgen.runtime.editorial.contracts import command_payload
 from podgen.runtime.editorial.drafting import load_script
@@ -97,14 +96,14 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
 
     story = story_planning.VERSION if command.plan_mode == "own-plan" else None
     payload = materials.as_payload()
-    cache_layout = prompt_cache.for_materials(prompt_cache.VERSION, materials)
+    cache_layout = prompt_cache.VERSION
     reference = (
         behavior.craft(materials.output_language)
         if command.initial_script_ref is None and command.recording is None
         else None
     )
     references = preview_references(materials)
-    tools = source_tool_contract.create(materials)
+    tools = source_tool_contract.create()
     from podgen.runtime.models.provider_contracts import KEY as PROVIDER_KEY
     from podgen.runtime.models.provider_contracts import contract as provider_contract
 
@@ -131,7 +130,7 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
             continue  # The hosts record the draft with their own pinned prompts.
         prompt = stage_prompt(stage, materials, tools, story)
         prompt_versions[stage] = prompt.version
-        if stage == "fact-review" and is_research(materials.packet):
+        if stage == "fact-review":
             source_variants[stage] = pin_source_instructions(stage, materials.format, prompt.body)
         templates[stage] = prompt.body
     recording_roles = ()
@@ -153,7 +152,7 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
         materials_blob=blob.model_dump(mode="json"),
         materials_hash=materials_hash(payload),
         prompt_refs=prompts,
-        **({research_runtime.KEY: research_runtime.pin()} if tools else {}),
+        **{research_runtime.KEY: research_runtime.pin()},
         **({SOURCE_INSTRUCTIONS_KEY: source_variants} if source_variants else {}),
         anchor_repair_instructions=asdict(behavior.instructions("anchor-repair", materials.format)),
         link_repair_instructions=asdict(behavior.instructions("reader-link-repair", materials.format)),
@@ -163,30 +162,23 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
     if command.recording is not None:
         manifest[RECORDING_KEY] = recording_pin(command.recording, recording_prompts)
 
-    research = research_pin(materials)
-    if research is not None:
-        manifest[RESEARCH_KEY] = research
-        preparation = journal.repo.get_runtime(command.project_id, materials.shared_ref).get(
-            "preparation", {}
-        )
-        manifest["corpus_preparation"] = dict(
-            contract=preparation.get("contract", "research-material-preparation/1"),
-            complete_report_urls=preparation.get("contract") == "research-material-preparation/2",
-            source_acquisition=bool(preparation.get("acquisition")),
-        )
+    manifest[RESEARCH_KEY] = research_pin(materials)
+    preparation = journal.repo.get_runtime(command.project_id, materials.shared_ref).get("preparation", {})
+    manifest["corpus_preparation"] = dict(
+        contract=preparation.get("contract", "research-material-preparation/1"),
+        complete_report_urls=preparation.get("contract") == "research-material-preparation/2",
+        source_acquisition=bool(preparation.get("acquisition")),
+    )
     manifest[PROVIDER_KEY] = provider_contracts
     if reader_response_transport is not None:
         manifest[reader_transport.KEY] = reader_response_transport
-    if tools is not None:
-        manifest[source_tool_contract.KEY] = tools
-        if tools["version"] == source_tool_contract.CURRENT_RESEARCH_VERSION:
-            from podgen.research.materials.orders import KEY as RESEARCH_REQUEST_KEY
-            from podgen.research.materials.orders import VERSION as RESEARCH_REQUEST_VERSION
+    manifest[source_tool_contract.KEY] = tools
+    from podgen.research.line import pinning as supplemental
+    from podgen.research.materials.orders import KEY as RESEARCH_REQUEST_KEY
+    from podgen.research.materials.orders import VERSION as RESEARCH_REQUEST_VERSION
 
-            manifest[RESEARCH_REQUEST_KEY] = RESEARCH_REQUEST_VERSION
-            from podgen.research.line import pinning as supplemental
-
-            manifest[supplemental.KEY] = supplemental.VERSION
+    manifest[RESEARCH_REQUEST_KEY] = RESEARCH_REQUEST_VERSION
+    manifest[supplemental.KEY] = supplemental.VERSION
     if story is not None:
         manifest[story_planning.KEY] = story
     if reference is not None:

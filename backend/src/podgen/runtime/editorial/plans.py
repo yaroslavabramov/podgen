@@ -12,6 +12,7 @@ from podgen.domain.errors import Conflict, ContractError
 from podgen.persistence.database import query
 from podgen.persistence.read_authorization import read_connection
 from podgen.persistence.repository import timestamp
+from podgen.research.materials.contracts import catalog
 from podgen.research.materials.contracts import same_story_input as same_story_input
 from podgen.runtime.editorial.attempts import lineage
 from podgen.runtime.editorial.contracts import RunFailure, WritingRunCommand, command_payload
@@ -20,10 +21,9 @@ from podgen.runtime.editorial.workflow import stages_for
 from podgen.runtime.requests.compiler import materials_hash
 from podgen.writing import plan_editing
 from podgen.writing.author_reply import contract_pin, verify_pin
-from podgen.writing.card_catalog import catalog
-from podgen.writing.editorial_contract import EditorialPlan
 from podgen.writing.plan_editing import CANDIDATES, POLISH
-from podgen.writing.planning_roles import PlanReviewOutput
+from podgen.writing.planning_roles import PlanningOutput, PlanReviewOutput
+from podgen.writing.planning_v9 import PlanningOutputV9
 from podgen.writing.planning_versions import planning_snapshot
 
 
@@ -361,8 +361,7 @@ class ApprovedEditorialPlan(Contract):
     clearance_ref: RuntimeRef
     candidate_ref: RuntimeRef
     candidate_hash: str
-    # Use exactly the same supported plan variants as an admitted fixed plan.
-    plan: EditorialPlan
+    plan: PlanningOutputV9 | PlanningOutput
 
 
 def export_plan_ref(journal, run_id):

@@ -99,7 +99,7 @@ def describe_reader(schema):
     _fields(defs["ReaderJudgment"], "aspects", verdict="ReaderJudgment.verdict")
 
 
-def describe_fact(schema, *, recheck, research):
+def describe_fact(schema, *, recheck):
     defs = schema["$defs"]
     _common(schema, role="fact", audit="FactAudit", decision="ClaimCheck", area="FactArea")
     _fields(schema, "findings", "strengths", "revision_scope", recommendation="recommendation.fact")
@@ -108,7 +108,7 @@ def describe_fact(schema, *, recheck, research):
         defs["SourcedFactFinding"],
         "support_labels",
         "source_read_ids",
-        source="research-tools" if research else "reading-audit",
+        source="research-tools",
     )
     audit_source = "reading-recheck" if recheck else "reading-audit"
     _fields(defs["EvidenceRef"], "from_review", "evidence_id", prefix="EvidenceRef.", source=audit_source)

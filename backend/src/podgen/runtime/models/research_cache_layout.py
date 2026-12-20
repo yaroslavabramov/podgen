@@ -37,8 +37,8 @@ def content(payload, stage, *, stable_support_ids=None):
         # section commissioned by the current factual repair belongs to its tail.
         selected = set(stable_support_ids or ())
         support = remaining.pop("support")
-        stable["support"] = [row for row in support if row.get("card_id", row.get("label")) in selected]
-        extra = [row for row in support if row.get("card_id", row.get("label")) not in selected]
+        stable["support"] = [row for row in support if row["card_id"] in selected]
+        extra = [row for row in support if row["card_id"] not in selected]
         if extra:
             remaining["additional_support"] = extra
     # editorial_frame may reflect the writer's changed composition; keep that

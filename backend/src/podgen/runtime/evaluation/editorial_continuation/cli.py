@@ -9,7 +9,7 @@ from podgen.domain.contracts.common import ArtifactRef
 from podgen.domain.errors import Conflict
 from podgen.runtime.editorial.accounting import visible_sizes
 from podgen.runtime.editorial.contracts import command_payload
-from podgen.runtime.editorial.inputs import generation_repo, load_editorial_materials
+from podgen.runtime.editorial.inputs import generation_repo, load_materials
 from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.editorial.outcome import build_command, create, verify
 from podgen.runtime.editorial.profiles import load_profile
@@ -50,7 +50,7 @@ def prepare(repo, command, directory):
     journal = WritingJournal(repo, command.project_id)
     generation = generation_repo(repo)
     with journal.lock(command.run_id):
-        materials = load_editorial_materials(
+        materials = load_materials(
             generation,
             command.project_id,
             command.author_ref,

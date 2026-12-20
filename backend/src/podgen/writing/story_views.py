@@ -3,8 +3,7 @@
 from copy import deepcopy
 
 from podgen.domain.errors import ContractError
-
-from .card_catalog import catalog
+from podgen.research.materials.contracts import catalog
 
 
 def selected_labels(plan, packet):
@@ -16,8 +15,7 @@ def selected_labels(plan, packet):
         *(ref for act in body["acts"] for ref in act["material_refs"]),
         *(ref for question in plan["research_requests"] for ref in question["material_refs"]),
     ]
-    if packet.contract == "research-editorial-input/1":
-        refs.extend(ref for note in plan.get("editorial_notes", []) for ref in note.get("material_refs", []))
+    refs.extend(ref for note in plan.get("editorial_notes", []) for ref in note.get("material_refs", []))
     if set(refs) - set(catalog(packet)):
         raise ContractError("unknown_editorial_support_label")
     return set(refs)

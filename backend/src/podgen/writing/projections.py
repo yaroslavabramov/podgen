@@ -7,88 +7,21 @@ from podgen.writing.prompts.text import text as prompt_text
 
 from . import author_plan
 from . import story_planning as story
-from .card_catalog import card_id
-from .creative_material import creative_card_view, creative_dossier_view
 from .duration_views import duration_context, pace_acts
 from .packet_views import assignment_view as assignment_view
-from .packet_views import evidence_view as evidence_view
 from .packet_views import validate_model_content as validate_model_content
 from .plan_views import candidate_view
-from .source_passages import card_source_passages
 from .story_views import selected_labels
 
 CONTRACT = "editorial-role-packets/1"
 
 
-def validate_editorial_content(packet):
-    validate_model_content(assignment_view(packet))
-    validate_model_content(knowledge_view(packet, labels=True))
-    validate_model_content(
-        [card.story_facts for card in packet.dossier.knowledge_cards if card.story_facts is not None],
-    )
+def attach_author_support(payload, *, selected, research_materials, research_navigation=None):
+    from .research_materials.views import planning_view, selected_sections
 
-
-def knowledge_view(packet, *, labels, selected=None):
-    if packet.contract == "research-editorial-input/1":
-        from .research_materials.views import contents
-
-        return contents(packet)
-    documents = {doc.key: doc for doc in packet.documents}
-    cards = []
-    for card in packet.dossier.knowledge_cards:
-        if selected is not None and card_id(packet, card) not in selected:
-            continue
-        value = dict(
-            title=card.title,
-            claim=card.claim,
-            context=card.context,
-            limitations=list(card.limitations),
-            sources=list(dict.fromkeys(documents[e.document].title for e in card.excerpts)),
-        )
-        if packet.contract == "editorial-input/2":
-            value["label"] = card.label
-            if labels:
-                value["card_id"] = card.card_id
-        elif labels:
-            value["label"] = card.label
-        cards.append(value)
-    return cards
-
-
-def creative_knowledge_view(packet, *, labels, selected=None):
-    documents = {doc.key: doc for doc in packet.documents}
-    result = []
-    for card in packet.dossier.knowledge_cards:
-        identity = card_id(packet, card)
-        if selected is not None and identity not in selected:
-            continue
-        value = creative_card_view(card, sources=[documents[quote.document].title for quote in card.excerpts])
-        if passages := card_source_passages(card, documents):
-            value["source_excerpts"] = passages
-        if labels:
-            value["card_id" if packet.contract == "editorial-input/2" else "label"] = identity
-        result.append(value)
-    return result
-
-
-def attach_author_support(
-    payload,
-    packet,
-    plan,
-    *,
-    draft,
-    selected,
-    research_materials=None,
-    research_navigation=None,
-):
-    if packet.contract == "research-editorial-input/1":
-        from .research_materials.views import planning_view, selected_sections
-
-        # The owning materials object supplies complete section text, never whole source documents.
-        payload["support"] = selected_sections(research_materials, selected)
-        payload.update(planning_view(research_materials, navigation=research_navigation))
-        return
-    payload["support"] = creative_knowledge_view(packet, labels=True, selected=selected)
+    # The owning materials object supplies complete section text, never whole source documents.
+    payload["support"] = selected_sections(research_materials, selected)
+    payload.update(planning_view(research_materials, navigation=research_navigation))
 
 
 def actionable_feedback(review, *, planning=False):
@@ -138,20 +71,9 @@ def role_payload(
     if timing:
         payload["duration_context"] = timing
     if stage.startswith("plan"):
-        if packet.contract == "research-editorial-input/1":
-            from .research_materials.views import planning_view
+        from .research_materials.views import planning_view
 
-            payload.update(planning_view(materials, navigation=research_navigation))
-        else:
-            payload["dossier"] = dict(
-                summary=packet.dossier.summary,
-                throughline_constraints=list(packet.dossier.throughline_constraints),
-                threads=[thread.model_dump(mode="json") for thread in packet.dossier.threads],
-                knowledge_cards=knowledge_view(packet, labels=True),
-            )
-            if stage in ("plan", "plan-revise") or stage.startswith("plan-review"):
-                payload["dossier"] = creative_dossier_view(creative_knowledge_view(packet, labels=True))
-            payload["material_catalog"] = list(materials.material_catalog)
+        payload.update(planning_view(materials, navigation=research_navigation))
         if candidate is not None:
             payload["candidate_plan"] = candidate_view(candidate)
         if stage.startswith("plan-review"):
@@ -178,15 +100,10 @@ def role_payload(
         pace_acts(payload["story"], timing)
         attach_author_support(
             payload,
-            packet,
-            plan,
-            draft=True,
             selected=selected_labels(plan, packet),
             research_materials=materials,
             research_navigation=research_navigation,
         )
     if stage == "draft" and craft_reference is not None:
         payload["craft_reference"] = craft_reference
-    if packet.contract != "research-editorial-input/1":
-        validate_model_content(payload)
     return payload

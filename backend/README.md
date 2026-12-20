@@ -18,23 +18,13 @@ The tiktoken command downloads the vocabulary once for local input estimates. Ru
 
 Wait for PostgreSQL to become healthy before applying migrations. The Compose stack uses PostgreSQL 17 with pgvector and binds both services to loopback. Use a dedicated database for tests. Local source retrieval also needs the pinned encoder and reranker. Install those separately with `uv run --directory backend python -m podgen.retrieval prepare`. Audio decoding and assembly require FFmpeg. See [running an episode](../docs/operations/running-an-episode.md) for additional prerequisites.
 
-## Try the storage and editorial contracts
+## Try the storage contracts
 
-This example stages two frozen editorial cases into a new test project. It uses the local database and filesystem object store and makes no model calls. Run it from the repository root after setup.
+A synthetic GPS walkthrough exercises canonical artifacts and their relationships. It uses the local database and filesystem object store and makes no model calls:
 
 ```sh
-export PODGEN_DEMO_DIR="$(pwd)/tmp/editorial-demo"
+export PODGEN_DEMO_DIR="$(pwd)/tmp/storage-demo"
 mkdir -p "$PODGEN_DEMO_DIR"
-uv run --directory backend python -m podgen.staging_cli \
-  ../evals/cases/development/wp02-batch-01 --new-test-project \
-  --objects "$PODGEN_DEMO_DIR/objects" --out "$PODGEN_DEMO_DIR/staging.json"
-```
-
-Staging checks the package against `inventory.sha256.json` before publication. It verifies the exact bytes, script order and Unicode offsets, and repeats the import to check idempotency. Reference scripts are stored as private records and are never part of the author inputs. The report contains the project ID, actor ID and per-file references needed for the [writing walkthrough](WRITING-EVALUATION.md). A staged draft or reference answer retains its original provenance and review status.
-
-A smaller synthetic GPS walkthrough exercises canonical artifacts and their relationships:
-
-```sh
 uv run --directory backend python -m tests.demo \
   --out "$PODGEN_DEMO_DIR/storage-demo.json" --objects "$PODGEN_DEMO_DIR/storage-objects"
 ```
@@ -70,7 +60,7 @@ The [OCR worker](ocr/pyproject.toml) runs in its own Python environment. Run its
 | Inspect the initial research brief | [Research prompts](src/podgen/research/prompts/) and [episode version selection](src/podgen/episodes/production/dossier.py) |
 | Inspect recording, writing and review instructions | [Writing prompts](src/podgen/writing/prompts/README.md) |
 | Prepare or run one episode from a topic | [Running an episode](../docs/operations/running-an-episode.md) |
-| Import editorial inputs, preview a role or run an isolated writing cycle | [Writing evaluation](WRITING-EVALUATION.md) |
+| Preview a role request or run an isolated writing cycle | [Writing evaluation](WRITING-EVALUATION.md) |
 | Validate an interchange package and regenerate schemas | [Canonical contracts](../contracts/README.md) |
 | Inspect editorial wire contracts and revision addressing | [Writing schemas](schemas/README.md) |
 

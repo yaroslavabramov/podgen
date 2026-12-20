@@ -1,7 +1,6 @@
 import json
 from copy import deepcopy
 
-import httpx
 import httpx2
 import pytest
 
@@ -9,117 +8,9 @@ import podgen.runtime.editorial.accounting as accounting
 from podgen.domain.errors import ContractError
 from podgen.runtime.editorial.contracts import RunFailure
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
-from podgen.runtime.models.anthropic_provider import AnthropicProvider
 from podgen.runtime.models.openai_provider import OpenAIProvider
 from podgen.runtime.requests.source_tool_contract import create, from_manifest
 from tests.support.source_tool_runtime import call, final, setup
-
-
-def test_openai_real_wire_final_turn_resume_usage_and_receipt_cache(monkeypatch):
-    journal, profile, limits, corpus = setup(monkeypatch)
-    requests = []
-    reasoning = dict(type="reasoning", id="rs_1", summary=[], encrypted_content="opaque-signed-value")
-
-    def handler(request):
-        body = json.loads(request.content)
-        requests.append(body)
-        number = len(requests)
-        assert body["max_output_tokens"] == 24576 and body["tools"]
-        assert body["include"] == ["reasoning.encrypted_content"]
-        if number == 2:
-            assert body["input"][1] == reasoning
-            assert json.loads(body["input"][-1]["output"])["passage"]["text"] == "Full exact source passage"
-        if number == 3:
-            assert body["tool_choice"] == "none"
-        return httpx2.Response(
-            200,
-            json=dict(
-                id=f"resp_{number}",
-                model=body["model"],
-                metadata=body["metadata"],
-                status="completed",
-                output=[reasoning, call(number)] if number < 3 else [final()],
-                usage=dict(input_tokens=100, output_tokens=10),
-            ),
-        )
-
-    with httpx2.Client(transport=httpx2.MockTransport(handler)) as client:
-        gateway = ModelGateway(
-            journal, lambda _: OpenAIProvider("test-secret", http_client=client), source_corpus=corpus
-        )
-        assert (
-            gateway.invoke(
-                journal.root.copy(),
-                profile,
-                limits=limits,
-                totals=dict(input=0, output=0),
-                guard=lambda: None,
-            )
-            == '{"answer":"done"}'
-        )
-        assert journal.root["input_tokens"] == 300 and journal.root["output_tokens"] == 30
-        assert len(corpus.calls) == 2 and corpus.calls[0][2]["max_read_chars"] == 9600
-        assert len({body["metadata"]["podgen_invocation_id"] for body in requests}) == 3
-        reads = journal.read_count
-        assert (
-            gateway.invoke(
-                journal.root.copy(),
-                profile,
-                limits=limits,
-                totals=dict(input=0, output=0),
-                guard=lambda: None,
-            )
-            == '{"answer":"done"}'
-        )
-        assert len(requests) == 3 and len(corpus.calls) == 2
-        # Resume loads each immutable receipt once, instead of once per loop and tool call.
-        assert journal.read_count - reads < 30
-        reads = journal.read_count
-        assert accounting.usage(journal, journal.root, profile.output_limit)["output"] == 30
-        assert journal.read_count == reads
-
-
-def test_anthropic_real_wire_preserves_signed_blocks_and_native_results(monkeypatch):
-    journal, profile, limits, corpus = setup(monkeypatch, "anthropic", turns=2)
-    signed = [
-        dict(type="thinking", thinking="Private reasoning", signature="signature"),
-        dict(type="redacted_thinking", data="opaque"),
-        dict(type="tool_use", id="tool_1", name="read_source", input=dict(ref="S1")),
-    ]
-    submitted = []
-
-    def handler(request):
-        body = json.loads(request.content)
-        submitted.append(body)
-        if len(submitted) == 2:
-            assert body["messages"][1] == dict(role="assistant", content=signed)
-            assert body["messages"][2]["content"][0]["type"] == "tool_result"
-            assert body["tool_choice"] == {"type": "none"}
-            assert body["output_config"] == submitted[0]["output_config"]
-        return httpx.Response(
-            200,
-            json=dict(
-                type="message",
-                role="assistant",
-                model=body["model"],
-                id=f"msg_{len(submitted)}",
-                content=signed if len(submitted) == 1 else [dict(type="text", text='{"answer":"done"}')],
-                stop_reason="tool_use" if len(submitted) == 1 else "end_turn",
-                usage=dict(input_tokens=100, output_tokens=10),
-            ),
-        )
-
-    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
-        gateway = ModelGateway(
-            journal, lambda _: AnthropicProvider("test-secret", http_client=client), source_corpus=corpus
-        )
-        assert (
-            gateway.invoke(
-                journal.root, profile, limits=limits, totals=dict(input=0, output=0), guard=lambda: None
-            )
-            == '{"answer":"done"}'
-        )
-    assert journal.root["input_tokens"] == 200 and journal.root["output_tokens"] == 20
 
 
 def test_unknown_submission_never_retries_and_reserves_output(monkeypatch):
@@ -162,7 +53,7 @@ def test_document_contract_rejects_unknown_format_and_invalid_read_size():
 
 def test_budget_blocks_later_turn_before_submission_and_excludes_unsent_usage(monkeypatch):
     monkeypatch.setattr("podgen.runtime.editorial.accounting.estimate_input", lambda _: 100)
-    journal, profile, limits, corpus = setup(monkeypatch, turns=2)
+    journal, profile, limits, corpus = setup(monkeypatch)
     limits.max_total_input_tokens = 199
     sent = []
 
@@ -204,11 +95,10 @@ def test_budget_blocks_later_turn_before_submission_and_excludes_unsent_usage(mo
     [
         ([dict(type="message", role="assistant", content="broken")], "provider_malformed_content"),
         ([dict(type="message", role="assistant", content=[])], "provider_output_missing"),
-        ([call(1)], "tool_call_after_tools_closed"),
     ],
 )
 def test_invalid_final_response_fails_root(monkeypatch, output, code):
-    journal, profile, limits, corpus = setup(monkeypatch, turns=1)
+    journal, profile, limits, corpus = setup(monkeypatch)
 
     def handler(request):
         body = json.loads(request.content)
@@ -245,7 +135,7 @@ def test_source_search_failure_resumes_unfinished_tool_without_repaying_provider
 ):
     from podgen.retrieval import RetrievalUnavailable
 
-    journal, profile, limits, corpus = setup(monkeypatch, turns=2)
+    journal, profile, limits, corpus = setup(monkeypatch)
     if compact_profile:
         from podgen.retrieval.config import COMPACT_PROFILE_V1
 

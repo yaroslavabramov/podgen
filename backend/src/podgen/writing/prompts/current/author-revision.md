@@ -24,7 +24,7 @@ Keep the existing completion unless an assignment changes it. When rebuilding an
 
 {{endif}}## Evidence for the revision
 
-The assignment identifies the problem. Check the proposed remedy against the evidence and resolve any conflict in favor of the supported account. {{if sources=cards}}Resolve `evidence_refs` by `card_id`. The `source_excerpt_indices` are zero-based. A card alone selects no particular quotation.{{else}}Resolve `support_refs` by M identifier in the selected materials or read_material. Here `card_id` identifies a report section. Resolve `source_read_refs` against `review_source_passages` for the underlying evidence.{{endif}}
+The assignment identifies the problem. Check the proposed remedy against the evidence and resolve any conflict in favor of the supported account. Resolve `support_refs` by M identifier in the selected materials or read_material. Here `card_id` identifies a report section. Resolve `source_read_refs` against `review_source_passages` for the underlying evidence.
 
 {{include:author.md#attribution}}
 

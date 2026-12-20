@@ -5,14 +5,13 @@ from types import SimpleNamespace as NS
 
 
 def materials(text="Old card.\nAn ob-\nservation was made after the card ended.\n"):
-    body = text
-    digest = sha256(body.encode()).hexdigest()
-    src = NS(key="k", title="Book", purpose="primary", source_path="raw/book", sha256=digest)
-    card = NS(excerpts=[NS(document="k", start=0, end=9)])
-    dossier = NS(knowledge_cards=[card])
+    digest = sha256(text.encode()).hexdigest()
+    spec = NS(key="k", title="Book", purpose="primary", source_path="raw/book", sha256=digest)
+    source = NS(source_id="S1", document="k", status="available", title="Book")
     return NS(
-        packet=NS(documents=[src], dossier=dossier),
-        documents=[NS(path=src.source_path, text=body, sha256=digest)],
+        packet=NS(documents=[spec], sections=[], sources=[source]),
+        documents=[NS(path=spec.source_path, text=text, sha256=digest)],
+        authorize=None,
     )
 
 

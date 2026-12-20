@@ -19,19 +19,11 @@ def compact(view, catalog, materials, snapshot_index, *, read_source_available=T
     """
     if not read_source_available:
         return {}
-    if getattr(materials.packet, "contract", None) == "research-editorial-input/1":
-        readable = {
-            row.document: row.source_id
-            for row in materials.packet.sources
-            if row.document and row.status in ("available", "partial")
-        }
-    else:
-        readable = {
-            row.key: f"S{i}"
-            for i, row in enumerate(
-                (doc for doc in materials.packet.documents if doc.purpose == "primary"), 1
-            )
-        }
+    readable = {
+        row.document: row.source_id
+        for row in materials.packet.sources
+        if row.document and row.status in ("available", "partial")
+    }
     readable.update(
         {
             "admission:" + row.source_id: row.source_id

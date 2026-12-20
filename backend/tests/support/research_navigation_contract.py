@@ -8,13 +8,13 @@ from uuid import uuid4
 
 import pytest
 
+from podgen.domain.author_document import AuthorDocument
 from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
-from podgen.domain.editorial_staging import AuthorDocument
+from podgen.research.materials.assignment import Assignment, SourceDocument
 from podgen.research.materials.contracts import ResearchPacket, ResearchSource
 from podgen.research.materials.sections import partition, source_mapping
 from podgen.runtime.editorial.inputs import ResearchMaterials
 from podgen.runtime.models.research_tools import ResearchTools
-from podgen.writing.editorial_contract import Assignment, SourceDocument
 from podgen.writing.source_tools import SourceCorpus
 from tests.own_plan_provider import proposal
 
@@ -64,9 +64,11 @@ def _profile(stage):
 
 @pytest.fixture
 def research_materials():
-    assignment = json.loads((ROOT / "evals/editorial-inputs/v1/snow-pump/shared.json").read_text())[
-        "assignment"
-    ]
+    return build_research_materials()
+
+
+def build_research_materials():
+    assignment = json.loads((ROOT / "backend/tests/fixtures/assignment.json").read_text())
     assignment["key"] = "navigation-contract"
     report_ref = RuntimeRef(record_kind="tool_execution", record_id=uuid4())
     source_ref = ArtifactRef(kind="SourceRepresentation", artifact_id=uuid4(), revision_id=uuid4())

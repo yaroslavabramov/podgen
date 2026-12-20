@@ -17,8 +17,8 @@ from tests.reading_audit_cases import SCRIPT, recheck_context, report
 
 @pytest.mark.parametrize("role", ["reader-review", "fact-review"])
 def test_only_rechecks_teach_the_model_to_assess_previous_work(role):
-    first = schema(role, research=True)
-    followup = schema(role + "-1", research=True)
+    first = schema(role)
+    followup = schema(role + "-1")
     for field in ("assignment_results", "previous_dispositions", "late_findings", "effect_on_episode"):
         assert field in first["required"]
         assert "description" not in first["properties"][field]

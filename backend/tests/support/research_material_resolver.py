@@ -46,9 +46,7 @@ def fixture(repo, scope, producer, monkeypatch):
     )
     save_report(journal, report)
     root = Path(__file__).resolve().parents[3]
-    assignment = json.loads((root / "evals/editorial-inputs/v1/snow-pump/shared.json").read_text())[
-        "assignment"
-    ]
+    assignment = json.loads((root / "backend/tests/fixtures/assignment.json").read_text())
     config = dict(
         operation_id=str(uuid4()),
         research_run_id=str(journal.run_id),

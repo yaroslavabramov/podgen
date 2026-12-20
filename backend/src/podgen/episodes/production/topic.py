@@ -3,7 +3,7 @@
 from uuid import uuid5
 
 from podgen.research.hosted.contracts import ResearchConfig
-from podgen.writing.editorial_contract import Assignment
+from podgen.research.materials.assignment import Assignment
 from podgen.writing.prompts.text import text as prompt_text
 from podgen.writing.story_planning import NARRATOR
 

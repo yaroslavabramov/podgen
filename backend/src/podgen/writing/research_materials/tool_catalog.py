@@ -15,7 +15,6 @@ def search(*, policy, reports, repeated):
     if reports:
         within += " " + prompt_text("research-tools", "within.report_scope")
     return search_tool(
-        retrieval=True,
         policy=policy,
         within=within,
         extra=prompt_text("research-tools", "repeats") if repeated else "",

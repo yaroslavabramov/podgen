@@ -1,7 +1,5 @@
 """Shared research runtime test inputs and helpers."""
 
-from types import SimpleNamespace
-
 import httpx2
 
 from podgen.runtime.requests.source_tool_contract import create
@@ -13,7 +11,7 @@ from tests.support.source_tool_runtime import setup
 
 def research_setup(monkeypatch):
     journal, profile, limits, corpus = setup(monkeypatch)
-    contract = create(SimpleNamespace(packet=SimpleNamespace(contract="research-editorial-input/1")))
+    contract = create()
     body = journal.request(journal.root)
     body["tools"] = contract["definitions"]
     body["metadata"]["podgen_prompt_cache_layout"] = "research-role-prefix/2"

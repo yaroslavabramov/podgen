@@ -5,36 +5,12 @@ import json
 import httpx
 
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
-from podgen.runtime.evaluation.preview import preview_request
-from podgen.runtime.evaluation.preview_snapshot import PreviewSnapshot
 from podgen.runtime.models.openai_provider import OpenAIProvider
-from podgen.runtime.requests.source_tool_contract import from_manifest
-from tests.source_excerpt_cases import data_and_profile, release
 from tests.support.source_tool_runtime import final, setup
 
 
-def test_preview_uses_saved_document_tools(monkeypatch):
-    materials, plan, *_rest, profile = data_and_profile()
-    store, _, command, manifest = release(monkeypatch, materials, profile)
-    assert from_manifest(manifest)["version"] == "frozen-corpus-tools/6"
-    from podgen.domain.contracts.common import ArtifactRef
-
-    instructions = store.get(
-        command.project_id, ArtifactRef.model_validate(manifest["prompt_refs"]["draft"])
-    ).payload["template"]
-    current = preview_request(
-        command.run_id,
-        "draft",
-        profile("draft"),
-        materials,
-        snapshot=PreviewSnapshot(manifest, instructions),
-        approved_plan=plan,
-    )
-    assert current["tools"] == manifest["source_tool_contract"]["definitions"]
-
-
 def test_search_diagnostics_are_archived_but_never_sent_to_model(monkeypatch):
-    journal, profile, limits, corpus = setup(monkeypatch, turns=2)
+    journal, profile, limits, corpus = setup(monkeypatch)
     requests = []
 
     def execute(name, args, **options):

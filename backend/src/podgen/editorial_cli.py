@@ -5,12 +5,7 @@ from pathlib import Path
 
 from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
 from podgen.runtime.editorial.accounting import visible_sizes
-from podgen.runtime.editorial.inputs import (
-    generation_repo,
-    import_fixed,
-    import_shared,
-    load_editorial_materials,
-)
+from podgen.runtime.editorial.inputs import generation_repo, load_materials
 from podgen.runtime.editorial.profiles import load_profile
 from podgen.runtime.editorial.workflow import load_unique_json
 from podgen.writing.projections import CONTRACT
@@ -20,19 +15,6 @@ def add_commands(sub):
     preparation = sub.add_parser("research-materials-prepare")
     preparation.add_argument("--input", type=Path, required=True)
     preparation.add_argument("--out", type=Path, required=True)
-    source = sub.add_parser("editorial-source-import")
-    source.add_argument("--file", type=Path, required=True)
-    source.add_argument("--source-path", required=True)
-    source.add_argument("--scope", required=True)
-    source.add_argument("--purpose", choices=["brief", "dossier", "primary", "fixed_plan"], required=True)
-    source.add_argument("--out", type=Path, required=True)
-    for name in ("editorial-import", "fixed-editorial-import"):
-        command = sub.add_parser(name)
-        command.add_argument("--input", type=Path, required=True)
-        command.add_argument("--source-map", type=Path, required=True)
-        command.add_argument("--out", type=Path, required=True)
-        if name == "fixed-editorial-import":
-            command.add_argument("--shared-ref", required=True)
     preview = sub.add_parser("preview")
 
     preview.add_argument("--shared-ref", required=True)
@@ -101,33 +83,6 @@ def execute(args, repo, wire_ref):
         else:
             ref = prepare_materials(repo, args.project, config)
         result = ref.model_dump(mode="json")
-    elif args.command == "editorial-source-import":
-        from podgen.persistence.editorial_documents import import_document
-
-        result = import_document(
-            repo,
-            args.project,
-            args.file.read_bytes(),
-            source_path=args.source_path,
-            purpose=args.purpose,
-            scope_key=args.scope,
-        ).model_dump(mode="json")
-    elif args.command in ("editorial-import", "fixed-editorial-import"):
-        raw = args.input.read_bytes()
-        data = load_unique_json(raw.decode())
-        source_map = load_unique_json(args.source_map.read_text())
-        if args.command == "editorial-import":
-            ref = import_shared(repo, args.project, data, source_map, original_bytes=raw)
-        else:
-            ref = import_fixed(
-                repo,
-                args.project,
-                data,
-                source_map,
-                wire_ref(args.shared_ref, RuntimeRef),
-                original_bytes=raw,
-            )
-        result = ref.model_dump(mode="json")
     else:
         from podgen.runtime.evaluation.preview_inputs import validate_preview_inputs
 
@@ -149,7 +104,7 @@ def execute(args, repo, wire_ref):
             },
         )
         generation = generation_repo(repo)
-        materials = load_editorial_materials(
+        materials = load_materials(
             generation,
             args.project,
             wire_ref(args.shared_ref, RuntimeRef),

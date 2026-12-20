@@ -61,9 +61,7 @@ def saved(repo, scope, producer, monkeypatch, *, fallback=False, unavailable=Fal
         ),
     )
     root = Path(__file__).resolve().parents[2]
-    assignment = json.loads((root / "evals/editorial-inputs/v1/snow-pump/shared.json").read_text())[
-        "assignment"
-    ]
+    assignment = json.loads((root / "backend/tests/fixtures/assignment.json").read_text())
     assignment["key"] = "hosted-case"
     config = dict(
         operation_id=str(uuid4()),

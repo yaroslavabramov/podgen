@@ -79,8 +79,8 @@ class PrepareResearchMaterials(Contract):
     source_assessments: list[SourceAssessment] = Field(default_factory=list)
 
 
-def is_research(packet):
-    return getattr(packet, "contract", None) == PACKET
+def catalog(packet):
+    return [row.material_id for row in packet.sections]
 
 
 RETELLING_FIELDS = {"key", "format", "speakers", "duration_estimate"}

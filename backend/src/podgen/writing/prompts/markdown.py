@@ -44,7 +44,7 @@ def _render_text(text, context, include):
         if key not in context:
             raise ContractError("unknown_writing_prompt_condition")
         if equal and value not in {
-            "sources": ("cards", "research", "sources"),
+            "sources": ("research", "sources"),
             "format": ("solo", "dialogue"),
         }.get(key, ()):
             raise ContractError("unknown_writing_prompt_condition_value")

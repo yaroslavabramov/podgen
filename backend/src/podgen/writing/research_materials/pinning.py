@@ -3,7 +3,7 @@
 from podgen.domain.canonical import digest
 from podgen.domain.errors import ContractError
 from podgen.domain.source_tools import RESEARCH_TOOLS
-from podgen.research.materials.contracts import VERSION, is_research
+from podgen.research.materials.contracts import VERSION
 from podgen.research.materials.sections import SECTIONING
 
 SCHEMA = "research-evidence-descriptions/1"
@@ -14,8 +14,6 @@ PROJECTION = "research-section-views/2"
 
 
 def pin(materials):
-    if not is_research(getattr(materials, "packet", None)):
-        return None
     return dict(
         version=VERSION,
         sectioning=SECTIONING,
@@ -28,22 +26,14 @@ def pin(materials):
 
 
 def validate(materials, manifest):
-    expected = pin(materials)
-    if manifest.get(KEY) != expected:
+    if manifest.get(KEY) != pin(materials):
         raise ContractError("research_material_contract_binding_mismatch")
     tools = manifest.get("source_tool_contract")
-    research = isinstance(tools, dict) and tools.get("version") == RESEARCH_TOOLS
-    if expected is None and research:
-        raise ContractError("unexpected_research_source_tool_contract")
-    if expected is not None and not research:
+    if not isinstance(tools, dict) or tools.get("version") != RESEARCH_TOOLS:
         raise ContractError("research_source_tool_contract_missing")
 
 
 def role_instructions(materials, role, *, format=None):
     from podgen.writing import behavior
 
-    sources = "research" if is_research(getattr(materials, "packet", None)) else "cards"
-    format = format or materials.format
-    if sources == "cards":
-        return behavior.instructions(role, format)
-    return behavior.instructions(role, format, sources=sources)
+    return behavior.instructions(role, format or materials.format)

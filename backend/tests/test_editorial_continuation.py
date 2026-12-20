@@ -8,19 +8,13 @@ from uuid import uuid4
 import pytest
 
 import podgen.runtime.editorial.outcome as source
-import podgen.runtime.editorial.reading as reading_stage
 from podgen.domain.canonical import digest
-from podgen.domain.contracts.common import ArtifactRef
 from podgen.domain.errors import ContractError
 from podgen.runtime.editorial.continuation import assemble, verify_assembly
 from podgen.runtime.editorial.contracts import WritingRunCommand, command_payload
-from podgen.runtime.editorial.turns import request_payload
-from podgen.runtime.editorial.workflow import combine, stages_for
-from podgen.runtime.evaluation.editorial_continuation.preview import attach
-from podgen.runtime.evaluation.preview import preview_request
-from podgen.runtime.evaluation.preview_snapshot import PreviewSnapshot
+from podgen.runtime.editorial.workflow import stages_for
 from tests.assignment_cases import audited_case
-from tests.source_excerpt_cases import Captured, CaptureGateway, release
+from tests.source_excerpt_cases import release
 
 
 def fixture(monkeypatch, consumed=2):
@@ -146,44 +140,3 @@ def test_changed_parent_output_refs_and_non_exhausted_outcome_are_rejected(monke
 def test_no_historical_revision_resources_means_explicit_refusal(monkeypatch):
     with pytest.raises(ContractError, match="revision_resources_missing"):
         fixture(monkeypatch, consumed=0)
-
-
-def test_first_preview_and_runtime_use_global_version_and_exact_parent_tasks(monkeypatch):
-    c = fixture(monkeypatch)
-    instructions = c.store.get(
-        c.child.project_id,
-        ArtifactRef.model_validate(c.frozen["prompt_refs"]["revise-1"]),
-    ).payload["template"]
-    snapshot = attach(PreviewSnapshot(c.frozen, instructions), c.journal, c.child.run_id, "revise-1")
-    preview = preview_request(
-        c.child.run_id, "revise-1", c.profile("revise-1"), c.materials, snapshot=snapshot
-    )
-    visible = request_payload(preview)
-    assert visible["revision_operation"]["script_version"] == 2
-    with pytest.raises(Captured):
-        reading_stage.execute_reading_stage(
-            "revise-1",
-            journal=c.journal,
-            gateway=CaptureGateway(),
-            generation=c.store,
-            command=c.child,
-            manifest=c.frozen,
-            materials=c.materials,
-            totals=dict(input=1000, output=500),
-            guard=lambda: None,
-            script=c.script,
-            script_ref=c.script_ref,
-            readings=c.readings,
-            reading_refs=c.refs,
-            decision=combine(c.readings),
-        )
-    assert c.journal.request(c.journal.invocation(c.child.run_id, "revise-1")) == preview
-    with pytest.raises(ContractError, match="preview_editorial_continuation_binding_mismatch"):
-        preview_request(
-            c.child.run_id,
-            "revise-1",
-            c.profile("revise-1"),
-            c.materials,
-            snapshot=snapshot,
-            reader_feedback={"different": "review"},
-        )

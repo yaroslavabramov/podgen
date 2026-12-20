@@ -1,6 +1,7 @@
 """Saved metadata calibration, compact real requests and historical serialization."""
 
 from copy import deepcopy
+from dataclasses import replace
 from uuid import uuid4
 
 import pytest
@@ -15,7 +16,7 @@ from podgen.episodes.production.contracts import ProductionConfig
 from podgen.episodes.production.duration_reference import resolve, validate
 from podgen.episodes.production.progress import initial_checkpoint
 from podgen.episodes.production.topic import assignment
-from podgen.runtime.editorial.inputs import EditorialMaterials
+from podgen.research.materials.assignment import Assignment
 from podgen.runtime.editorial.outcome import decide
 from podgen.runtime.editorial.turns import request_payload
 from podgen.runtime.editorial.workflow import response_schema
@@ -23,7 +24,6 @@ from podgen.runtime.requests.role_request import compile_reading_request, compil
 from podgen.web.casting.compilation import compile_production, default_cast
 from podgen.web.profiles import Preset
 from podgen.writing.duration_views import solo_budget
-from podgen.writing.editorial_contract import Assignment
 from tests.support.show_hosts import settings
 from tests.support.v5_role_wire import fixture
 
@@ -172,7 +172,7 @@ def materials_with_estimate():
     data["duration_estimate"] = estimate().model_dump(mode="json")
     assignment = Assignment.model_validate(data)
     packet = materials.packet.model_copy(update=dict(assignment=assignment))
-    return EditorialMaterials(packet, materials.shared_ref, ()), plan, profile, script, reader, fact, review
+    return replace(materials, packet=packet), plan, profile, script, reader, fact, review
 
 
 @pytest.mark.parametrize("stage", ["plan", "plan-review", "plan-revise", "draft", "reader-review", "revise"])

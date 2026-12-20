@@ -28,7 +28,7 @@ def materials():
 
 @pytest.fixture
 def current(materials):
-    return contract.create(materials)
+    return contract.create()
 
 
 def by_name(tools):

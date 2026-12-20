@@ -3,11 +3,10 @@
 import json
 from copy import deepcopy
 
+from podgen.runtime.editorial.turns import request_payload as payload
 from podgen.runtime.models.contracts import WireReply
-from tests import FIXTURES
 from tests.author_responses import author_response, script_calls
 from tests.independent_planner_provider import IndependentPlannerProvider
-from tests.support.editorial_independence import invoke, payload, prepare
 
 
 class ReadingProvider:
@@ -188,13 +187,3 @@ class ReadingProvider:
                 ensure_ascii=False,
             ).encode()
         )
-
-
-def setup_review(dataset, directory, monkeypatch):
-    prefix, common, _, _, _ = prepare(dataset, "snow-pump", directory, monkeypatch)
-    script = json.loads((FIXTURES / "scripts/snow-draft.json").read_text())
-    source, ref = directory / "script.json", directory / "script-ref.json"
-    source.write_text(json.dumps(script, ensure_ascii=False))
-    assert invoke(prefix, "script-import", file=source, out=ref) == 0
-    common["initial_script_ref"] = "@" + str(ref)
-    return prefix, common, script

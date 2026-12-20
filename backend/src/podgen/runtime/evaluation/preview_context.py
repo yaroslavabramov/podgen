@@ -33,7 +33,7 @@ class PreviewContext:
     def cache_layout(self):
         if self.snapshot:
             return prompt_cache.from_manifest(self.snapshot.manifest)
-        return prompt_cache.for_materials(prompt_cache.VERSION, self.materials)
+        return prompt_cache.VERSION
 
     def revision_context(self):
         if self.snapshot:

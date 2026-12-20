@@ -16,7 +16,7 @@ from tests.support.research_navigation_contract import research_materials as res
 
 
 def test_plan_readings_receive_only_their_own_review_duties(research_materials):
-    tools = source_tool_contract.create(research_materials)
+    tools = source_tool_contract.create()
     for stage in (*ORDINARY, *BLIND):
         body = stage_prompt(stage, research_materials, tools).body
         fields = stage_schema(None, research_materials, stage, None)["properties"]

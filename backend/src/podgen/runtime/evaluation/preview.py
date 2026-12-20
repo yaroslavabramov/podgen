@@ -38,9 +38,7 @@ def preview_request(
     messages_tool_policy = tool_policy(snapshot.manifest, stage) if snapshot else TOOL_POLICY
     behavior = None if snapshot else current_behavior
     tools = (
-        source_tool_contract.from_manifest(snapshot.manifest)
-        if snapshot
-        else source_tool_contract.create(materials)
+        source_tool_contract.from_manifest(snapshot.manifest) if snapshot else source_tool_contract.create()
     )
     if behavior:
         behavior.validate_model(stage, profile)

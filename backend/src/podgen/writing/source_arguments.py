@@ -38,8 +38,8 @@ def function(name, model, description, **fields):
     return dict(type="function", name=name, description=description, parameters=parameters, strict=True)
 
 
-def search_tool(*, retrieval, policy, within, extra=""):
-    instructions = [prompt_text("source-tools", "search" if retrieval else "search.literal")]
+def search_tool(*, policy, within, extra=""):
+    instructions = [prompt_text("source-tools", "search")]
     if policy:
         instructions.append(prompt_text("source-tools", "search.grouping"))
     if extra:
@@ -48,7 +48,7 @@ def search_tool(*, retrieval, policy, within, extra=""):
         "search_sources",
         SourceQuery,
         " ".join(instructions),
-        query=prompt_text("source-tools", "search.query" if retrieval else "query.not-retrieval"),
+        query=prompt_text("source-tools", "search.query"),
         within=within,
     )
 
@@ -56,13 +56,3 @@ def search_tool(*, retrieval, policy, within, extra=""):
 def reading_tools():
     yield function("continue_search", SearchPage, prompt_text("source-tools", "continue_search"))
     yield function("read_source", Read, prompt_text("source-tools", "read_source"))
-
-
-def definitions(*, retrieval=False, retrieval_policy=None):
-    """Card-based requests. Report sections have a different scope."""
-    return [
-        search_tool(
-            retrieval=retrieval, policy=retrieval_policy, within=prompt_text("source-tools", "within")
-        ),
-        *reading_tools(),
-    ]

@@ -1,9 +1,9 @@
-"""Tools for document-based writing and research-based writing."""
+"""Tools for research-based writing."""
 
 from copy import deepcopy
 
 from podgen.domain.errors import ContractError
-from podgen.domain.source_tools import CARD_TOOLS, RESEARCH_TOOLS
+from podgen.domain.source_tools import RESEARCH_TOOLS
 from podgen.research.materials.report_contract import KEY as REPORT_DELIVERY_KEY
 from podgen.research.materials.report_contract import VERSION as REPORT_DELIVERY_VERSION
 from podgen.runtime.models import research_window, web_search
@@ -20,7 +20,6 @@ from podgen.writing.research_materials.runtime_tools import (
 )
 
 KEY = "source_tool_contract"
-VERSION = CARD_TOOLS
 CURRENT_RESEARCH_VERSION = RESEARCH_TOOLS
 RESEARCH_ROLES = (
     "plan",
@@ -32,7 +31,6 @@ RESEARCH_ROLES = (
     "revise",
     "fact-review",
 )
-ROLES = ("draft", "revise", "fact-review")
 
 
 # Several independent tool calls may share one physical turn instead of one turn per call.
@@ -73,27 +71,10 @@ def _research_tools(retrieval, *, sources_only=False):
     return tools
 
 
-def create(materials=None):
-    research = (
-        materials is not None and getattr(materials.packet, "contract", None) == "research-editorial-input/1"
-    )
-    from podgen.retrieval.config import profile
-    from podgen.writing.source_arguments import definitions
+def create():
+    from podgen.retrieval.config import streaming_profile
 
-    if research:
-        from podgen.retrieval.config import streaming_profile
-
-        return _research_tools(streaming_profile())
-    retrieval = profile()
-    return dict(
-        version=VERSION,
-        definitions=definitions(retrieval=True, retrieval_policy=retrieval.get("retrieval_policy")),
-        retrieval=retrieval,
-        max_model_turns=12,
-        max_tool_calls=24,
-        final_turn="structured_without_tools",
-        max_read_chars=9600,
-    )
+    return _research_tools(streaming_profile())
 
 
 def from_manifest(manifest):
@@ -101,58 +82,38 @@ def from_manifest(manifest):
     value = manifest.get(KEY)
     if value is None:
         return None
-    if not isinstance(value, dict):
+    if not isinstance(value, dict) or value.get("version") != CURRENT_RESEARCH_VERSION:
         raise ContractError("unsupported_source_tool_contract")
-    if value.get("version") == CURRENT_RESEARCH_VERSION:
-        from podgen.retrieval.config import streaming_profiles
+    from podgen.retrieval.config import streaming_profiles
 
-        if value.get("retrieval") not in streaming_profiles():
-            raise ContractError("unsupported_durable_source_tool_contract")
-        restricted = fact_source_mode.KEY in value
-        if restricted and (
-            manifest.get(fact_source_mode.KEY) != fact_source_mode.VERSION
-            or manifest.get("stages") != ["fact-review"]
-        ):
-            raise ContractError("invalid_fact_review_input_mode")
-        expected = _research_tools(value["retrieval"], sources_only=restricted)
-        if value.get("web_search_definition") != expected["web_search_definition"] or value.get(
-            "fact_request_research"
-        ) != expected.get("fact_request_research"):
-            raise ContractError("fact_search_tool_definitions_changed")
-        if value != expected:
-            raise ContractError("durable_source_tool_definitions_changed")
-        return value
-    if value.get("version") != VERSION:
-        raise ContractError("unsupported_source_tool_contract")
-    from podgen.retrieval.config import validate
-    from podgen.writing.source_arguments import definitions
-
-    validate(value.get("retrieval"))
-    if (
-        value.get("definitions")
-        != definitions(retrieval=True, retrieval_policy=value["retrieval"].get("retrieval_policy"))
-        or value.get("final_turn") != "structured_without_tools"
-        or value.get("max_read_chars") != 9600
-        or any(
-            type(value.get(key)) is not int or value[key] <= 0
-            for key in ("max_model_turns", "max_tool_calls")
-        )
+    if value.get("retrieval") not in streaming_profiles():
+        raise ContractError("unsupported_durable_source_tool_contract")
+    restricted = fact_source_mode.KEY in value
+    if restricted and (
+        manifest.get(fact_source_mode.KEY) != fact_source_mode.VERSION
+        or manifest.get("stages") != ["fact-review"]
     ):
-        raise ContractError("invalid_source_tool_contract")
+        raise ContractError("invalid_fact_review_input_mode")
+    expected = _research_tools(value["retrieval"], sources_only=restricted)
+    if value.get("web_search_definition") != expected["web_search_definition"] or value.get(
+        "fact_request_research"
+    ) != expected.get("fact_request_research"):
+        raise ContractError("fact_search_tool_definitions_changed")
+    if value != expected:
+        raise ContractError("durable_source_tool_definitions_changed")
     return value
 
 
 def applies(stage, contract):
     if contract is None:
         return False
-    roles = RESEARCH_ROLES if contract["version"] == CURRENT_RESEARCH_VERSION else ROLES
-    return base_stage(stage) in roles
+    return base_stage(stage) in RESEARCH_ROLES
 
 
 def catalog_view(contract, *, recording=False):
     from podgen.writing.research_materials.views import CatalogView
 
-    if not contract or contract["version"] != CURRENT_RESEARCH_VERSION:
+    if not contract:
         return None
     return CatalogView.NO_TOOLS if recording else CatalogView.PAGE
 
@@ -164,8 +125,7 @@ def bind(body, stage, profile, contract):
             tool_choice="auto",
             parallel_tool_calls=batched(contract),
         )
-        if contract["version"] == CURRENT_RESEARCH_VERSION:
-            body["metadata"]["podgen_context_policy"] = window_policy(contract, stage)
+        body["metadata"]["podgen_context_policy"] = window_policy(contract, stage)
         if profile.provider == "openai":
             body["include"] = ["reasoning.encrypted_content"]
             if quick_search(contract, stage, profile.provider):
@@ -174,7 +134,7 @@ def bind(body, stage, profile, contract):
 
 
 def instructions(body, stage, contract):
-    if contract is not None and contract["version"] == CURRENT_RESEARCH_VERSION and applies(stage, contract):
+    if applies(stage, contract):
         from podgen.writing.research_materials.runtime_instructions import attach
 
         result = attach(
@@ -197,7 +157,7 @@ def window_policy(contract, stage):
 
 
 def anchored_research(contract, stage):
-    return contract["version"] == CURRENT_RESEARCH_VERSION and base_stage(stage) == "fact-review"
+    return base_stage(stage) == "fact-review"
 
 
 def quick_search(contract, stage, provider):

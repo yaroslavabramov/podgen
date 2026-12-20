@@ -2,21 +2,14 @@
 
 import json
 import time
-from copy import deepcopy
-from uuid import uuid5
 
 import podgen.runtime.editorial.accounting as accounting
-import podgen.runtime.editorial.turns as model_turns
 from podgen.domain import cost_budget
 from podgen.domain.dispatch import before_external, publishing
 from podgen.domain.errors import AccessDenied, ContractError, RunFailure
-from podgen.domain.source_tools import RESEARCH_TOOLS
 from podgen.runtime.editorial.accounting import incoming
-from podgen.runtime.editorial.attempts import continuation
-from podgen.runtime.editorial.invocation import edits, sections
-from podgen.runtime.editorial.invocation.research import append_response, invoke, parse_tool_calls
-from podgen.runtime.editorial.invocation.tools import execute_tool
-from podgen.runtime.editorial.invocation.turns import ModelTurns
+from podgen.runtime.editorial.invocation import sections
+from podgen.runtime.editorial.invocation.research import invoke
 from podgen.runtime.models import provider_contracts, reader_transport
 from podgen.runtime.models.contracts import ProviderFault
 from podgen.runtime.models.reader_transport import temporary_background
@@ -384,103 +377,13 @@ def invoke_tools(gateway, root, profile, contract, *, limits, totals, guard, man
         return text, None
     if gateway.source_corpus is None:
         raise ContractError("source_tool_corpus_missing")
-    if contract["version"] == RESEARCH_TOOLS:
-        return invoke(
-            gateway,
-            root,
-            profile,
-            contract,
-            limits=limits,
-            totals=totals,
-            guard=guard,
-            manifest_snapshot=manifest_snapshot,
-        )
-
-    start_turn, prefix_receipts = continuation(journal, root)
-    original, original_record = journal.execution.take_first_start(root) or journal.request_snapshot(root)
-    allowed_choices = {"auto"}
-    if (
-        start_turn == contract["max_model_turns"] - 1
-        and contract.get("final_turn") == "structured_without_tools"
-    ):
-        allowed_choices.add("none")
-    conversation = deepcopy(original["input"])
-    history = model_turns.EventHistory(journal, root, original_record, prefix_receipts)
-    contract, editor = edits.prepare(journal, root, original, contract, manifest_snapshot)
-
-    turns = ModelTurns(
+    return invoke(
         gateway,
         root,
         profile,
+        contract,
         limits=limits,
         totals=totals,
         guard=guard,
-        manifest=manifest_snapshot,
-        original_record=original_record,
+        manifest_snapshot=manifest_snapshot,
     )
-    call_ids = {record["data"]["call_id"] for record in prefix_receipts}
-    call_index = len(prefix_receipts)
-    for index in range(start_turn, contract["max_model_turns"]):
-        guard()
-        body = deepcopy(original)
-        body["input"] = deepcopy(conversation)
-        body["metadata"]["podgen_invocation_id"] = str(uuid5(root["invocation_id"], f"source-turn:{index}"))
-        body["metadata"]["podgen_source_turn"] = str(index)
-        final_turn = (
-            index == contract["max_model_turns"] - 1
-            and contract.get("final_turn") == "structured_without_tools"
-        )
-        if final_turn:
-            body["tool_choice"] = "none"
-        from podgen.runtime.models.research_cache_layout import mark_turn
-
-        mark_turn(body)
-        response = turns.invoke(index, body)
-        calls = parse_tool_calls(response)
-        if final_turn and calls:
-            gateway._fail(root, "tool_call_after_tools_closed", status="validation_failed")
-        if not calls:
-            text = gateway._output_text(root, response)
-            if index + 1 < contract["max_model_turns"] and (
-                followup := edits.followup(editor, root["stage"], text, conversation)
-            ):
-                append_response(conversation, response, profile.provider)
-                conversation.append(followup)
-                continue
-            return text, turns.finish()
-        if call_index + len(calls) > contract["max_tool_calls"]:
-            gateway._fail(root, "source_tool_call_limit_exceeded", status="validation_failed")
-        if profile.provider == "anthropic":
-            if not isinstance(response.get("anthropic_content"), list):
-                raise ContractError("anthropic_tool_continuation_missing")
-            conversation.append(
-                dict(type="anthropic_assistant", content=deepcopy(response["anthropic_content"]))
-            )
-        else:
-            conversation.extend(deepcopy(response["output"]))
-        for call in calls:
-            if call["call_id"] in call_ids:
-                raise ContractError("duplicate_provider_tool_call_id")
-            call_ids.add(call["call_id"])
-            result = execute_tool(
-                journal,
-                root,
-                gateway.source_corpus,
-                contract,
-                call,
-                call_index,
-                turns.last,
-                guard,
-                history,
-                editor=editor,
-            )
-            conversation.append(
-                dict(
-                    type="function_call_output",
-                    call_id=call["call_id"],
-                    output=json.dumps(result, ensure_ascii=False, allow_nan=False, separators=(",", ":")),
-                    **({"is_error": True} if profile.provider == "anthropic" and "error" in result else {}),
-                )
-            )
-            call_index += 1
-    gateway._fail(root, "source_tool_turn_limit_exceeded", status="validation_failed")

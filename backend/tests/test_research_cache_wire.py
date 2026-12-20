@@ -28,7 +28,7 @@ def markers(value):
 
 @pytest.mark.parametrize("provider", ["openai", "anthropic"])
 def test_real_tool_loop_submit_and_resume_keep_exact_results(monkeypatch, provider):
-    journal, profile, limits, corpus = setup(monkeypatch, provider, turns=5)
+    journal, profile, limits, corpus = setup(monkeypatch, provider)
     body = journal.request(journal.root)
     semantic = dict(
         assignment={"question": "Exact question"},

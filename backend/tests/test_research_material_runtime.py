@@ -5,7 +5,7 @@ from uuid import uuid4
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.runtime.editorial.contracts import WritingRunCommand
-from podgen.runtime.editorial.inputs import generation_repo, load_editorial_materials
+from podgen.runtime.editorial.inputs import generation_repo, load_materials
 from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.editorial.profiles import create_profile, load_profile
 from podgen.runtime.editorial.service import WritingService
@@ -120,7 +120,7 @@ def test_full_research_workflow_preserves_report_and_only_original_source_eviden
     assert page["passage"]["text"] == revision["review_source_passages"][0]["text"]
     assert "reading_links" not in json.dumps(reply)
     generation = generation_repo(repo)
-    materials = load_editorial_materials(generation, project, ref, case_id="hosted-case")
+    materials = load_materials(generation, project, ref, case_id="hosted-case")
     for stage in (
         "plan",
         "plan-review",

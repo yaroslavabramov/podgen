@@ -41,18 +41,17 @@ roles = ("draft", "dual-revise", "reader-review", "revision-verification",
          "fact-review", "fact-verification", "plan", "plan-review")
 results = []
 for fmt in ("solo", "dialogue"):
-    for sources in ("cards", "research"):
-        bodies = {role: profile.instructions(role, fmt, sources=sources).body for role in roles}
-        judgment = composition.render("listener-review.md#judgment", format=fmt, sources=sources).strip()
-        assert "preserve" in judgment and "requested_change" in judgment
-        for role, text in bodies.items():
-            listener = role in ("reader-review", "revision-verification")
-            assert text.count(disagreement) == int(listener or role in ("draft", "dual-revise"))
-            assert text.count(judgment) == int(listener)
-            assert text.count(conversation) == int(role == "reader-review" and fmt == "dialogue")
-            assert text.count(claim_test) == int(role in ("fact-review", "fact-verification"))
-        results.append([[role for role, text in bodies.items() if guidance in text]
-                        for guidance in (detail, attribution)])
+    bodies = {role: profile.instructions(role, fmt).body for role in roles}
+    judgment = composition.render("listener-review.md#judgment", format=fmt).strip()
+    assert "preserve" in judgment and "requested_change" in judgment
+    for role, text in bodies.items():
+        listener = role in ("reader-review", "revision-verification")
+        assert text.count(disagreement) == int(listener or role in ("draft", "dual-revise"))
+        assert text.count(judgment) == int(listener)
+        assert text.count(conversation) == int(role == "reader-review" and fmt == "dialogue")
+        assert text.count(claim_test) == int(role in ("fact-review", "fact-verification"))
+    results.append([[role for role, text in bodies.items() if guidance in text]
+                    for guidance in (detail, attribution)])
 print(json.dumps(results))
 """
     for detail_roles, attribution_roles in deployed_python(installed_package, script):

@@ -5,8 +5,8 @@ from collections import Counter
 
 from podgen.domain.contracts.common import BlobRef
 from podgen.domain.errors import ContractError
+from podgen.research.materials.contracts import ResearchPacket
 from podgen.runtime.editorial.contracts import run_manifest_ref
-from podgen.writing.editorial_contract import EditorialInput
 from podgen.writing.model_references import CATALOG_KEY, ModelReferences
 
 
@@ -25,25 +25,12 @@ def frozen_names(journal, run_id, manifest):
 
 def names_from_materials(manifest, raw):
     frozen = json.loads(raw)
-    packet = frozen["editorial_input"]
-    if packet["contract"] == "research-editorial-input/1":
-        from podgen.research.materials.contracts import ResearchPacket
-
-        parsed = ResearchPacket.model_validate(packet)
-        names = {row.material_id: row.title for row in parsed.sections}
-        references = ModelReferences.restore(manifest[CATALOG_KEY])
-        if references != ModelReferences.create(parsed):
-            raise ContractError("model_material_catalog_binding_mismatch")
-        return AliasedNames(names, references)
-    if packet["contract"] != "editorial-input/2":
-        return None
-    names = {card["card_id"]: card["label"] for card in packet["dossier"]["knowledge_cards"]}
-    if CATALOG_KEY in manifest:
-        references = ModelReferences.restore(manifest[CATALOG_KEY])
-        if references != ModelReferences.create(EditorialInput.model_validate(packet)):
-            raise ContractError("model_material_catalog_binding_mismatch")
-        return AliasedNames(names, references)
-    return names
+    parsed = ResearchPacket.model_validate(frozen["editorial_input"])
+    names = {row.material_id: row.title for row in parsed.sections}
+    references = ModelReferences.restore(manifest[CATALOG_KEY])
+    if references != ModelReferences.create(parsed):
+        raise ContractError("model_material_catalog_binding_mismatch")
+    return AliasedNames(names, references)
 
 
 def display_materials(references, names):

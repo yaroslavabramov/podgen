@@ -263,7 +263,7 @@ def test_wire_schemas_are_closed_required_and_without_semantic_text_caps(model):
 @pytest.mark.parametrize(
     "name,fields",
     [
-        ("plan", ("assignment", "dossier")),
+        ("plan", ("assignment", "material_refs")),
         ("plan-review", ("candidate_plan", "allowed_review_targets")),
         ("plan-revise", ("revision_guidance",)),
     ],

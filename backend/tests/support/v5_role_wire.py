@@ -1,25 +1,15 @@
-"""Shared v5 role wire test inputs and helpers."""
+"""A research packet with a plan, reviews and a profile for offline request compilation."""
 
 from types import SimpleNamespace
-from uuid import uuid4
 
-from podgen.domain.contracts.common import RuntimeRef
-from podgen.runtime.editorial.inputs import EditorialMaterials
-from podgen.writing.card_authoring import upgrade_shared
-from podgen.writing.editorial_contract import EditorialInput
 from podgen.writing.model_references import ModelReferences
 from tests.own_plan_provider import proposal
-from tests.support.card_ids import legacy
+from tests.support.research_navigation_contract import build_research_materials
 
 
 def fixture():
-    raw, _ = upgrade_shared(legacy())
-    for index, card in enumerate(raw["dossier"]["knowledge_cards"]):
-        card["story_facts"] = (
-            f"Whole fact {index}: literal M01 and Cforeign, including its original scope.\n" * 100
-        )
-    packet = EditorialInput.model_validate(raw)
-    materials = EditorialMaterials(packet, RuntimeRef(record_kind="user_input", record_id=uuid4()), ())
+    materials = build_research_materials()
+    packet = materials.packet
     references = ModelReferences.create(packet)
     plan = proposal(
         dict(

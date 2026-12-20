@@ -1,64 +1,15 @@
 """Real project-local PostgreSQL/pgvector index with explicit cheap inference doubles."""
 
 from types import SimpleNamespace
-from uuid import uuid4
 
 import numpy as np
 import pytest
 
-from podgen.domain.errors import AccessDenied
 from podgen.persistence.database import one, query
-from podgen.persistence.repository import Repository
 from podgen.retrieval import RetrievalUnavailable
 from podgen.retrieval.config import profile
-from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.editorial.search import StreamingSearchIndex
-from podgen.writing.source_tools import SourceCorpus
-from tests.source_search_support import TinyModels
-from tests.support.frozen_source_tools import materials, search
 from tests.support.source_search_index import admitted
-
-
-def test_nonempty_cards_real_backend_rebuild_scope_and_no_cross_project_reuse(repo, scope, monkeypatch):
-    project, _ = scope
-    network = TinyModels()
-    monkeypatch.setattr("podgen.retrieval.hybrid.models", lambda _: network)
-    journal, ref = admitted(repo, project)
-    index = StreamingSearchIndex(journal, ref, profile())
-    data = materials("Old card. Researchers observed bacteria after raindrop impact.\n" * 30)
-    corpus = SourceCorpus(data, retrieval=profile(), index=index)
-    assert corpus.cards and corpus.retrieval.index is index
-    first = search(corpus, "bacteria", "M1")
-    assert first["hits"] and all(row["source_id"] == "S1" for row in first["hits"])
-    emitted = network.embedded
-    reopened = SourceCorpus(data, retrieval=profile(), index=StreamingSearchIndex(journal, ref, profile()))
-    assert network.embedded == emitted
-    assert search(reopened, "bacteria", "S1") == first
-    with repo.database.transaction() as tx:
-        query(
-            tx,
-            "DELETE FROM source_search_document_chunks WHERE project_id=:p AND start_offset=(SELECT min(start_offset) FROM source_search_document_chunks WHERE project_id=:p)",
-            p=project,
-        )
-    with pytest.raises(RetrievalUnavailable, match="index_binding_mismatch"):
-        search_index = StreamingSearchIndex(journal, ref, profile())
-        SourceCorpus(data, retrieval=profile(), index=search_index)
-    with repo.database.transaction() as tx:
-        query(tx, "DELETE FROM source_search_documents WHERE project_id=:p", p=project)
-    SourceCorpus(data, retrieval=profile(), index=StreamingSearchIndex(journal, ref, profile()))
-    assert network.embedded > emitted
-    other = uuid4()
-    with repo.database.transaction() as tx:
-        query(tx, "INSERT INTO projects(project_id,namespace_kind) VALUES(:p,'tenant')", p=other)
-        query(tx, "INSERT INTO project_members VALUES(:p,:a,'owner')", p=other, a=repo.actor_id)
-    other_journal, other_ref = admitted(repo, other)
-    before = network.embedded
-    SourceCorpus(data, retrieval=profile(), index=StreamingSearchIndex(other_journal, other_ref, profile()))
-    assert network.embedded > before
-    stranger = Repository(repo.database, repo.objects, uuid4())
-    forbidden = StreamingSearchIndex(WritingJournal(stranger, project), ref, profile())
-    with pytest.raises(AccessDenied):
-        forbidden.candidates("bacteria", network.query("q"), {"S1"}, 6)
 
 
 def test_scope_filters_all_branches_before_ranking_and_fts_handles_language(repo, scope):

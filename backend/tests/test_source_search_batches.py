@@ -52,8 +52,8 @@ def bound_corpus(repo, scope, monkeypatch, count, *, defer_indexing=False):
     journal.execution.prepare(run, generation=[source])
     profile = streaming_profile()
     index = StreamingSearchIndex(journal, run, profile)
-    packet = SimpleNamespace(documents=[], dossier=SimpleNamespace(knowledge_cards=[]))
-    materials = SimpleNamespace(packet=packet, documents=[], runtime_admissions=[])
+    packet = SimpleNamespace(documents=[], sections=[], sources=[])
+    materials = SimpleNamespace(packet=packet, documents=[], runtime_admissions=[], authorize=None)
     for i, blob in enumerate(blobs, 1):
         text = verified_text(repo, project, source, blob)
         text.bind_execution(journal.execution, run)

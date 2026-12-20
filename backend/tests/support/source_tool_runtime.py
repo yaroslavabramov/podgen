@@ -4,6 +4,7 @@ import json
 from types import SimpleNamespace
 
 from podgen.runtime.requests.source_tool_contract import create
+from podgen.writing.prompts import research_runtime
 from tests.source_tool_runtime_support import MemoryJournal, install_memory_turns
 
 
@@ -16,10 +17,9 @@ class Corpus:
         return {"passage": {"read_id": options["read_id"], "text": "Full exact source passage"}}
 
 
-def setup(monkeypatch, provider="openai", turns=3):
+def setup(monkeypatch, provider="openai"):
     install_memory_turns(monkeypatch)
     contract = create()
-    contract["max_model_turns"] = turns
     body = dict(
         model="test-model",
         instructions="Read sources.",
@@ -47,7 +47,14 @@ def setup(monkeypatch, provider="openai", turns=3):
     )
     if provider == "openai":
         body["include"] = ["reasoning.encrypted_content"]
-    journal = MemoryJournal({"behavior_profile": "production/1", "source_tool_contract": contract}, body)
+    journal = MemoryJournal(
+        {
+            "behavior_profile": "production/1",
+            "source_tool_contract": contract,
+            research_runtime.KEY: research_runtime.pin(),
+        },
+        body,
+    )
     profile = SimpleNamespace(
         provider=provider,
         output_limit=24576,

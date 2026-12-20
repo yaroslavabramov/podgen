@@ -225,7 +225,7 @@ def test_old_manifest_snapshot_keeps_legacy_policy_and_new_preview_uses_current(
         author_plan_handoff="approved-story/1",
         response_schemas={"draft": WriteOutput.model_json_schema()},
         provider_contracts={"draft": provider_contract},
-        source_tool_contract=create(materials),
+        source_tool_contract=create(),
         research_material_contract=pin(materials),
     )
     manifest[CATALOG_KEY] = preview_references(materials).as_payload()

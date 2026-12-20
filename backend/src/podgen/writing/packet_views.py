@@ -2,8 +2,6 @@
 
 from podgen.domain.errors import ContractError
 
-from .card_catalog import card_id
-
 # Technical data is identified by its origin. A quoted hash, UUID or filename
 # is ordinary source text and must survive unchanged.
 _ARCHIVE_FIELDS = frozenset(
@@ -48,19 +46,3 @@ def assignment_view(packet):
         if not assignment[field]:
             del assignment[field]
     return assignment
-
-
-def evidence_view(packet):
-    if packet.contract == "research-editorial-input/1":
-        return []
-    documents = {d.key: d for d in packet.documents}
-    passages = {}
-    for card in packet.dossier.knowledge_cards:
-        for excerpt in card.excerpts:
-            key = (excerpt.document, excerpt.start, excerpt.end)
-            if key not in passages:
-                passages[key] = dict(source=documents[excerpt.document].title, text=excerpt.text, supports=[])
-            key_id = card_id(packet, card)
-            if key_id not in passages[key]["supports"]:
-                passages[key]["supports"].append(key_id)
-    return list(passages.values())

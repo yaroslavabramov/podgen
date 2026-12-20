@@ -5,8 +5,7 @@ from dataclasses import dataclass
 
 from podgen.domain.canonical import digest
 from podgen.domain.errors import ContractError
-
-from .card_catalog import catalog
+from podgen.research.materials.contracts import catalog
 
 CATALOG_KEY = "model_material_references"
 REFERENCE_LISTS = {"material_refs", "support_labels", "supports", "material_catalog"}
@@ -102,12 +101,9 @@ class ModelReferences:
 
 
 def preview_references(materials):
-    if getattr(materials, "packet", None) is not None and materials.packet.contract in (
-        "editorial-input/2",
-        "research-editorial-input/1",
-    ):
-        return ModelReferences.create(materials.packet)
-    return None
+    if getattr(materials, "packet", None) is None:
+        return None
+    return ModelReferences.create(materials.packet)
 
 
 def run_references(materials, manifest):

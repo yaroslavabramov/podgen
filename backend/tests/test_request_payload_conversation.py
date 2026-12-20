@@ -7,7 +7,7 @@ import pytest
 
 from podgen.domain.errors import ContractError
 from podgen.runtime.editorial.turns import request_payload
-from podgen.writing.prompt_cache import VERSIONS
+from podgen.writing.prompt_cache import VERSION
 
 
 def saved_form(version):
@@ -56,7 +56,7 @@ def saved_form(version):
     )
 
 
-@pytest.mark.parametrize("version", VERSIONS)
+@pytest.mark.parametrize("version", [VERSION])
 def test_saved_recovery_conversation_preserves_exact_commission_and_request(version):
     body = saved_form(version)
     before = deepcopy(body)
@@ -73,7 +73,7 @@ def test_saved_recovery_conversation_preserves_exact_commission_and_request(vers
 
 
 def test_anthropic_assistant_items_and_normal_messages_are_not_user_commissions():
-    body = saved_form(VERSIONS[0])
+    body = saved_form(VERSION)
     body["input"].extend(
         [
             dict(
@@ -88,14 +88,14 @@ def test_anthropic_assistant_items_and_normal_messages_are_not_user_commissions(
 
 @pytest.mark.parametrize("item", [{"type": "message"}, {"type": "unknown_item"}, {"role": "unknown"}, "bad"])
 def test_unknown_items_are_rejected_instead_of_silently_dropping_them(item):
-    body = saved_form(VERSIONS[0])
+    body = saved_form(VERSION)
     body["input"].append(item)
     with pytest.raises(ContractError, match="invalid_multipart_input_item"):
         request_payload(body)
 
 
 def test_duplicate_user_commission_and_malformed_content_are_not_hidden():
-    body = saved_form(VERSIONS[0])
+    body = saved_form(VERSION)
     body["input"].append(deepcopy(body["input"][0]))
     with pytest.raises(ContractError, match="invalid_multipart_user_payload"):
         request_payload(body)
