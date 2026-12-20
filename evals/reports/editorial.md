@@ -384,9 +384,33 @@ Rebuilt the 30 requests above against `d60e36f0` with the same saved
 inputs. Only the added paragraph differed in the ten general reviews.
 The other 20 requests were identical. The nine-act input and tools matched
 both live readings. All eight archived reviews still parsed to their
-saved outputs. No provider calls, overrides or manual plan edits. Whether
-the combined instructions catch the pacing problems and the unsupported
-dispute in the same reading remains untested.
+saved outputs. This check ran offline without overrides or manual plan edits.
+
+### Live review after restoring scene counts, 20 December
+
+Run `9d5c5436` at `de85595e` used only the first general reading. The
+opening request matched `31b2450c` except for the scene paragraph and run
+identifiers. All three readings used the unedited nine-act plan `b714dd8b`
+and the same research. No overrides, new research or downstream stages.
+
+| First general reading | Pacing concerns raised | Missing Clinton context | Unsupported Moche dispute |
+| --- | --- | --- | --- |
+| Earlier editor `173fc929` | Rome, penance, Kinsey | Yes | Missed |
+| Shorter editor `31b2450c` | None | Missed | Yes |
+| Scene count restored `9d5c5436` | Rome, penance | Missed | Missed |
+
+The two assignments offered concrete leads. S26 discusses Martial 11.45
+and S89 reports the consequences Hardwick's companion feared. The latter
+would add time to the US closing acts, already 16 minutes at the midpoint.
+The editor did not weigh that expansion against a different cultural case.
+
+The review cost $0.339919 across 11 model calls, including one forced
+context checkpoint. All three readers opened the same relevant S4 passage.
+The final request retained the full plan and instructions but no longer
+contained that passage after the checkpoint. This does not establish why
+the editor missed the dispute. The count helped flag two pacing risks in
+this sample. It does not establish reliable coverage or an actual change
+in timing. The plan remains unrevised.
 
 ## Long form
 
