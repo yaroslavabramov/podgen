@@ -323,11 +323,31 @@ archived editor replies from `d0e04218` parsed to their original records.
 | General recheck | 919 → 883 | 262 → 181 |
 | Qualifications | 219 → 175 | 0 → 0 |
 
-No provider calls, prompt overrides or manual plan edits. The new plan
-has no review yet. Its saved manifest still pins the previous instructions.
-Use a fresh review request with the same candidate and research for a live
-comparison. Check the Roman act, the closing comparison and which cautions
-the reviewer would actually remove.
+The comparison above ran offline. The original manifest of `b714dd8b`
+still pins the earlier editor instructions.
+
+### First live review of the nine-act plan, 20 December
+
+Run `31b2450c` used the two production first readings at `c97a806d` on
+the unchanged solo hour plan `b714dd8b`. An isolated replay used a fresh
+manifest, the original Gemini dossier and all three Exa reports with their
+12 documents. Both opening requests matched the previews apart from run
+metadata. No prompt overrides, manual edits or new research. Seven model
+calls cost $0.177452. The run stopped at the combined decision to revise.
+
+The general editor read 19 passages. Its sole assignment correctly caught
+a manufactured dispute in the Moche opening. In S4 Scher builds on Gero's
+observation. The independent reader flagged six passages, including two
+unprompted denials about a fictional scene in China. It left the sampling
+limits on Kinsey's figures intact. Both notes on the opening reached the
+planner's task list. The independent one still refers to a dispute. Check
+that revision drops that framing while keeping the evidentiary limits.
+
+The editor justified keeping Lewinsky's changing account but compared it
+only with cutting it to one quotation. It named no competing case for
+the last 16 minutes and gave no specific reason why the Catullus sequence
+sustains its share of the 7:30 Roman act. The time allocation remains an
+open question. No earlier editor reviewed this exact candidate.
 
 ## Long form
 
