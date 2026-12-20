@@ -1,12 +1,9 @@
 """The draft stage, writer material requests and script versions."""
 
 import hashlib
-import json
 from collections import Counter
 from dataclasses import dataclass
 from uuid import UUID, uuid5
-
-from pydantic import ValidationError
 
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
@@ -18,13 +15,18 @@ from podgen.runtime.editorial.contracts import run_manifest_ref
 from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.editorial.step import StageResult
 from podgen.runtime.editorial.turns import request_payload
-from podgen.runtime.editorial.workflow import RoleOutputError, base_stage, load_unique_json, validate_output
+from podgen.runtime.editorial.workflow import (
+    base_stage,
+    load_unique_json,
+    unwrap_author_result,
+    validate_output,
+)
 from podgen.runtime.models.provider_contracts import tool_policy
 from podgen.runtime.requests import source_tool_contract
 from podgen.runtime.requests.compiler import COMPILER_VERSION
 from podgen.runtime.requests.role_request import compile_role_request
 from podgen.writing import prompt_cache, story_planning
-from podgen.writing.author_reply import MaterialRequest, offered
+from podgen.writing.author_reply import MaterialRequest
 from podgen.writing.craft_reference import pinned_reference
 from podgen.writing.model_references import CATALOG_KEY, run_references
 from podgen.writing.roles import WriteOutput
@@ -61,29 +63,6 @@ CONTRACT = "writer-material-request/1"
 class NeedsWritingMaterial(Exception):
     def __init__(self, result):
         self.result = result
-
-
-def unwrap(raw, stage):
-    if not offered(stage):
-        return raw
-    try:
-        data = load_unique_json(raw)
-    except ValueError as error:
-        raise RoleOutputError([{"code": "invalid_author_result_json"}]) from error
-    if not isinstance(data, dict) or set(data) != {"result"} or not isinstance(data["result"], dict):
-        raise RoleOutputError([{"code": "expected_author_result"}])
-    work = data["result"]
-    if "material_request" in work:
-        try:
-            return MaterialRequest.model_validate(work)
-        except ValidationError as error:
-            raise RoleOutputError(
-                [dict(path=list(e["loc"]), type=e["type"], message=e["msg"]) for e in error.errors()]
-            ) from error
-    try:
-        return json.dumps(work, ensure_ascii=False, allow_nan=False)
-    except ValueError as error:
-        raise RoleOutputError([{"code": "invalid_author_result_json"}]) from error
 
 
 def outcome_ref(run_id):
@@ -243,7 +222,7 @@ def material_handler(journal, command, manifest, *, script_ref, script, totals, 
     """Pause the run when the writer asks for material instead of returning a script."""
 
     def handle(invocation, raw, prior, profile, pending):
-        raw = unwrap(raw, invocation["stage"])
+        raw = unwrap_author_result(raw, invocation["stage"])
         if not isinstance(raw, MaterialRequest):
             return raw
         if terminal_cut:

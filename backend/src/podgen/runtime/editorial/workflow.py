@@ -1,5 +1,6 @@
 """Stage names, the review workflow, the episode editorial policy and stage output models."""
 
+import json
 from uuid import uuid5
 
 from pydantic import ValidationError
@@ -8,6 +9,7 @@ from podgen.domain.canonical import load_unique_json as load_unique_json
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.research.materials.contracts import is_research
 from podgen.writing import plan_editing
+from podgen.writing.author_reply import MaterialRequest, offered
 from podgen.writing.model_policy import BASES as BASES
 from podgen.writing.model_policy import base_stage as base_stage
 from podgen.writing.model_references import bind_schema
@@ -20,7 +22,7 @@ from podgen.writing.planning_versions import planning_model
 from podgen.writing.reading_audit.registry import model as audit_model
 from podgen.writing.reading_audit.registry import schema as audit_schema
 from podgen.writing.revision.assignment import required
-from podgen.writing.roles import WriteOutput
+from podgen.writing.roles import WriteOutput, WriteSection
 
 VERSION = "independent-readings/1"
 
@@ -111,6 +113,29 @@ class RoleOutputError(ValueError):
         super().__init__("role_output_validation_failed")
 
 
+def unwrap_author_result(raw, stage):
+    if not offered(stage):
+        return raw
+    try:
+        data = load_unique_json(raw)
+    except ValueError as error:
+        raise RoleOutputError([{"code": "invalid_author_result_json"}]) from error
+    if not isinstance(data, dict) or set(data) != {"result"} or not isinstance(data["result"], dict):
+        raise RoleOutputError([{"code": "expected_author_result"}])
+    work = data["result"]
+    if "material_request" in work:
+        try:
+            return MaterialRequest.model_validate(work)
+        except ValidationError as error:
+            raise RoleOutputError(
+                [dict(path=list(e["loc"]), type=e["type"], message=e["msg"]) for e in error.errors()]
+            ) from error
+    try:
+        return json.dumps(work, ensure_ascii=False, allow_nan=False)
+    except ValueError as error:
+        raise RoleOutputError([{"code": "invalid_author_result_json"}]) from error
+
+
 def validate_output(stage, raw, *, speaker_labels):
     try:
         load_unique_json(raw)
@@ -181,6 +206,8 @@ def output_model(stage):
 def response_schema(stage, *, materials=None):
     if base_stage(stage) in ("reader-review", "fact-review"):
         return audit_schema(stage, research=is_research(getattr(materials, "packet", None)))
+    if stage == "draft" and is_research(getattr(materials, "packet", None)) and materials.format == "solo":
+        return WriteSection.model_json_schema()
     schema = planning_schema(output_model(stage).model_json_schema())
     if stage in ("plan", "plan-revise"):
         describe_plan(schema)

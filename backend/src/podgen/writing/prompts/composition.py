@@ -43,7 +43,8 @@ def render(path, *, format="solo", sources="cards", **options):
 
     if format not in ("solo", "dialogue") or sources not in ("cards", "research", "sources"):
         raise ContractError("unsupported_writing_prompt_context")
-    return compose(path, dict(format=format, sources=sources, **options), read)
+    context = dict(format=format, sources=sources, sectioned=format == "solo" and sources == "research")
+    return compose(path, dict(context, **options), read)
 
 
 def identity(role, body):

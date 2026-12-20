@@ -7,7 +7,7 @@ from podgen.domain.errors import Conflict
 from podgen.writing.prompts.text import text as prompt_text
 
 from .revision.contracts import OpenResearchQuestion
-from .roles import RoleOutput
+from .roles import RoleOutput, WriteSection
 
 
 class MaterialRequest(RoleOutput):
@@ -16,6 +16,11 @@ class MaterialRequest(RoleOutput):
 
 def offered(stage):
     return stage in {"draft", "revise", "revise-1", "revise-2", "revise-3"}
+
+
+def sectioned(schema):
+    """The pinned author contract determines how many acts one reply covers."""
+    return schema.get("title") == WriteSection.__name__
 
 
 def wire_schema(work, *, speaker_labels=()):

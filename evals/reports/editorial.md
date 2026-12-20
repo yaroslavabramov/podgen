@@ -274,7 +274,11 @@ does not settle either editorial concern. This case supports the feasibility
 of sequential solo drafting through revision. It does not establish that
 splitting requests improves prose across topics.
 
-The [production writer](../../backend/src/podgen/runtime/editorial/reading_cycle.py) still drafts the whole solo script with per-act word targets. The 4,101-word draft above also came from six separate calls and entered production at review. These trials reused saved source reads and changed section targets. Sequential drafting remains an open choice. Speech calibration, word targets and the stop before synthesis for an unresolved solo shortfall are active.
+At the time of these trials the production writer still drafted the whole
+solo script in one response. The 4,101-word draft above also came from six
+separate calls and entered production at review. These trials reused saved
+source reads and changed section targets. The [seven-act comparison](#sequential-louvre-draft-on-the-seven-act-plan-20-december)
+below keeps the approved targets and exercises the production writer.
 
 ## Plan review
 
@@ -739,6 +743,50 @@ and questioning are explained twice in succession.
 Puck estimate 23:08 versus 22:54 for 3,328 words previously. Both fall
 below 3,924 words. Keep the prompt unchanged for a comparison of whole
 and sequential writing with the same seven acts and timing hints.
+
+### Sequential Louvre draft on the seven-act plan, 20 December
+
+Run `ae9f277b` reused clearance `d12d299a954a` from `1bfe162a` as a
+fixed plan. The production solo writer received the same assignment,
+seven acts, seven report sections, X1, examples, time allocation, model
+and tools as the whole draft above. The delivery instructions and reply
+schema now ask for one act. Each request identifies the active act and
+includes the preceding spoken paragraphs verbatim. The run stopped after
+the draft. Both runs allowed searches within the archived corpus and
+disabled new acquisitions. No prompt overrides or manual text changes.
+
+| Act | Target | Whole draft | Sequential draft |
+| --- | ---: | ---: | ---: |
+| Discovery | 472 | 337 | 412 |
+| Theft | 654 | 576 | 630 |
+| Investigation | 582 | 456 | 567 |
+| Statuettes | 617 | 326 | 608 |
+| Publicity and hiding place | 509 | 337 | 495 |
+| Florence | 836 | 746 | 840 |
+| Return and trial | 690 | 584 | 581 |
+| Total | 4,360 | 3,362 | 4,133 |
+
+The estimate at Puck's calibrated pace rose from 23:08 to 28:27,
+inside the 27–33 minute range. The draft cost $1.278907 and took 5:00
+versus $0.600314 and 2:46. All 18 model calls matched the provider
+serialization. The writer made 18 searches and opened three passages.
+The 66 saved paragraphs matched the seven replies in order. Source
+selection varied between runs. No review or recording ran.
+
+The statuette story gained a confrontation in the judge's office.
+The publicity section develops the contrast between the missing
+original and the ubiquity of its image. The writer also recaps the theft
+in paragraph 17 and repeats the recovery sequence in 56. The narrator
+still says “about” before two precise dimensions and reads the signature twice.
+Bread and dishes appear beside the picture twice, without support in
+the table account. The gain in length does not settle prose quality.
+
+Use [sequential drafting](../../backend/src/podgen/runtime/editorial/invocation/sections.py)
+for new solo research runs. Review and revision still receive one script.
+Dialogue recording and host samples keep their existing paths. Offline
+recovery checks covered interruption after a paid answer, a context
+checkpoint during a later act and replay of the final response. The
+remaining question is how much of the added material survives editing.
 
 ## Long form
 

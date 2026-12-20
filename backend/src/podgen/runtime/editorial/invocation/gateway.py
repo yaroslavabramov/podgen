@@ -13,6 +13,7 @@ from podgen.domain.errors import AccessDenied, ContractError, RunFailure
 from podgen.domain.source_tools import RESEARCH_TOOLS
 from podgen.runtime.editorial.accounting import incoming
 from podgen.runtime.editorial.attempts import continuation
+from podgen.runtime.editorial.invocation import sections
 from podgen.runtime.editorial.invocation.research import execute_tool, invoke, parse_tool_calls
 from podgen.runtime.editorial.invocation.turns import ModelTurns
 from podgen.runtime.models import provider_contracts, reader_transport
@@ -368,15 +369,18 @@ def submit(gateway, phase, profile, request, manifest, *, limits, totals, guard,
     return sent, provider, reply
 
 
-def invoke_tools(gateway, root, profile, contract, *, limits, totals, guard, manifest_snapshot=None):
+def invoke_tools(gateway, root, profile, contract, *, limits, totals, guard, manifest_snapshot):
     journal = gateway.journal
     if root["status"] in ("failed", "validation_failed", "outcome_unknown"):
         gateway._fail(root, "invocation_requires_new_attempt_or_reconciliation", status=root["status"])
     if root["status"] == "response_completed":
         response = json.loads(journal.last_response(root))
-        return gateway._output_text(
+        text = gateway._output_text(
             root, response, web_search=quick_search(contract, root["stage"], profile.provider)
-        ), None
+        )
+        if sections.applies(root["stage"], manifest_snapshot):
+            text = sections.restore(journal, root, text)
+        return text, None
     if gateway.source_corpus is None:
         raise ContractError("source_tool_corpus_missing")
     if contract["version"] == RESEARCH_TOOLS:
@@ -392,9 +396,6 @@ def invoke_tools(gateway, root, profile, contract, *, limits, totals, guard, man
         )
 
     start_turn, prefix_receipts = continuation(journal, root)
-    manifest_snapshot = (
-        manifest_snapshot if manifest_snapshot is not None else journal.manifest(root["run_id"])
-    )
     original, original_record = journal.execution.take_first_start(root) or journal.request_snapshot(root)
     allowed_choices = {"auto"}
     if (

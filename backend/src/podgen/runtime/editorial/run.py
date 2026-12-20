@@ -189,10 +189,8 @@ class FinishedRun:
 
 
 def _terminal(journal, command, manifest, materials):
-    terminal = None
-    if author_material.offered("draft"):
-        verify_pin(manifest, materials().speaker_labels)
-        terminal = author_material.saved_result(journal, command)
+    verify_pin(manifest, materials().speaker_labels)
+    terminal = author_material.saved_result(journal, command)
     if command.planning_parent_run_id is not None:
         from podgen.runtime.editorial.plans import verify
 

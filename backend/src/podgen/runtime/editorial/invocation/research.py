@@ -16,6 +16,7 @@ from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied, Conflict, ContractError, RunFailure
 from podgen.persistence.private_journal.contracts import operation_id
 from podgen.runtime.editorial.attempts import MaterialPending, resume_lineage
+from podgen.runtime.editorial.invocation import sections
 from podgen.runtime.editorial.invocation.turns import ModelTurns
 from podgen.runtime.editorial.journal import from_record, project
 from podgen.runtime.models import reading_view, research_window, web_search
@@ -130,7 +131,7 @@ class ResearchContext:
         phase.commit()
         return self.history.read(ref)
 
-    def restart(self, segment):
+    def restart(self, segment, *, commission=None):
         index = segment["data"]["checkpoint_call_index"]
         saved = self.history.for_call("source_tool_result", index)[0]
         args = saved["data"]["arguments"]
@@ -143,7 +144,7 @@ class ResearchContext:
                 archived_conversations=dict(tool="list_work_history", offset=0),
             )
         )
-        return deepcopy(self.original["input"]) + [
+        return deepcopy(commission if commission is not None else self.original["input"]) + [
             dict(
                 role="user",
                 content=[
@@ -638,6 +639,7 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
         history,
         runtime_texts=runtime_texts(manifest_snapshot),
     )
+    sectioned = sections.applies(root["stage"], manifest_snapshot)
     segment = history.latest("source_context_segment")
     segment_start = segment["data"]["next_turn"] if segment else 0
     call_index = segment["data"]["checkpoint_call_index"] + 1 if segment else 0
@@ -655,8 +657,15 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
     if retained:
         conversation = deepcopy(retained.body["input"])
         call_index = history.call_start(retained.index)
+    elif restart_original:
+        conversation = deepcopy(original["input"])
     else:
-        conversation = deepcopy(original["input"]) if restart_original else context.restart(segment)
+        # A checkpoint can belong to a later section than the initial commission.
+        commission = None
+        if sectioned:
+            checkpoint = journal.request(turns.saved[segment_start - 1])
+            commission = checkpoint["input"][:1]
+        conversation = context.restart(segment, commission=commission)
     policy = window_policy(contract, root["stage"])
     prior_input_items = None
     for index in count(retained.index if retained else segment_start):
@@ -729,6 +738,15 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
                 )
                 continue
             text = gateway._output_text(root, response, web_search=search_enabled)
+            if sectioned:
+                conversation, text = sections.advance(body, text)
+                if conversation is not None:
+                    # Start with the shared brief and all prior prose. Search exchanges
+                    # stay in the journal and do not accumulate across chapters.
+                    context.prefix = None
+                    prior_input_items = None
+                    segment_start = index + 1
+                    continue
             return text, turns.finish()
         checkpoints = [call for call in calls if call["name"] == "save_working_state"]
         # A batch may close with one state save after its reads; otherwise the save stands alone.
@@ -773,5 +791,5 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
                 continue
             segment = context.publish(conversation, call_index - 1, index)
             context.prefix = None
-            conversation = context.restart(segment)
+            conversation = context.restart(segment, commission=body["input"][:1] if sectioned else None)
             segment_start = index + 1

@@ -1,7 +1,7 @@
 """One compiler boundary for all modern semantic projections and offline previews."""
 
-from podgen.writing import plan_editing, prompt_cache, story_planning
-from podgen.writing.author_reply import offered, wire_schema
+from podgen.writing import author_plan, plan_editing, prompt_cache, story_planning
+from podgen.writing.author_reply import offered, sectioned, wire_schema
 from podgen.writing.model_policy import base_stage
 from podgen.writing.model_references import bind_schema, preview_references
 from podgen.writing.plan_editing import contract as plan_contract
@@ -54,6 +54,8 @@ def compile_role_request(
     if navigation and stage == "draft":
         from .research_annex import attach as attach_annex
 
+        if sectioned(schema):
+            payload["current_section"] = author_plan.section(payload["story"]["acts"], 0)
         attach_annex(
             payload,
             materials,

@@ -2,6 +2,10 @@
 One complete episode in playback order, never a summary or a patch.
 {{endsection}}
 
+{{section WriteSection}}
+Only the requested section in playback order. Each utterance contains one new spoken paragraph.
+{{endsection}}
+
 {{section WriteUtterance.speaker}}
 Exact speaker identifier from the supplied assignment.
 {{endsection}}

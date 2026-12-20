@@ -28,6 +28,10 @@ class WriteOutput(RoleOutput):
     utterances: list[WriteUtterance] = Field(min_length=1)
 
 
+class WriteSection(WriteOutput):
+    model_config = ConfigDict(json_schema_extra={"description": prompt_text("roles", "WriteSection")})
+
+
 class UtteranceAnchor(RoleOutput):
     utterance_index: Annotated[int, Field(ge=0)] = Field(
         description=prompt_text("roles", "UtteranceAnchor.utterance_index")

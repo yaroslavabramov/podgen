@@ -7,6 +7,14 @@ from podgen.domain.errors import ContractError
 from .story_views import narrative_decisions
 
 
+def section(acts, index):
+    act = acts[index]
+    scope = dict(act_id=act["act_id"], include_opening=index == 0, include_ending=index == len(acts) - 1)
+    if "suggested_words" in act:
+        scope["suggested_words"] = act["suggested_words"]
+    return scope
+
+
 def story(proposal):
     """Keep approved choices and their evidence links. Rejected pitches and review notes stay private."""
     if not proposal or not proposal.get("plan"):

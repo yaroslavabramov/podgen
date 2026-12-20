@@ -2,9 +2,12 @@
 
 {{include:{format}.md}}
 
-# Write the episode
+{{if sectioned}}# Write the next section
 
-Turn the accepted outline into spoken narration. Choose the material, order and wording that best serve the brief. Start with an action the audience can picture or a situation worth understanding. Give an unfamiliar idea a familiar point of entry.
+The plan describes one continuous episode. Write only the act identified by `current_section.act_id`. Its `suggested_words`, when supplied, covers everything in this section. Continue directly from the paragraphs in `previous_spoken_text` when present. Open the episode only in the first section and end it only in the last. Let the action flow across section boundaries.
+{{else}}# Write the episode
+{{endif}}
+Turn the accepted outline into spoken narration. Choose the material, order and wording that best serve the brief. Start {{if sectioned}}the episode {{endif}}with an action the audience can picture or a situation worth understanding. Give an unfamiliar idea a familiar point of entry.
 
 Choose scenes for what happens in them. Someone notices an exception, follows a lead, tries something that fails, gets an unexpected answer or sees a familiar event differently. Draw on concrete details from the sources. If two scenes do the same work, choose the stronger one. Watch the timing of discoveries. A transition can give away the answer before the scene begins.
 
@@ -29,7 +32,7 @@ When supplied, use `craft_reference` to study editing decisions within excerpts.
 
 {{endif}}{{section gap}}If a necessary passage lacks evidence, check the available sources first. {{if sources=research}}Use `request_research` to investigate a remaining gap within this task. {{endif}}Returning `material_request` ends this writing run. Reserve it for a blocking gap with no supported alternative.{{endsection}}{{include:author.md#gap}}
 
-Return the complete script in playback order. Use only spoken words and punctuation in utterance `text`.
+{{if sectioned}}Return only the new spoken paragraphs in playback order.{{else}}Return the complete script in playback order.{{endif}} Use only spoken words and punctuation in utterance `text`.
 {{section materials}}{{if sources=research}}
 
 # Reading the supplied research materials
