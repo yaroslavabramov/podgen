@@ -186,9 +186,8 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
     from podgen.writing.revision.tools import definitions as script_tools
 
     manifest["revision_tools"] = script_tools(materials.speaker_labels)
-    manifest["revision_response_schemas"] = revision_schemas(prompt_cache_layout=cache_layout)
-    if cache_layout:
-        manifest[prompt_cache.KEY] = cache_layout
+    manifest["revision_response_schemas"] = revision_schemas()
+    manifest[prompt_cache.KEY] = cache_layout
     if offered("draft"):
         manifest["writer_response_contract"] = contract_pin(manifest, materials.speaker_labels)
     saved = journal.create_run(command, manifest)

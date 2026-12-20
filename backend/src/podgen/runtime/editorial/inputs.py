@@ -44,8 +44,7 @@ class RunMaterials:
         if manifest is not None:
             from podgen.research.materials.report_contract import KEY
 
-            contract = manifest.get(TOOL_KEY)
-            options["report_delivery"] = contract.get(KEY) if contract else None
+            options["report_delivery"] = manifest[TOOL_KEY][KEY]
             from podgen.research.line.pinning import from_manifest as research_backend
 
             options["research_backend"] = research_backend(manifest)

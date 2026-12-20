@@ -232,8 +232,6 @@ def test_entry_point_uses_pinned_contract_without_rereading_manifest(monkeypatch
         material_parent_run_id=None,
     )
     assert source.resolver(command, inputs, manifest=snapshot).report_delivery == VERSION
-    snapshot["source_tool_contract"].pop(KEY)
-    assert source.resolver(command, inputs, manifest=snapshot).report_delivery is None
     snapshot["source_tool_contract"][KEY] = "unknown"
     with pytest.raises(ContractError, match="unsupported_targeted_report_delivery"):
         source.resolver(command, inputs, manifest=snapshot)

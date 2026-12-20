@@ -24,11 +24,11 @@ def read(corpus, args, read_id, text_page):
             tool="list_research_sources", result_id=args["result_id"], offset=0, version=None
         ),
     )
-    from podgen.research.materials.report_contract import KEY, VERSIONS
+    from podgen.research.materials.report_contract import KEY, VERSION
     from podgen.research.materials.report_navigation import passage_sources, source_links
 
     catalog = corpus.admission_catalog.get(args["result_id"], {})
-    if catalog.get(KEY) in VERSIONS:
+    if catalog.get(KEY) == VERSION:
         result["sources"] = passage_sources(
             page["text"], source_links(catalog["reported_source_map"], corpus._materials)
         )

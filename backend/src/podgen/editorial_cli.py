@@ -71,17 +71,12 @@ def add_commands(sub):
 
 def execute(args, repo, wire_ref):
     if args.command == "research-materials-prepare":
-        from podgen.research.materials.admission import prepare_materials
+        import asyncio
+
+        from podgen.research.materials.preparation import prepare_complete_materials
 
         config = load_unique_json(args.input.read_text())
-        if config.get("contract") == "research-material-preparation/2":
-            import asyncio
-
-            from podgen.research.materials.preparation import prepare_complete_materials
-
-            ref = asyncio.run(prepare_complete_materials(repo, args.project, config))
-        else:
-            ref = prepare_materials(repo, args.project, config)
+        ref = asyncio.run(prepare_complete_materials(repo, args.project, config))
         result = ref.model_dump(mode="json")
     else:
         from podgen.runtime.evaluation.preview_inputs import validate_preview_inputs

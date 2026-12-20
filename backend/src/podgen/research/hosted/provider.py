@@ -1,7 +1,6 @@
 """Gemini Interactions wire contract, pinned to the documented API revision."""
 
 import json
-from typing import Protocol
 from urllib.parse import quote
 
 from podgen.domain.errors import ContractError
@@ -9,14 +8,6 @@ from podgen.domain.errors import ContractError
 from .brief import brief, model_payload
 
 ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/interactions"
-
-
-class HostedResearchProvider(Protocol):
-    def submit(self, prepared: dict, credential: str): ...
-
-    def get(self, prepared: dict, job_id: str, credential: str): ...
-
-    def cancel(self, prepared: dict, job_id: str, credential: str): ...
 
 
 def prepare(config):

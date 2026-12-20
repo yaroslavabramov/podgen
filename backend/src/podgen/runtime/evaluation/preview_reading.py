@@ -49,7 +49,6 @@ def compile_reading(context: PreviewContext, inputs, reader_response_transport):
             shortfall=gap,
             readings=readings,
             composition=inputs.get("composition"),
-            prompt_cache_layout=options["prompt_cache_layout"],
             revision_context_contract=revision_context,
         )
     return compile_reading_request(

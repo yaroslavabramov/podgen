@@ -21,7 +21,6 @@ def _request(journal, operation_id, config, url):
 
 async def acquire_documents(journal, operation_id, config, root, documents, reusable, acquire):
     keys = {url: root + ":document:" + digest(url) for url in documents}
-    # Historical runs and injected acquirers keep their corpus-level receipts.
     # The caller holds the corpus lock through admission and final publication.
     saved = journal.get_many(keys.values())
     outcomes = {url: saved[key] for url, key in keys.items() if key in saved}

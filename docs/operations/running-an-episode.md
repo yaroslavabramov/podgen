@@ -59,9 +59,9 @@ unresolved factual or editorial findings.
 
 ### Initial research instructions
 
-Web and CLI preparation use the same [brief selector](../../backend/src/podgen/episodes/production/dossier.py). Omit `research_instructions` in new settings to use the bundled brief. Earlier installations copied a stock text into the settings. Only its exact fingerprint after the provider's trailing-whitespace normalization selects the bundled brief for new episodes. A custom instruction remains authoritative. Preset fingerprints and saved show revisions stay intact.
+Web and CLI preparation use the same [brief selector](../../backend/src/podgen/episodes/production/dossier.py). Omit `research_instructions` in new settings to use the bundled brief. A custom instruction replaces it.
 
-The parent pins `initial_research_brief` at insertion. A missing pin on a historical row means the original configured text. An interrupted preparation uses the saved selection even when the research child was never created. Keep published brief versions immutable. The hosted manifest records the actual text, wire request and hash. Dispatch and resume use that manifest. The episode service derives the research job ID without reading the prompt again.
+The parent pins `initial_research_brief` at insertion. An interrupted preparation uses the saved selection even when the research child was never created. Keep published brief versions immutable. The hosted manifest records the actual text, wire request and hash. Dispatch and resume use that manifest. The episode service derives the research job ID without reading the prompt again.
 
 ### Recoverable Terra readings
 

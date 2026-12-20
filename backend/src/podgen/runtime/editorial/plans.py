@@ -96,11 +96,6 @@ def latest_candidate(journal, run_id, stages):
     return None, None
 
 
-def effective(journal, ordinary, ref):
-    combined_ref = decision_ref(ref.model_dump(mode="json"))
-    return combined_ref, journal.read(combined_ref)
-
-
 VERSION = "accepted-plan-research-selection/1"
 
 

@@ -117,13 +117,9 @@ class Pass:
             web_search_reserved_calls=cost_budget.WEB_SEARCH_RESERVED_CALLS,
         )
 
-    def largest_charge(self, body, *, legacy=False):
+    def largest_charge(self, body):
         """Reserve full output and the pinned search allowance before dispatch."""
-        if legacy:
-            # Older, unpriced intents only counted the input characters.
-            added = len(json.dumps(body["input"], ensure_ascii=False))
-        else:
-            added = len(json.dumps(body, ensure_ascii=False).encode("utf-8"))
+        added = len(json.dumps(body, ensure_ascii=False).encode("utf-8"))
         return cost_budget.reservation(
             self.rates,
             self.profile.model,
@@ -179,9 +175,7 @@ class Pass:
                     # Unanswered, or interrupted before any outcome was saved.
                     uncertain.append(keys[0])
                     self.health.uncertain += 1
-                    self.spent += request.get("reservation_microusd") or self.largest_charge(
-                        request["body"], legacy=True
-                    )
+                    self.spent += request["reservation_microusd"]
                 if fresh:
                     self.health.failed()
                 attempt += 1

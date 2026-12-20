@@ -1,7 +1,7 @@
 """Saved-source acquisition contracts, independent of research providers."""
 
 from dataclasses import dataclass, field
-from typing import Literal, Protocol
+from typing import Literal
 from uuid import UUID
 
 from pydantic import Field
@@ -73,7 +73,3 @@ class FetchedDocument:
     acquired_at: str
     acquisition_kind: str = "http"
     limitations: list[str] = field(default_factory=list)
-
-
-class SourceFetcher(Protocol):
-    async def fetch(self, url: str, profile: AcquisitionProfile, *, headers=None) -> FetchedDocument: ...

@@ -38,7 +38,7 @@ BATCH_VERSION = "batched-tool-calls/1"
 
 
 def batched(contract):
-    return bool(contract) and contract.get(BATCH_KEY) == BATCH_VERSION
+    return bool(contract)
 
 
 def _research_tools(retrieval):
@@ -75,8 +75,6 @@ def create():
 def from_manifest(manifest):
     """Validate the saved contract on admission or preview. Stages read the bound value."""
     value = manifest.get(KEY)
-    if value is None:
-        return None
     if not isinstance(value, dict) or value.get("version") != CURRENT_RESEARCH_VERSION:
         raise ContractError("unsupported_source_tool_contract")
     from podgen.retrieval.config import streaming_profiles
@@ -140,7 +138,7 @@ def instructions(body, stage, contract):
 
 
 def window_policy(contract, stage):
-    if anchored_research(contract, stage) and research_window.FACT_KEY in contract:
+    if anchored_research(contract, stage):
         return contract[research_window.FACT_KEY]
     return contract["context_policy"]
 

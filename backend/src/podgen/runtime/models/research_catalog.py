@@ -86,10 +86,10 @@ def citation_page(corpus, args):
     mapping = catalog.get("reported_source_map", [])
     if isinstance(mapping, dict):
         mapping = [dict(reported_reference=key, source_id=value) for key, value in mapping.items()]
-    from podgen.research.materials.report_contract import KEY, VERSIONS
+    from podgen.research.materials.report_contract import KEY, VERSION
     from podgen.research.materials.report_navigation import source_links
 
-    if catalog.get(KEY) in VERSIONS:
+    if catalog.get(KEY) == VERSION:
         mapping = source_links(mapping, corpus._materials)
     return dict(
         versioned_page(mapping, args, digest(mapping), "sources"),

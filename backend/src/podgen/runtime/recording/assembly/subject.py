@@ -1,4 +1,3 @@
-from itertools import batched
 from uuid import UUID
 
 from podgen.domain.contracts.common import RuntimeRef
@@ -39,16 +38,6 @@ def _resolve(journal, ref):
         or source["source_script_ref"] != result["source_script_ref"]
     ):
         raise ContractError("fidelity_assembly_source_mismatch")
-    if not source["source"].get("speaker_voices"):
-        # Assemblies prepared before the full source carried voices take them from their parts.
-
-        refs = dict.fromkeys(RuntimeRef.model_validate(part["source_ref"]) for part in manifest["parts"])
-        refs.pop(RuntimeRef.model_validate(result["source_ref"]), None)
-        voices = merged_voices(
-            row["source"] for batch in batched(refs, 64) for row in journal.read_many(batch)
-        )
-        if voices:
-            source = dict(source, source=dict(source["source"], speaker_voices=voices))
     return dict(
         kind="assembly",
         audio_ref=ref.model_dump(mode="json"),

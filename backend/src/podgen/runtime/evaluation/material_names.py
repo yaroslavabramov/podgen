@@ -3,10 +3,8 @@
 import json
 from collections import Counter
 
-from podgen.domain.contracts.common import BlobRef
 from podgen.domain.errors import ContractError
 from podgen.research.materials.contracts import ResearchPacket
-from podgen.runtime.editorial.contracts import run_manifest_ref
 from podgen.writing.model_references import CATALOG_KEY, ModelReferences
 
 
@@ -14,13 +12,6 @@ class AliasedNames(dict):
     def __init__(self, names, references):
         super().__init__(names)
         self.aliases = dict(zip(references.card_ids, references.aliases, strict=True))
-
-
-def frozen_names(journal, run_id, manifest):
-    ref = run_manifest_ref(run_id)
-    return names_from_materials(
-        manifest, journal.read_blob(ref, BlobRef.model_validate(manifest["materials_blob"]))
-    )
 
 
 def names_from_materials(manifest, raw):

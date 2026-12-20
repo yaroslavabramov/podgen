@@ -1,13 +1,11 @@
 from dataclasses import dataclass
-from typing import Literal, Protocol
+from typing import Literal
 from uuid import UUID
 
 from pydantic import Field, JsonValue, model_validator
 
 from podgen.audio.http import HttpReceipt as HttpReceipt
 from podgen.domain.contracts.common import Contract, Text
-
-from .limits import ScriptLimits
 
 Provider = Literal["elevenlabs", "gemini", "inworld", "fish", "minimax"]
 MODELS = dict(
@@ -79,10 +77,3 @@ class SynthesizedAudio:
     usage: dict[str, int]
     usage_basis: str
     alignment: dict | list | None = None
-
-
-class SynthesisPort(Protocol):
-    limits: ScriptLimits
-
-    def prepare(self, profile: SynthesisProfile, source: SynthesisInput) -> PreparedRequest: ...
-    def decode(self, request: PreparedRequest, receipt: HttpReceipt) -> SynthesizedAudio: ...

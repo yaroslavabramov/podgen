@@ -56,9 +56,7 @@ def initial_research_id(config):
 def initial_research(config, *, progress=None):
     """Preview a fresh commission or recover the policy chosen at episode creation."""
     configured = config.settings.research_instructions
-    version = (
-        dossier.select(configured) if progress is None else progress.get(dossier.KEY, dossier.CONFIGURED)
-    )
+    version = dossier.select(configured) if progress is None else progress[dossier.KEY]
     return ResearchConfig(
         run_id=initial_research_id(config),
         instructions=dossier.instructions(version, configured),

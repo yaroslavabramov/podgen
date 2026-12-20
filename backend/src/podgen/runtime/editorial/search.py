@@ -554,19 +554,6 @@ class StreamingSearchIndex:
         except SQLAlchemyError as error:
             raise RetrievalUnavailable("source_search_index_unavailable") from error
 
-    def has_document(self, source_id, doc, ranges, language):
-        """The whole-document tokenizer supplies its offsets before inference."""
-        if not self.prepare_documents([(source_id, doc, language)]):
-            return False
-        rows = self.access.select(
-            """SELECT start_offset,end_offset FROM source_search_document_chunks
-               WHERE project_id=:p AND document_key=:key ORDER BY start_offset""",
-            dict(p=self.journal.project, key=self.document_keys[source_id]),
-        )
-        if [(row["start_offset"], row["end_offset"]) for row in rows] != ranges:
-            raise RetrievalUnavailable("source_search_index_binding_mismatch")
-        return True
-
     def add_document(self, source_id, doc, ranges, language, vectors):
         """Publish whole-document offsets through the same bounded cursor as streaming builds."""
         with self.document(source_id, doc, language) as state:

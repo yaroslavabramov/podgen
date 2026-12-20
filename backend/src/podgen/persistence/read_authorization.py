@@ -3,9 +3,8 @@
 from contextlib import ExitStack, contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
-from functools import wraps
 
-from .publication_scope import AccessChange, changed
+from .publication_scope import changed
 
 
 @dataclass
@@ -62,17 +61,6 @@ def authorization_state(repo, transaction=None):
 def notify(tx, effect):
     if not changed(tx, effect):
         invalidate_transaction(tx)
-
-
-def access_mutation(method):
-    @wraps(method)
-    def mutate(tx, *args, **kwargs):
-        try:
-            return method(tx, *args, **kwargs)
-        finally:
-            notify(tx, AccessChange())
-
-    return mutate
 
 
 def invalidate_publication_facts(repo, transaction, *, effect=None):

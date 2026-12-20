@@ -6,7 +6,6 @@ from dataclasses import dataclass
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict, ContractError
-from podgen.writing import prompt_cache
 from podgen.writing.model_policy import EXPANSIONS
 from podgen.writing.prompts.text import text as prompt_text
 from podgen.writing.reading_audit.scopes import select_mode
@@ -22,8 +21,7 @@ from podgen.writing.revision.targets import model_targets, target_catalog
 from podgen.writing.story_views import editorial_frame
 
 
-def schemas(*, prompt_cache_layout=None):
-    prompt_cache.validate(prompt_cache_layout)
+def schemas():
     result = {
         "targeted": TargetedRevision.model_json_schema(),
         "sequence": SequenceRevision.model_json_schema(),
@@ -36,17 +34,16 @@ def schemas(*, prompt_cache_layout=None):
     for mode in ("targeted", "sequence"):
         result[mode]["description"] = prompt_text("revision", "reply_to")
     result["structural"]["description"] = prompt_text("revision", "shortfall")
-    if prompt_cache_layout is not None:
-        for mode in ("targeted", "sequence"):
-            definitions = result[mode]["$defs"]
-            for model, pattern in (
-                ("ReplaceText", r"^T[1-9][0-9]*$"),
-                ("DeleteText", r"^T[1-9][0-9]*$"),
-                ("InsertUtterances", r"^B[0-9]+$"),
-            ):
-                definitions[model]["properties"]["target_id"]["pattern"] = pattern
-            if mode == "sequence":
-                definitions["SequenceEdit"]["properties"]["range_id"]["pattern"] = r"^R[1-9][0-9]*$"
+    for mode in ("targeted", "sequence"):
+        definitions = result[mode]["$defs"]
+        for model, pattern in (
+            ("ReplaceText", r"^T[1-9][0-9]*$"),
+            ("DeleteText", r"^T[1-9][0-9]*$"),
+            ("InsertUtterances", r"^B[0-9]+$"),
+        ):
+            definitions[model]["properties"]["target_id"]["pattern"] = pattern
+        if mode == "sequence":
+            definitions["SequenceEdit"]["properties"]["range_id"]["pattern"] = r"^R[1-9][0-9]*$"
     return result
 
 
@@ -89,23 +86,6 @@ def bound_schema(manifest, selection):
     result = deepcopy(manifest["revision_response_schemas"][selection["mode"]])
     if not selection.get("timing_only") and not any("reply_to" in target for target in selection["targets"]):
         result.pop("description", None)
-    if prompt_cache.from_manifest(manifest) is not None:
-        return result
-    if selection["mode"] != "structural":
-        if not selection["targets"]:
-            result["properties"]["edits"]["maxItems"] = 0
-        for model, kind in (
-            ("ReplaceText", "text"),
-            ("DeleteText", "text"),
-            ("InsertUtterances", "boundary"),
-        ):
-            ids = [row["target_id"] for row in selection["targets"] if row["kind"] == kind]
-            if ids:
-                result["$defs"][model]["properties"]["target_id"]["enum"] = ids
-        if selection["mode"] == "sequence":
-            result["$defs"]["SequenceEdit"]["properties"]["range_id"]["enum"] = [
-                row["range_id"] for row in selection["sequences"]
-            ]
     return result
 
 

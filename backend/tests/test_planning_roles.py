@@ -177,9 +177,7 @@ def test_research_decision_requires_a_preserved_blocking_question(review_payload
 
 
 def test_an_existing_blocked_proposal_cannot_receive_accept(review_payload):
-    blocked = PlanningOutput(
-        status="needs_research", plan=None, research_requests=[request()]
-    )
+    blocked = PlanningOutput(status="needs_research", plan=None, research_requests=[request()])
     review = PlanReviewOutput.model_validate(review_payload)
     review = review.model_copy(update={"strengths": []})
     with pytest.raises(ValueError, match="planning_accept_with_unresolved_research"):

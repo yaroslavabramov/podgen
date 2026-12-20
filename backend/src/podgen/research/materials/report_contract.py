@@ -2,19 +2,18 @@
 
 KEY = "targeted_report_delivery"
 VERSION = "retained-report-navigation/2"
-VERSIONS = (VERSION,)
 
 
 def validate(value):
     from podgen.domain.errors import ContractError
 
-    if value not in (None, *VERSIONS):
+    if value not in (None, VERSION):
         raise ContractError("unsupported_targeted_report_delivery")
     return value
 
 
 def model_result(result):
-    if result.get(KEY) not in VERSIONS:
+    if result.get(KEY) != VERSION:
         return result
     return {
         key: value

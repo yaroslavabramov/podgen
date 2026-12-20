@@ -13,5 +13,4 @@ def validate(value):
 
 
 def from_manifest(manifest):
-    value = validate(manifest.get(KEY))
-    return value
+    return validate(manifest[KEY])

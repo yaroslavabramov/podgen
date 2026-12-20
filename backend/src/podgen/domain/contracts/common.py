@@ -10,7 +10,6 @@ from pydantic import (
     Field,
     JsonValue,
     StringConstraints,
-    model_validator,
 )
 
 Text = Annotated[str, StringConstraints(min_length=1)]
@@ -111,32 +110,6 @@ class ArtifactRevision(Contract):
     content_hash: str
     producer: ProducerRef
     created_at: Timestamp
-
-
-class TextSelector(Contract):
-    kind: Literal["text"]
-    block_ids: list[UUID]
-    char_start: NonNegativeInt
-    char_end: NonNegativeInt
-    exact: str
-    prefix: str
-    suffix: str
-
-    @model_validator(mode="after")
-    def ordered(self):
-        if self.char_end < self.char_start:
-            raise ValueError("invalid_range")
-        return self
-
-
-def select_text(text: str, selector: TextSelector) -> str:
-    if selector.char_end > len(text) or text[selector.char_start : selector.char_end] != selector.exact:
-        raise ValueError("selector_mismatch")
-    if not text[: selector.char_start].endswith(selector.prefix) or not text[selector.char_end :].startswith(
-        selector.suffix
-    ):
-        raise ValueError("selector_context_mismatch")
-    return selector.exact
 
 
 def validate_json(value):

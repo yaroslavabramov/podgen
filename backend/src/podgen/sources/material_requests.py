@@ -1,10 +1,7 @@
 """Shared synchronous boundary between durable model tools and asynchronous acquisition."""
 
-from collections.abc import Callable
 from dataclasses import dataclass, field
 from hashlib import sha256
-from typing import Protocol
-from uuid import UUID
 
 from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
 from podgen.domain.errors import ContractError
@@ -39,23 +36,3 @@ class MaterialResolution:
     # Model-visible result excludes raw document text. Full text is admitted separately.
     result: dict
     admissions: tuple[SourceAdmission, ...] = ()
-
-
-class MaterialResolver(Protocol):
-    """resolve supplies a complete ordered catalog on update, or no admissions on no change.
-
-    The internal single-document acquisition result carries that document only.
-    The writer receives a catalog after the complete request has been resolved.
-    """
-
-    def restore(self, *, run_id: UUID, guard: Callable[[], None]) -> tuple[SourceAdmission, ...]: ...
-
-    def resolve(
-        self,
-        name: str,
-        arguments: dict,
-        *,
-        operation_id: UUID,
-        run_id: UUID,
-        guard: Callable[[], None],
-    ) -> MaterialResolution: ...

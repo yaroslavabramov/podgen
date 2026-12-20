@@ -94,12 +94,3 @@ class ProposalConfigV3(ProposalConfigV2):
         if self.recognition_audit_id is None or self.sentence_offset:
             raise ValueError("local_replacement_finding_requires_its_audit_and_no_offset")
         return self
-
-
-def load_proposal_config(value):
-    model = (
-        ProposalConfigV3
-        if value.get("contract") == "audio-local-replacement-proposal/3"
-        else ProposalConfigV2
-    )
-    return model.model_validate(value)

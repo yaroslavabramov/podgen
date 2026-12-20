@@ -9,7 +9,7 @@ def comparison_result(journal, result_ref):
 
 
 def comparison_results(journal, result_refs, *, samples=None):
-    """Resolve known exact addresses; load legacy ownership once when not supplied."""
+    """Resolve known exact addresses; otherwise load the result ownership once."""
     with journal.read_operation():
         return _comparison_results(journal, result_refs, samples=samples)
 

@@ -204,50 +204,10 @@ def test_real_database_retry_keeps_paid_turn_and_validates_non_strict_arguments(
         assert len(sent) == before
 
 
-def test_old_manifest_snapshot_keeps_legacy_policy_and_new_preview_uses_current():
-
+def test_new_preview_pins_the_messages_tool_policy():
     from podgen.runtime.evaluation.preview import preview_request
-    from podgen.runtime.evaluation.preview_snapshot import PreviewSnapshot
-    from podgen.runtime.models.provider_contracts import TOOL_POLICY, contract
-    from podgen.runtime.requests.source_tool_contract import create
-    from podgen.writing.author_reply import contract_pin
-    from podgen.writing.model_references import CATALOG_KEY, preview_references
-    from podgen.writing.research_materials.pinning import pin
-    from podgen.writing.roles import WriteOutput
     from tests.support.research_navigation_contract import _plan, research_materials
 
     materials = research_materials.__wrapped__()
-    profile = _profile("draft")
-    run_id = uuid4()
-    provider_contract = contract(profile)
-    provider_contract.pop(TOOL_POLICY)
-    manifest = dict(
-        author_plan_handoff="approved-story/1",
-        response_schemas={"draft": WriteOutput.model_json_schema()},
-        provider_contracts={"draft": provider_contract},
-        source_tool_contract=create(),
-        research_material_contract=pin(materials),
-    )
-    manifest[CATALOG_KEY] = preview_references(materials).as_payload()
-    manifest["writer_response_contract"] = contract_pin(manifest, materials.speaker_labels)
-    snapshot = PreviewSnapshot(manifest, "Pinned English literary instructions.")
-    legacy = preview_request(
-        run_id, "draft", profile, materials, snapshot=snapshot, approved_plan=_plan(materials)
-    )
-    assert KEY not in legacy["metadata"]
-    assert all(tool.get("strict") is True for tool in messages_request(legacy)["tools"])
-    current_manifest = deepcopy(manifest)
-    current_manifest["provider_contracts"]["draft"][TOOL_POLICY] = VERSION
-    current = preview_request(
-        run_id,
-        "draft",
-        profile,
-        materials,
-        snapshot=PreviewSnapshot(current_manifest, snapshot.instructions),
-        approved_plan=_plan(materials),
-    )
-    expected = deepcopy(legacy)
-    expected["metadata"][KEY] = VERSION
-    assert current == expected
-    future = preview_request(run_id, "draft", profile, materials, approved_plan=_plan(materials))
-    assert future["metadata"][KEY] == VERSION
+    request = preview_request(uuid4(), "draft", _profile("draft"), materials, approved_plan=_plan(materials))
+    assert request["metadata"][KEY] == VERSION

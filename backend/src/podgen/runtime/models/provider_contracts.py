@@ -22,14 +22,10 @@ def contract(profile):
 
 def validate(manifest, stage, profile):
     if KEY not in manifest:
-        return  # Historical profiles already pin their original adapter; never upgrade it by inference.
-    saved, expected = manifest[KEY].get(stage), contract(profile)
-    if saved is not None and TOOL_POLICY not in saved:
-        expected.pop(TOOL_POLICY, None)
-    if saved != expected:
+        return
+    if manifest[KEY].get(stage) != contract(profile):
         raise Conflict("provider_contract_binding_mismatch")
 
 
 def tool_policy(manifest, stage):
-    """Missing policy in an archived manifest selects the historical native wire."""
     return manifest.get(KEY, {}).get(stage, {}).get(TOOL_POLICY)

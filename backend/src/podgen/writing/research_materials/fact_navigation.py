@@ -1,4 +1,4 @@
-"""Opt-in factual navigation; historical commissions keep their exact context."""
+"""Fact-checkers see the source passages behind each report section they open."""
 
 KEY = "fact_research_navigation"
 VERSION = "shown-source-passages/1"
@@ -11,8 +11,4 @@ def attach(body):
 
 
 def enabled(contract, stage):
-    return bool(
-        contract
-        and contract.get(KEY) == VERSION
-        and (stage == "fact-review" or stage.startswith("fact-review-"))
-    )
+    return bool(contract) and (stage == "fact-review" or stage.startswith("fact-review-"))

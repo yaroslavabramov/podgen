@@ -270,11 +270,6 @@ class WritingJournal:
 
         return events(self, invocation)
 
-    def events_for_turn(self, invocation, turn_index):
-        from podgen.persistence.private_journal.state import events
-
-        return events(self, invocation, turn_index=turn_index)
-
 
 def prepare(
     journal,
@@ -440,13 +435,6 @@ class ExecutionSession:
         from copy import deepcopy
 
         return deepcopy(self._issued[2])
-
-    def issued_request(self, row):
-        """Inspect exactly what the first dispatch will send, without consuming it."""
-        record = self.issued_record(row)
-        if record is not None:
-            return json.loads(self._issued[1]), record
-        return None
 
     def take_first_start(self, row):
         """Consume once. Resume, retries and subsequent commits read the archive.

@@ -4,7 +4,6 @@ from dataclasses import dataclass
 
 import podgen.runtime.editorial.revision as script_revision
 from podgen.domain.errors import Conflict, ContractError
-from podgen.writing import prompt_cache
 from podgen.writing.model_policy import EXPANSIONS
 from podgen.writing.revision.context import from_manifest as revision_context_from_manifest
 
@@ -23,7 +22,6 @@ def prepare(
     readings,
     shortfall=None,
     composition=None,
-    prompt_cache_layout=None,
     revision_context_contract=None,
 ):
     if snapshot is not None:
@@ -39,11 +37,7 @@ def prepare(
             if composition is not None:
                 raise ContractError("revision_scope_required")
             return None
-        manifest = dict(
-            revision_response_schemas=script_revision.schemas(prompt_cache_layout=prompt_cache_layout),
-        )
-        if prompt_cache_layout is not None:
-            manifest[prompt_cache.KEY] = prompt_cache_layout
+        manifest = dict(revision_response_schemas=script_revision.schemas())
     context = revision_context_from_manifest(manifest) if snapshot else revision_context_contract
     selection = script_revision.operation(
         script,

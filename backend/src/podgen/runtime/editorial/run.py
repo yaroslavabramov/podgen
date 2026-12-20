@@ -36,10 +36,8 @@ def _corpus(journal, run, materials, source):
     contract = (
         source_tool_contract.from_manifest(run.manifest)
         if run.resumed
-        else run.manifest.get(source_tool_contract.KEY)
+        else run.manifest[source_tool_contract.KEY]
     )
-    if contract is None:
-        return None
     command = run.command
     try:
         from podgen.writing.source_tools import SourceCorpus

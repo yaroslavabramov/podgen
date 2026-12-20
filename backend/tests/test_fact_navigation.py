@@ -272,6 +272,3 @@ def test_saved_preview_keeps_initial_catalog_after_later_admissions(monkeypatch)
     snapshot = load_preview_snapshot(journal, None, journal.root["run_id"], "fact-review", materials)
     assert snapshot.fact_navigation_view == frozen
     assert materials.runtime_admissions == [later]
-    manifest["source_tool_contract"].pop(KEY)
-    legacy = load_preview_snapshot(journal, None, journal.root["run_id"], "fact-review", materials)
-    assert legacy.fact_navigation_view is None
