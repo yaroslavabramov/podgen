@@ -18,25 +18,7 @@ The tiktoken command downloads the vocabulary once for local input estimates. Ru
 
 Wait for PostgreSQL to become healthy before applying migrations. The Compose stack uses PostgreSQL 17 with pgvector and binds both services to loopback. Use a dedicated database for tests. Local source retrieval also needs the pinned encoder and reranker. Install those separately with `uv run --directory backend python -m podgen.retrieval prepare`. Audio decoding and assembly require FFmpeg. See [running an episode](../docs/operations/running-an-episode.md) for additional prerequisites.
 
-## Try the storage contracts
-
-A synthetic GPS walkthrough exercises canonical artifacts and their relationships. It uses the local database and filesystem object store and makes no model calls:
-
-```sh
-export PODGEN_DEMO_DIR="$(pwd)/tmp/storage-demo"
-mkdir -p "$PODGEN_DEMO_DIR"
-uv run --directory backend python -m tests.demo \
-  --out "$PODGEN_DEMO_DIR/storage-demo.json" --objects "$PODGEN_DEMO_DIR/storage-objects"
-```
-
 ## Development checks
-
-The contract tests and TypeScript vectors run without a provider account. The TypeScript check requires a Node release that supports `--experimental-strip-types` (Node 22.6 or later).
-
-```sh
-uv run --directory backend pytest -q tests/test_canonical.py
-node --experimental-strip-types contracts/check-golden.ts
-```
 
 For the integration suite, set `PODGEN_TEST_DATABASE_URL` to a migrated test database and `PODGEN_TEST_S3_ENDPOINT` to the local MinIO endpoint. Migration tests require permission to create and remove isolated test databases. Missing integration services produce explicit skips. Run a single heavy suite at a time.
 
@@ -61,7 +43,6 @@ The [OCR worker](ocr/pyproject.toml) runs in its own Python environment. Run its
 | Inspect recording, writing and review instructions | [Writing prompts](src/podgen/writing/prompts/README.md) |
 | Prepare or run one episode from a topic | [Running an episode](../docs/operations/running-an-episode.md) |
 | Preview a role request or run an isolated writing cycle | [Writing evaluation](WRITING-EVALUATION.md) |
-| Validate an interchange package and regenerate schemas | [Canonical contracts](../contracts/README.md) |
 | Inspect editorial wire contracts and revision addressing | [Writing schemas](schemas/README.md) |
 
 Design decisions are recorded in [docs/decisions](../docs/decisions/README.md).

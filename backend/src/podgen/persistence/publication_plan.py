@@ -5,7 +5,20 @@ from uuid import uuid4
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
-from podgen.domain.packages import substitute
+
+
+def substitute(value, artifacts, runtimes, blobs):
+    """Replace {"$artifact"|"$runtime"|"$blob": key} bindings with the published references."""
+    if isinstance(value, dict):
+        for marker, lookup in [("$artifact", artifacts), ("$runtime", runtimes), ("$blob", blobs)]:
+            if marker in value:
+                if set(value) != {marker} or value[marker] not in lookup:
+                    raise ContractError("unknown_or_malformed_package_binding", str(value))
+                return lookup[value[marker]].model_dump(mode="json")
+        return {k: substitute(v, artifacts, runtimes, blobs) for k, v in value.items()}
+    if isinstance(value, list):
+        return [substitute(v, artifacts, runtimes, blobs) for v in value]
+    return value
 
 
 @dataclass(frozen=True)

@@ -1,12 +1,10 @@
-import json
 from copy import deepcopy
-from pathlib import Path
 
 import pytest
 
 from podgen.audio.fidelity.alignment import COMPOUND_RULE, INTEGER_RULE, align, provenance
 from podgen.audio.fidelity.context import expected_range
-from podgen.audio.fidelity.contracts import CandidateReport, CandidateReportV5, validate_report
+from podgen.audio.fidelity.contracts import CandidateReportV7
 from podgen.audio.fidelity.tokens import expected_tokens, tokens
 from podgen.runtime.recording.fidelity.processing import revisions
 from podgen.runtime.recording.fidelity.service import reprocess, run
@@ -59,7 +57,7 @@ def test_values_symbols_negation_and_name_changes_remain_candidates(left, right)
     result = report(left, recognition(right))
     assert any(c["kind"] == "script_discrepancy" for c in result["candidates"])
     assert result["alignment"] == provenance()
-    validate_report(result)
+    CandidateReportV7.model_validate(result)
 
 
 def test_compound_offsets_preserve_neighboring_deletion_and_numeric_equivalence():
@@ -96,35 +94,10 @@ def test_candidate_source_selectors_follow_compound_raw_ranges(left, right):
     assert left[selector["char_start"] : selector["char_end"]] == "НЕ"
 
 
-def test_historical_schema_and_report_shape_are_unchanged():
-    path = Path(__file__).resolve().parents[2] / "contracts/audio/fidelity-candidates.schema.json"
-    assert json.loads(path.read_text()) == CandidateReport.model_json_schema()
-    current = report("слово", recognition("слово"))
-    legacy = deepcopy(current)
-    legacy.pop("alignment")
-    legacy.pop("review_routing")
-    for candidate in legacy["candidates"]:
-        candidate.pop("review_route")
-    legacy["contract"] = "literal-fidelity-candidates/4"
-    assert validate_report(legacy).model_dump(mode="json") == CandidateReport.model_validate(
-        legacy
-    ).model_dump(mode="json")
-    assert isinstance(validate_report(current), CandidateReportV5)
-
-
-def test_resume_preserves_historical_result_and_reprocess_versions_new_engine(monkeypatch):
+def test_resume_keeps_the_saved_result_and_reprocess_adds_a_revision_without_new_recognition(monkeypatch):
     journal, config = setup(monkeypatch)
     transport = ASR()
     assert run(journal, config, transport) == "candidates_generated"
-    previous = revisions(journal, config.audit_id)[-1]
-    legacy_key = str(journal.ref(previous["key"] + ":result").record_id)
-    # Simulate an already-persisted pre-upgrade report, without rebuilding its request.
-    legacy = journal.records[legacy_key]["report"]
-    legacy.pop("alignment")
-    legacy.pop("review_routing")
-    for candidate in legacy["candidates"]:
-        candidate.pop("review_route")
-    legacy["contract"] = "literal-fidelity-candidates/4"
     frozen = deepcopy(journal.records)
     assert run(journal, config, transport) == "candidates_generated" and len(transport.calls) == 1
     assert journal.records == frozen

@@ -1,14 +1,12 @@
 """Whole-document product boundaries through acquisition; local doubles never use the network."""
 
 from dataclasses import replace
-from uuid import uuid4, uuid5
+from uuid import uuid4
 
 import pytest
 
 from podgen.domain.contracts.common import ArtifactRef, BlobRef, RuntimeRef
-from podgen.domain.packages import ArtifactPackage
 from podgen.persistence.database import query
-from podgen.persistence.packages import PackageImporter
 from podgen.persistence.repository import Repository
 from podgen.sources.acquisition import service
 from podgen.sources.extraction.contracts import ExtractedDocument
@@ -289,57 +287,3 @@ async def test_missing_jina_credential_is_in_the_first_durable_terminal_result(
         == first
     )
     assert len(fetcher.calls) == extractor.calls == 1
-
-
-def test_partial_existing_batch_resolves_real_refs_before_dependent_fingerprints(
-    repo, scope, producer, tmp_path
-):
-    project, episode = scope
-    package_id = uuid4()
-    existing_payload = dict(policy_kind="data", rules=dict(synthetic="existing parent"))
-    existing = repo.create(
-        project,
-        "Policy",
-        existing_payload,
-        producer=producer,
-        operation_id=uuid5(package_id, "operation:parent"),
-        episode_id=episode,
-    )
-    package = ArtifactPackage.model_validate(
-        dict(
-            format="podgen-fixture-v1",
-            package_id=package_id,
-            test_data=True,
-            description="SYNTHETIC retry with a previously committed parent and a new dependent",
-            artifacts=[
-                dict(
-                    key="parent",
-                    kind="Policy",
-                    payload=existing_payload,
-                    input_keys=[],
-                    audience="project",
-                    identity_of=None,
-                ),
-                dict(
-                    key="child",
-                    kind="Policy",
-                    payload=dict(policy_kind="data", rules=dict(parent={"$artifact": "parent"})),
-                    input_keys=["parent"],
-                    audience="project",
-                    identity_of=None,
-                ),
-            ],
-            runtime_records=[],
-            blobs=[],
-            external_refs={},
-        )
-    )
-    importer = PackageImporter(repo)
-    first = importer.import_package(project, episode, package, tmp_path, producer=producer)
-    second = importer.import_package(project, episode, package, tmp_path, producer=producer)
-    assert first[0].ref == existing.ref
-    assert [row.ref for row in first] == [row.ref for row in second]
-    child = repo.get(project, first[1].ref)
-    assert child.payload["rules"]["parent"] == existing.ref.model_dump(mode="json")
-    assert child.input_refs == [existing.ref]
-    assert len(revisions(repo, project, "Policy")) == 2

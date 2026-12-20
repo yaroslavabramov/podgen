@@ -11,7 +11,6 @@ from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.domain.references import walk_values
 from podgen.persistence.project_access import allows_private
 
-from .artifact_policy import HIDDEN_KINDS
 from .batch_insert import insert_rows
 from .database import bounded_rows
 from .publication_identity import resolve, runtime_inputs
@@ -25,10 +24,6 @@ def publish(repo, tx, project, batch, *, identities=None):
     with authorized_read(repo, tx):
         role = repo.authorize_project(tx, project, write=True)
         repo._lock(tx, project)
-        batch.artifacts = tuple(
-            replace(node, audience="private") if node.kind in HIDDEN_KINDS else node
-            for node in batch.artifacts
-        )
         for node in (*batch.artifacts, *batch.runtimes):
             if node.audience not in ("project", "private"):
                 raise ContractError("invalid_audience")

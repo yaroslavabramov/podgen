@@ -8,7 +8,7 @@ from sqlalchemy import literal
 
 from podgen.domain.canonical import content_hash, digest, sorted_refs
 from podgen.domain.contracts.common import ArtifactRef, BlobRef
-from podgen.domain.errors import Conflict, ContractError
+from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.domain.references import check_subtype
 
 from .batch_insert import insert_pages
@@ -25,7 +25,6 @@ TABLES = (
     "revision_links",
     "artifact_blobs",
     "runtime_links",
-    "catalog_references",
     "runtime_runtime_refs",
     "runtime_blob_refs",
     "runtime_artifact_refs",
@@ -99,15 +98,7 @@ def compile_node(repo, tx, project, node, ref, payload, producer, inputs, prepar
     groups["artifact_revisions"].append(row)
     for target, _, owner in refs.values():
         if owner["project_id"] != project:
-            publication = repo._publication(tx, project, owner)
-            groups["catalog_references"].append(
-                dict(
-                    project_id=project,
-                    consumer_id=ref.revision_id,
-                    publication_id=publication["publication_id"],
-                )
-            )
-            continue
+            raise AccessDenied()
         groups["revision_links"].append(
             dict(project_id=project, consumer_id=ref.revision_id, input_id=target.revision_id)
         )

@@ -9,8 +9,6 @@ from podgen.domain.canonical import content_hash
 from podgen.domain.contracts import ArtifactRef, ArtifactRevision
 from podgen.domain.errors import AccessDenied, ContractError
 
-from .artifact_policy import CONFIG_KINDS as CONFIG_KINDS
-from .artifact_policy import HIDDEN_KINDS as HIDDEN_KINDS
 from .database import Database, one, query
 from .project_access import WRITE_ROLES, lock_project
 from .publication_rows import timestamp as timestamp
@@ -91,11 +89,6 @@ class Repository:
         from .scope import ScopeAccess
 
         return ScopeAccess(self).row(tx, ref)
-
-    def _publication(self, tx, consumer_project, row):
-        from .scope import ScopeAccess
-
-        return ScopeAccess(self).publication(tx, consumer_project, row)
 
     def _authorize_artifact(self, tx, project_id, ref):
         from .scope import ScopeAccess
@@ -213,36 +206,6 @@ class Repository:
             episode_id=episode_id,
             audience=audience,
         )
-
-    def create_from_stream(self, project_id, kind, stream, **kwargs):
-        """Full JSON document route; the inline transport limit never truncates meaning."""
-        import json
-        import tempfile
-
-        maximum = 256 * 1024 * 1024
-        with tempfile.TemporaryFile() as staged:
-            size = 0
-            while chunk := stream.read(1024 * 1024):
-                size += len(chunk)
-                if size > maximum:
-                    raise ContractError(
-                        "payload_too_large", "Artifact document exceeds the 256 MiB document limit."
-                    )
-                staged.write(chunk)
-            staged.seek(0)
-
-            def unique(pairs):
-                result = {}
-                for key, value in pairs:
-                    if key in result:
-                        raise ContractError("duplicate_json_key")
-                    result[key] = value
-                return result
-
-            payload = json.load(staged, object_pairs_hook=unique)
-        from .artifact_writer import publish_revision
-
-        return publish_revision(self, project_id, kind, payload, streaming=True, **kwargs)
 
     def _create(self, tx, project_id, kind, payload, **kwargs):
         from .artifact_writer import create_revision

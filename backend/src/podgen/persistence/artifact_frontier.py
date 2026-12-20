@@ -4,7 +4,6 @@ from .database import query
 
 SQL = """
 SELECT r.project_id,r.revision_id,r.artifact_id,r.kind,r.input_refs,r.audience,
-    CASE WHEN r.kind='VoiceProfile' THEN r.payload->>'voice_kind' END AS catalog_voice_kind,
     jsonb_build_object(
         'blobs',COALESCE((SELECT jsonb_agg(to_jsonb(b)||jsonb_build_object(
             'binding_purpose',a.purpose))

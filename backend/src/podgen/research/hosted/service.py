@@ -27,18 +27,10 @@ def prepare(journal, config, *, handoff=None):
             if handoff is not None:
                 journal.repo.append_runtime(journal.project, *handoff(existing), replay=True)
             return existing
-        episode = None
-        if config.episode_spec_ref:
-            if config.episode_spec_ref.kind != "EpisodeSpec":
-                raise ContractError("hosted_research_episode_spec_ref_required")
-            episode = journal.repo.get(journal.project, config.episode_spec_ref).payload
-            if episode["source_mode"] != "open_web":
-                raise ContractError("hosted_research_open_web_not_authorized")
         request = prepare_request(config)
         manifest = dict(
             contract="hosted-research-manifest/2",
             config=raw,
-            episode_spec=episode,
             request=request,
             request_hash=digest(request),
             created_at=now(),

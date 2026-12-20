@@ -19,8 +19,6 @@ Run from `backend/` unless noted.
   migration tests. One file: `uv run pytest -q tests/test_x.py`.
 - Lint: `uv run ruff check src tests migrations` and `uv run ruff format src tests`.
 - Frontend (`frontend/`): `npm test`, `npx tsc -b`.
-- After changing canonical contract models:
-  `uv run python -m podgen.schema_export --out ../contracts/generated`.
 
 Run one full backend suite at a time on this machine; other chats share it.
 Never run paid generation without the user's authorization.

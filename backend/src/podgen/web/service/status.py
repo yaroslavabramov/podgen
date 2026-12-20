@@ -33,7 +33,7 @@ def database_ready(database):
                 tx,
                 """
             SELECT 1 FROM web_spend_control WHERE singleton
-            AND (SELECT array_agg(version_num::text) FROM alembic_version) = ARRAY['0079_no_search_dependencies']
+            AND (SELECT array_agg(version_num::text) FROM alembic_version) = ARRAY['0080_no_artifact_catalogs']
             AND has_table_privilege(to_regclass('retired_object_versions'),'SELECT')
             AND has_table_privilege(to_regclass('writing_inputs'),'SELECT')
             AND has_table_privilege(to_regclass('web_commands'),'UPDATE')

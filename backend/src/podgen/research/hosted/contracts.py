@@ -3,7 +3,7 @@ from uuid import UUID
 
 from pydantic import Discriminator, Field, JsonValue, Tag, field_validator, model_validator
 
-from podgen.domain.contracts.common import ArtifactRef, Contract, Text
+from podgen.domain.contracts.common import Contract, Text
 
 
 class GeminiProfile(Contract):
@@ -76,7 +76,6 @@ class ResearchConfig(Contract):
         | Annotated[ExaProfile, Tag("exa")],
         Discriminator(_provider),
     ]
-    episode_spec_ref: ArtifactRef | None = None
 
     @model_validator(mode="after")
     def valid_assignment(self):

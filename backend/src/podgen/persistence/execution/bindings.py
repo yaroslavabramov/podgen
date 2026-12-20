@@ -3,7 +3,6 @@
 from itertools import batched
 
 from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
-from podgen.persistence.access_facts import access_facts
 from podgen.persistence.database import json_text, query
 from podgen.persistence.read_authorization import authorized_read
 from podgen.persistence.source_access import resolved_inputs
@@ -12,10 +11,6 @@ from podgen.persistence.source_access import resolved_inputs
 def _references(reader, tx, project, roots):
     for owner, ref in resolved_inputs(reader, tx, project, roots):
         if isinstance(ref, ArtifactRef):
-            if owner != project:
-                row = access_facts(reader, tx).artifacts.rows[ref.revision_id]
-                publication = reader._publication(tx, project, row)
-                yield str(owner), "catalog", str(publication["publication_id"]), {}
             kind, identity = "artifact", str(ref.revision_id)
         elif isinstance(ref, RuntimeRef):
             kind, identity = "runtime", str(ref.record_id)

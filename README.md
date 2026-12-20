@@ -8,18 +8,12 @@ For a multi-user installation see the [hosted API](docs/operations/hosted-api.md
 and [deployment guide](docs/operations/deployment.md). The API
 and generation worker run independently. The bundled UI targets local use.
 
-## Try an offline example
+## Try the CLI
 
 From the repository root, with Python 3.12+ and [uv](https://docs.astral.sh/uv/) installed:
 
 ```sh
 uv sync --locked --project backend
-uv run --locked --project backend python -m podgen.package_cli validate contracts/examples/research-note-package.json
-```
-
-This validates a research-note package and its artifact dependencies locally. To inspect the episode commands, run:
-
-```sh
 uv run --locked --project backend python -m podgen.episode_cli --help
 ```
 
@@ -41,7 +35,6 @@ PostgreSQL records the exact inputs, decisions and provider receipts behind a ru
 - [Documentation: product, decisions, operations](docs/README.md)
 - [Working prompts for the editorial roles](backend/src/podgen/writing/prompts/current/)
 - [Writing evaluations and recovery](backend/WRITING-EVALUATION.md)
-- [Data contracts and cross-language validation](contracts/README.md)
 - [Evaluation reports and operator tools](evals/README.md)
 
 The documentation is in English. Recorded scripts, editorial evidence and source quotations keep their original languages and wording.

@@ -11,12 +11,11 @@ from podgen.domain.canonical import digest
 from podgen.domain.contracts import validate_payload
 from podgen.domain.contracts.common import ArtifactRef, CodeProducer
 from podgen.domain.errors import ContractError
-from podgen.domain.packages import substitute
 from podgen.domain.references import walk_values
 from podgen.episodes.production import duration_reference
 from podgen.persistence.artifact_batch import publish
 from podgen.persistence.database import json_text, one, query
-from podgen.persistence.publication_plan import ArtifactNode, PublicationBatch
+from podgen.persistence.publication_plan import ArtifactNode, PublicationBatch, substitute
 from podgen.persistence.repository import Repository
 from podgen.sources.acquisition.profile import parse_profile
 

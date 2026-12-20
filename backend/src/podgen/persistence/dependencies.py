@@ -4,8 +4,7 @@ from podgen.domain.contracts.common import ArtifactRef, BlobRef, RuntimeRef
 
 from .database import query
 
-# One recursive walk over the required reference edges. Artifacts keep their
-# owning project, so a published catalog artifact is reported with its owner.
+# One recursive walk over the required reference edges. Artifacts keep their owning project.
 _SQL = """
 WITH RECURSIVE nodes(kind, project_id, id) AS (
     SELECT 'runtime', CAST(:p AS uuid), unnest(CAST(:runtimes AS uuid[]))

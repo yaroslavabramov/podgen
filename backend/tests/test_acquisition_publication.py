@@ -1,7 +1,6 @@
 """Document transition atomicity, immutable byte reuse and package compatibility."""
 
 import asyncio
-import io
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
 from threading import Event
@@ -12,16 +11,13 @@ from psycopg.errors import SerializationFailure
 from sqlalchemy.exc import DBAPIError
 
 from podgen.domain.errors import AccessDenied
-from podgen.domain.packages import ArtifactPackage
 from podgen.persistence.artifact_preparation import prepare
 from podgen.persistence.database import query
-from podgen.persistence.packages import PackageImporter
 from podgen.sources.acquisition import service
 from podgen.sources.acquisition.store import AcquisitionStore
 from podgen.sources.extraction.contracts import ExtractedDocument
 from tests.source_acquisition_support import ARTICLE, Fetcher, setup
 from tests.support.artifact_publication import transaction_guard
-from tests.support.packages import package
 
 
 class Interrupted(BaseException):
@@ -228,65 +224,3 @@ async def representation(repo, scope, producer):
     request, _ = setup(repo, scope, producer)
     result = await service.acquire_source(repo, scope[0], request, fetcher=Fetcher(), extractors=Extractor())
     return repo.get(scope[0], result.sources[0].representation_refs[0])
-
-
-@pytest.mark.asyncio
-async def test_package_binary_representation_with_direct_blob_needs_no_text_decode(
-    repo, scope, producer, tmp_path, monkeypatch, request
-):
-    existing = await representation(repo, scope, producer)
-    binary = repo.save_blob(scope[0], io.BytesIO(b"\xff\x00\x80PDF image bytes"), "application/pdf")
-    raw = package()
-    raw["external_refs"] = {str(i): ref.model_dump(mode="json") for i, ref in enumerate(existing.input_refs)}
-    raw["artifacts"] = [
-        dict(
-            key="binary",
-            kind="SourceRepresentation",
-            payload=existing.payload
-            | dict(content_blob=binary.model_dump(mode="json"), canonical_text_blob=None),
-            input_keys=[],
-            audience="project",
-            identity_of=None,
-        )
-    ]
-    transaction_guard(repo, monkeypatch, request.addfinalizer)
-    result = PackageImporter(repo).import_package(
-        *scope, ArtifactPackage.model_validate(raw), tmp_path, producer=producer
-    )
-    assert result[0].payload["content_blob"] == binary.model_dump(mode="json")
-
-
-@pytest.mark.asyncio
-async def test_package_text_evidence_can_use_external_representation_without_package_blobs(
-    repo, scope, producer, tmp_path, monkeypatch, request
-):
-    existing = await representation(repo, scope, producer)
-    source = existing.payload["source_revision_ref"]
-    selector = dict(
-        kind="text", block_ids=[], char_start=0, char_end=len(ARTICLE), exact=ARTICLE, prefix="", suffix=""
-    )
-    raw = package()
-    raw["external_refs"] = dict(source=source, representation=existing.ref.model_dump(mode="json"))
-    raw["artifacts"] = [
-        dict(
-            key="evidence",
-            kind="EvidenceSpan",
-            payload=dict(
-                source_revision_ref=source,
-                representation_ref={"$artifact": "representation"},
-                selector=selector,
-                context_selector=selector,
-                exact_text=ARTICLE,
-                extraction_warnings=[],
-                transformation="none",
-            ),
-            input_keys=[],
-            audience="project",
-            identity_of=None,
-        )
-    ]
-    transaction_guard(repo, monkeypatch, request.addfinalizer)
-    result = PackageImporter(repo).import_package(
-        *scope, ArtifactPackage.model_validate(raw), tmp_path, producer=producer
-    )
-    assert result[0].payload["exact_text"] == ARTICLE

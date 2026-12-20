@@ -33,50 +33,12 @@ Timestamp = Annotated[
 PositiveInt = Annotated[int, Field(gt=0)]
 NonNegativeInt = Annotated[int, Field(ge=0)]
 ArtifactKind = Literal[
-    "EpisodeSpec",
-    "PolicyBundle",
     "Policy",
     "PromptDefinition",
-    "ToolsetDefinition",
     "ModelProfile",
-    "CapabilityReport",
     "ProcessingProfile",
     "SourceRevision",
     "SourceRepresentation",
-    "EvidenceSpan",
-    "SourceRelation",
-    "SourceFamilyAssessment",
-    "DerivedPreview",
-    "ResearchNote",
-    "QuestionRecord",
-    "UncertaintyRecord",
-    "DossierSnapshot",
-    "EditorialState",
-    "EditorialDecision",
-    "ResearchRequest",
-    "StoryPlan",
-    "ScriptRevision",
-    "ScriptChangeSet",
-    "ListenerState",
-    "ClaimSet",
-    "VerificationReport",
-    "EditorialReview",
-    "CalculationRecord",
-    "ShowNotes",
-    "ShowNotesReview",
-    "VoiceProfile",
-    "PronunciationLexicon",
-    "PerformancePlan",
-    "AudioSegment",
-    "AudioMaster",
-    "Transcript",
-    "AudioQAReport",
-    "ReleaseManifest",
-    "EvaluationCase",
-    "EvaluationResult",
-    "EvaluationAnnotation",
-    "HumanAssessment",
-    "DiagnosticArtifact",
 ]
 
 
@@ -175,114 +137,6 @@ def select_text(text: str, selector: TextSelector) -> str:
     ):
         raise ValueError("selector_context_mismatch")
     return selector.exact
-
-
-class WholeArtifactSelector(Contract):
-    artifact_ref: ArtifactRef
-    whole: Literal[True]
-
-
-class LocalScriptSelector(Contract):
-    act_id: UUID
-    block_id: UUID
-    item_id: UUID
-    char_start: NonNegativeInt | None
-    char_end: NonNegativeInt | None
-
-    @model_validator(mode="after")
-    def offsets(self):
-        if (self.char_start is None) != (self.char_end is None):
-            raise ValueError("offsets_must_both_be_null_or_integers")
-        if self.char_start is not None and self.char_end < self.char_start:
-            raise ValueError("invalid_range")
-        return self
-
-
-class ScriptSelector(Contract):
-    script_ref: ArtifactRef
-    selector: LocalScriptSelector
-
-
-class NoteTextRange(Contract):
-    field: Literal["answer_markdown"]
-    char_start: NonNegativeInt
-    char_end: NonNegativeInt
-
-    @model_validator(mode="after")
-    def range(self):
-        if self.char_end < self.char_start:
-            raise ValueError("invalid_note_range")
-        return self
-
-
-class NoteSelector(NoteTextRange):
-    note_ref: ArtifactRef
-
-
-class ShowNotesSelector(Contract):
-    show_notes_ref: ArtifactRef
-    field: Literal[
-        "title",
-        "description",
-        "chapter_title",
-        "chapter_summary",
-        "citation_metadata",
-        "disclosure",
-        "uncertainty_note",
-    ]
-    item_id: UUID | None
-    char_start: NonNegativeInt
-    char_end: NonNegativeInt
-
-
-class AudioSelector(Contract):
-    audio_ref: ArtifactRef
-    start_frame: NonNegativeInt
-    end_frame: NonNegativeInt
-
-    @model_validator(mode="after")
-    def audio_range(self):
-        if self.audio_ref.kind not in ("AudioSegment", "AudioMaster") or self.end_frame <= self.start_frame:
-            raise ValueError("invalid_audio_selector")
-        return self
-
-
-SubjectSelector = WholeArtifactSelector | ScriptSelector | NoteSelector | ShowNotesSelector | AudioSelector
-
-
-class DependencyDisposition(Contract):
-    prior_input_ref: ArtifactRef
-    current_input_refs: list[ArtifactRef]
-    disposition: Literal["retained", "replaced", "removed", "lineage_only"]
-    subject_selectors: list[SubjectSelector]
-    basis: Text
-
-    @model_validator(mode="after")
-    def replacements(self):
-        if self.disposition == "replaced" and not self.current_input_refs:
-            raise ValueError("replacement_required")
-        if self.disposition in ("removed", "lineage_only") and self.current_input_refs:
-            raise ValueError("removed_dependency_has_current_inputs")
-        return self
-
-
-class Finding(Contract):
-    finding_id: UUID
-    category: Text
-    location_selectors: list[SubjectSelector]
-    explanation: Text
-    basis_refs: list[ArtifactRef]
-    severity: Literal["critical", "major", "minor", "advisory"]
-    blocking: bool
-    policy_rule_id: Text
-    required_outcome: Text
-
-
-class Failure(Contract):
-    code: Text
-    message: Text
-    retryable: bool
-    details_ref: ArtifactRef | None
 
 
 def validate_json(value):

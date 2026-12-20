@@ -16,10 +16,7 @@ GRANT USAGE ON SCHEMA public TO podgen_api, podgen_worker, podgen_operator, podg
 GRANT SELECT ON
   projects, project_members, episodes, artifacts, artifact_revisions,
   revision_links, artifact_blobs, blobs, media_block_hashes,
-  acceptance_records, branch_heads, catalog_publications, catalog_references, catalog_revocations,
-  revocations,
   runtime_records, runtime_artifact_refs, runtime_blob_refs, runtime_runtime_refs, runtime_links,
-  operational_records, task_input_heads,
   semantic_execution_links, episode_production_runs, episode_production_events,
   episode_milestones, hosted_research_heads, evaluation_writing_runs,
   execution_entries, writing_usage, execution_attempt_states, execution_step_states,
@@ -32,8 +29,7 @@ GRANT SELECT ON
 GRANT SELECT ON execution_objects, writing_records TO podgen_worker, podgen_operator;
 
 -- Provisioning and approved profile publication require the same immutable writer as generation.
-GRANT INSERT ON artifacts, artifact_revisions, revision_links,
-  catalog_references
+GRANT INSERT ON artifacts, artifact_revisions, revision_links
   TO podgen_api, podgen_worker, podgen_operator;
 GRANT UPDATE (project_id) ON projects TO podgen_api, podgen_worker, podgen_operator, podgen_catalog;
 GRANT SELECT, INSERT ON web_workspace_presets TO podgen_api, podgen_operator;
@@ -97,7 +93,7 @@ GRANT SELECT ON projects, project_members, blobs, media_block_hashes,
   runtime_records, runtime_artifact_refs, runtime_blob_refs, runtime_runtime_refs, runtime_links,
   semantic_execution_links,
   revision_links,
-  artifact_blobs, catalog_publications, execution_entries, writing_inputs TO podgen_catalog;
+  artifact_blobs, execution_entries, writing_inputs TO podgen_catalog;
 GRANT INSERT ON runtime_records, runtime_links, runtime_artifact_refs, runtime_blob_refs, runtime_runtime_refs,
   blobs, media_block_hashes TO podgen_catalog;
 GRANT SELECT, INSERT ON web_voice_samples, web_voice_catalog, web_voice_catalog_revocations TO podgen_catalog;

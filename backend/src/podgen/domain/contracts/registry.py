@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from typing import get_args
 
-from . import audio, configuration, episodes, evaluation, evidence, research, verification, writing
+from . import configuration, evidence
 from .common import ArtifactKind, Contract, validate_json
 
 
@@ -15,16 +15,7 @@ class SchemaOwner:
 
 
 REGISTRY: dict[str, SchemaOwner] = {}
-for module, owner in [
-    (episodes, "00"),
-    (configuration, "00/06"),
-    (evidence, "01"),
-    (research, "02"),
-    (writing, "03"),
-    (verification, "04"),
-    (evaluation, "04"),
-    (audio, "05"),
-]:
+for module, owner in [(configuration, "00/06"), (evidence, "01")]:
     for kind in get_args(ArtifactKind):
         model = getattr(module, kind, None)
         if model is not None:
