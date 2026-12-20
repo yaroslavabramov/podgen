@@ -398,6 +398,7 @@ and the same research. No overrides, new research or downstream stages.
 | Earlier editor `173fc929` | Rome, penance, Kinsey | Yes | Missed |
 | Shorter editor `31b2450c` | None | Missed | Yes |
 | Scene count restored `9d5c5436` | Rome, penance | Missed | Missed |
+| Listening order restored `8ccafb9b` | Rome, Kinsey | Yes | Yes |
 
 The two assignments offered concrete leads. S26 discusses Martial 11.45
 and S89 reports the consequences Hardwick's companion feared. The latter
@@ -426,6 +427,29 @@ readings changed, each in three passages and one field description.
 Both first readings for `b714dd8b` matched the previews. Nine archived
 reviews passed validation. No overrides, manual plan edits or model
 calls. Detection on a fresh reading remains untested.
+
+### First reading after restoring listening order, 20 December
+
+Run `8ccafb9b` at `a45f03c8` replayed only the general editor on the
+unchanged nine-act plan `b714dd8b`. The submitted request matched the
+preview apart from metadata. Compared with `9d5c5436`, only three
+instruction paragraphs, the `listener_answer` description and run IDs
+changed. Same model, dossier, three Exa reports and source indexes, with
+an empty search history. No overrides, manual edits or new research.
+The reading took 7m41s and cost $0.372932 across 14 model calls.
+
+All four findings required revision. The editor asked for the context
+of the Clinton testimony before the legal definition, corrected the
+invented dispute in Peru and challenged the time for Rome and Kinsey.
+It missed the introduction to the penitential counted as a separate
+scene. Trilling's response to Kinsey in S83 adds a public reaction.
+The proposed Roman example in S26 risks repeating the same stigma.
+The editor defended the last 16 minutes without naming a competing case.
+
+After a context checkpoint the editor searched S4 again. The relevant
+passage appeared in the final search preview. With one reading per
+version and different source choices, the comparison cannot isolate
+the effect of the restored instructions. The plan remains unrevised.
 
 ## Long form
 
