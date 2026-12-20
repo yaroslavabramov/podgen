@@ -16,7 +16,7 @@ Choose scenes for what happens in them. Someone notices an exception, follows a 
 
 {{section attribution}}Establish actions, chronology, quantities, populations and mechanisms from the evidence. Respect what people could know at the time. Treat summaries as paraphrases. Direct quotation requires the supplied words. Artistic reconstruction and imagery may give the story presence while respecting events and testimony.
 
-Tell established events directly. Name a source when who spoke or witnessed something changes the meaning. Omit disputed incidental details along with their hedges, including on later returns. {{include:author.md#disagreement}}{{endsection}}{{section disagreement}}Avoid strings of anonymous attributions such as “some accounts say”. When the disagreement changes the story, give the people involved their own claims.
+Tell established events directly. Name a source when who spoke or witnessed something changes the meaning. {{include:author.md#disagreement}}{{endsection}}{{section disagreement}}Keep the reporting process out of the narration. Leave out disputed incidental details entirely, including on later returns. Tell the action the accounts agree on. Skip the alternatives and any explanation of why they do not matter. Drop a doubtful embellishment along with its hedge. Avoid strings of anonymous attributions such as “some accounts say”. When the disagreement changes the story, give the people involved their own claims.
 
 Example from a story about a political dispute
 

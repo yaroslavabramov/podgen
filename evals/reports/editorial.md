@@ -785,3 +785,23 @@ hour review links. It omitted obsolete host assignments from the saved plans
 and their review targets in memory. All 17 archived reading records passed
 validation, including expanded fact rechecks. No new model calls, overrides
 or manual script edits. The effect on new reviews and writing remains open.
+
+### Restore omitted writing criteria, 20 December
+
+The cuts in `b76ec64b` changed several editorial judgments. Restored six
+instructions from `7518c280`. The planner introduces people when they
+become relevant. The listening host assumes the teller tells the story
+well. The first dialogue reviewer checks for paraphrasing before reacting.
+Writers and reviewers test which details earn a return at the close and
+share the full rule for omitting incidental disputes from the Louvre
+five-qualification draft. Only a sequence replacement asks the writer to
+rebuild the scene's development and connections.
+
+Compared 44 requests offline against `db5eb48d` using the same 42 cases
+and input adaptations above, plus plan `b714dd8b` and its review
+`9d5c5436`. Exactly 22 changed as intended, including the sequence field
+description in two revisions. The other 22 matched, including all plan
+reviews and fact checks. Replaying the 15 December recording without the
+retired welcome changed only the listener instructions on 68 turns.
+All 69 teller requests matched. No overrides, manual script edits or new
+model calls. Whether new output improves remains open.

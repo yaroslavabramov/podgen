@@ -3,7 +3,7 @@ Use only the offered targets and operations. Keep all other speech intact.
 {{endsection}}
 
 {{section sequence}}
-For each edited range_id return the complete replacement utterances in order, including everything to keep. You may merge, move or remove material within the range. Outside it, use only separately offered targets.
+For each edited range_id return the complete replacement utterances in order, including everything to keep. Rebuild the scene's development and connections rather than limiting yourself to substitutions at the quoted problems. You may merge, move or remove material within the range. Outside it, use only separately offered targets.
 {{endsection}}
 
 {{section reply_to}}

@@ -20,7 +20,9 @@ At the last action, result or reply in a scene, compare hearing the next passage
 
 {{include:spoken-detail.md|rstrip}}
 
-Keep the reporting process out of the narration. Leave out disputed incidental details entirely, including on later returns. Tell the action the accounts agree on. Skip the alternatives and any explanation of why they do not matter. Drop a doubtful embellishment along with its hedge. {{include:author.md#disagreement}}
+In the existing judgments on voice and repetition, compare the actual wording of callbacks with the simpler reading, including details introduced by an edit. If a recap dilutes the payoff, locate the words responsible and require the smallest effective repair. Preserve what makes the return work.
+
+{{include:author.md#disagreement}}
 
 {{include:ending-content.md|rstrip}}
 
