@@ -7,7 +7,7 @@ from podgen.audio.fidelity.tokens import tokens
 from podgen.audio.http import HttpReceipt
 from podgen.runtime.recording.attempts import execute
 from podgen.runtime.recording.attempts import prefix as sample_prefix
-from podgen.runtime.recording.fidelity.contracts import FidelityConfig
+from podgen.runtime.recording.fidelity.contracts import FidelityConfigV2
 from tests.support.audio_evaluation import Transport as SpeechTransport
 from tests.support.audio_evaluation import fixture
 
@@ -18,10 +18,10 @@ def setup(monkeypatch):
     source = journal.records[str(cell["source_ref"]["record_id"])]
     source["source_script_ref"] = journal.ref("script").model_dump(mode="json")
     key = sample_prefix(cell["cell_id"], 1)
-    config = FidelityConfig(
+    config = FidelityConfigV2(
         audit_id=uuid4(),
         comparison_run_id=journal.run_id,
-        result_ref=journal.ref(key + ":result"),
+        subject=dict(kind="comparison_result", ref=journal.ref(key + ":result")),
         reservation_usd="0.02",
         price=dict(
             usd_per_audio_minute="0.01",

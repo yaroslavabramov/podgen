@@ -13,7 +13,7 @@ from podgen.domain.errors import ContractError
 from ..exchange_history import attempts
 from .approval import authorized
 from .attempts import state
-from .contracts import contextual, prefix
+from .contracts import prefix
 from .localization import binding, current
 from .master import checked_parent
 from .previews import excerpts
@@ -33,16 +33,13 @@ def apply(journal, proposal_ids, *, parent_subject=None):
             if last["result"]["proposal_hash"] != proposal["proposal_hash"]:
                 raise ContractError("local_replacement_take_for_different_proposal")
             proposals.append((proposal_id, proposal["payload"], proposal["proposal_hash"]))
-            if contextual(proposal["payload"]):
-                if current(journal, proposal_id) != "extraction_ready":
-                    raise ContractError("local_replacement_apply_requires_extraction_ready")
-                _, _, _, extraction_key = binding(journal, proposal_id)
-                extracted = journal.get(extraction_key + ":result")
-                if extracted["contextual_audio_sha256"] != last["result"]["decoded_pcm_blob"]["sha256"]:
-                    raise ContractError("local_replacement_extraction_audio_mismatch")
-                takes.append((journal.ref(extraction_key + ":result"), extracted))
-            else:
-                takes.append((journal.ref(last["key"] + ":result"), last["result"]))
+            if current(journal, proposal_id) != "extraction_ready":
+                raise ContractError("local_replacement_apply_requires_extraction_ready")
+            _, _, _, extraction_key = binding(journal, proposal_id)
+            extracted = journal.get(extraction_key + ":result")
+            if extracted["contextual_audio_sha256"] != last["result"]["decoded_pcm_blob"]["sha256"]:
+                raise ContractError("local_replacement_extraction_audio_mismatch")
+            takes.append((journal.ref(extraction_key + ":result"), extracted))
         paired = sorted(zip(proposals, takes, strict=True), key=lambda pair: str(pair[0][0]))
         proposals = [pair[0] for pair in paired]
         takes = [pair[1] for pair in paired]
@@ -152,7 +149,7 @@ def _render_insert(journal, version_id, params, proposal, take):
     take_ref, result = take
     if payload["tool_versions"] != tools():
         raise ContractError("local_replacement_render_tools_changed")
-    blob = result["extracted_audio_blob"] if contextual(payload) else result["decoded_pcm_blob"]
+    blob = result["extracted_audio_blob"]
     decoded = journal.read_blob(take_ref, BlobRef.model_validate(blob))
     rendered, transform = render(decoded, params, payload["parent_normalization"])
     frames = layout(rendered)[1]

@@ -15,7 +15,7 @@ from podgen.runtime.editorial.workflow import outcome_ref
 from podgen.runtime.recording.accounting import OperationLedger
 from podgen.runtime.recording.assembly.contracts import AssemblyConfig
 from podgen.runtime.recording.assembly.service import build
-from podgen.runtime.recording.contracts import Fragment, TargetedComparisonConfig
+from podgen.runtime.recording.contracts import ComparisonConfig, Fragment
 from podgen.runtime.recording.journal import AudioJournal
 from podgen.runtime.recording.prepare import prepare
 from podgen.runtime.recording.results import ASSEMBLY_INPUT
@@ -27,7 +27,7 @@ from .speech_parts import limits_for, partition
 from .synthesis import synthesize
 
 
-class FullRenderConfig(TargetedComparisonConfig):
+class FullRenderConfig(ComparisonConfig):
     contract: Literal["episode-audio-render/1"] = "episode-audio-render/1"
     max_verification_usd: DecimalString | None = None
     fragments: list[Fragment] = Field(min_length=1, max_length=4096)

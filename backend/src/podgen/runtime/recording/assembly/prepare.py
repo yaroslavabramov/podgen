@@ -23,7 +23,6 @@ def prepare(journal, config, *, samples=None, outcomes=()):
             raise ContractError("assembly_missing_manifest")
         full, parts = prepare_sources(journal, config, samples=samples, outcomes=outcomes)
     source_ref = journal.ref(key + ":source")
-    bindings = config.bindings
     manifest = dict(
         contract="audio-evaluation-assembly-manifest/1",
         configuration=raw,
@@ -37,7 +36,6 @@ def prepare(journal, config, *, samples=None, outcomes=()):
         parts=[
             dict(
                 result_ref=ref.model_dump(mode="json"),
-                source_kind=bindings[index].kind,
                 source_ref=p["source_ref"],
                 decoded_ref=p["decoded_ref"],
                 audio_blob=p["audio_blob"],

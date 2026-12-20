@@ -11,7 +11,7 @@ from podgen.domain.errors import Conflict, ContractError
 
 from ..contracts import VoiceCandidate
 from .context import compile_context
-from .contracts import ProposalConfigV2, prefix
+from .contracts import prefix
 from .master import load
 
 
@@ -45,8 +45,6 @@ def prepare_batch(journal, configs, *, reuse_proposal_reason=False):
             if existing["payload"]["configuration_hash"] != digest(expected):
                 raise Conflict("local_replacement_proposal_changed_create_revision")
             continue
-        if not isinstance(config, ProposalConfigV2):
-            raise ContractError("local_replacement_legacy_prepare_requires_contextual_revision")
         if config.parent_proposal_ref:
             previous = journal.read(config.parent_proposal_ref)
             old_id = previous["payload"]["configuration"]["proposal_id"]

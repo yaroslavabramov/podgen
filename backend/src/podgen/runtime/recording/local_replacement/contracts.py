@@ -12,7 +12,6 @@ from ..subject_contracts import AudioSubject
 
 
 class ProposalConfig(Contract):
-    contract: Literal["audio-local-replacement-proposal/1"] = "audio-local-replacement-proposal/1"
     proposal_id: UUID
     comparison_run_id: UUID
     parent_subject: AudioSubject
@@ -31,12 +30,25 @@ class ProposalConfig(Contract):
         return self
 
 
+class LocalizationBudget(Contract):
+    reservation_per_request_usd: DecimalString
+    max_cost_usd: DecimalString
+    request_timeout_seconds: float = Field(default=900, ge=1, le=1800)
+
+    @model_validator(mode="after")
+    def valid_budget(self):
+        if not 0 < Decimal(self.reservation_per_request_usd) <= Decimal(self.max_cost_usd):
+            raise ValueError("local_replacement_invalid_localization_budget")
+        return self
+
+
 class Approval(Contract):
     proposal_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
     reason: Text
     reservation_per_request_usd: DecimalString
     max_cost_usd: DecimalString
     request_timeout_seconds: float = Field(default=900, ge=1, le=1800)
+    localization_budget: LocalizationBudget
 
     @model_validator(mode="after")
     def budget(self):
@@ -64,6 +76,8 @@ class LocalizationProfile(Contract):
 
 
 class ProposalConfigV2(ProposalConfig):
+    """A replacement around an approximate time point."""
+
     contract: Literal["audio-local-replacement-proposal/2"] = "audio-local-replacement-proposal/2"
     localization: LocalizationProfile
 
@@ -89,23 +103,3 @@ def load_proposal_config(value):
         else ProposalConfigV2
     )
     return model.model_validate(value)
-
-
-class LocalizationBudget(Contract):
-    reservation_per_request_usd: DecimalString
-    max_cost_usd: DecimalString
-    request_timeout_seconds: float = Field(default=900, ge=1, le=1800)
-
-    @model_validator(mode="after")
-    def valid_budget(self):
-        if not 0 < Decimal(self.reservation_per_request_usd) <= Decimal(self.max_cost_usd):
-            raise ValueError("local_replacement_invalid_localization_budget")
-        return self
-
-
-class ApprovalV2(Approval):
-    localization_budget: LocalizationBudget
-
-
-def contextual(payload):
-    return payload["contract"] == "audio-local-replacement-draft/2"

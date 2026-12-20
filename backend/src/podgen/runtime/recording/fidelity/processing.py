@@ -126,8 +126,8 @@ def _result(journal, config, manifest, output_key, parsed, routing):
         report=report,
         checked_audio=dict(
             variant=manifest["audio_variant"],
-            subject_ref=manifest.get("subject_ref", manifest.get("subject_result_ref")),
-            subject_kind=manifest.get("subject_kind", "comparison_result"),
+            subject_ref=manifest["subject_ref"],
+            subject_kind=manifest["subject_kind"],
             audio_sha256=manifest["audio_blob"]["sha256"],
             decoded_ref=manifest["decoded_ref"],
             playback_audio_sha256=manifest["playback_audio_blob"]["sha256"],

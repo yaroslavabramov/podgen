@@ -1,4 +1,3 @@
-import json
 from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import UUID
@@ -8,8 +7,6 @@ from pydantic import Field, model_serializer, model_validator
 from podgen.audio.synthesis.contracts import Provider, SparseDirection, SynthesisProfile
 from podgen.audio.synthesis.speech import Projection
 from podgen.domain.contracts.common import Contract, DecimalString, RuntimeRef, Text
-
-VERSION = "audio-comparison/1"
 
 
 class PriceRate(Contract):
@@ -65,19 +62,21 @@ class Fragment(Contract):
 
 
 class ComparisonConfig(Contract):
-    contract: Literal["audio-comparison/1"] = VERSION
+    contract: Literal["audio-comparison/2"] = "audio-comparison/2"
     run_id: UUID
     providers: list[Provider] = Field(min_length=1)
     profiles: list[VoiceCandidate]
-    fragments: list[Fragment] = Field(min_length=2, max_length=2)
+    fragments: list[Fragment] = Field(min_length=1, max_length=2)
     max_cost_usd: DecimalString
     loudness_lufs: float = Field(default=-20, ge=-30, le=-14)
     true_peak_dbtp: float = Field(default=-1, ge=-3, le=-1)
     blind_seed: int = Field(ge=0)
+    expected_voices_per_provider: dict[Provider, Annotated[int, Field(ge=1, le=2)]]
+    request_timeout_seconds: float = Field(default=180, ge=1, le=1800)
 
     @property
     def voice_counts(self):
-        return {provider: 2 for provider in self.providers}
+        return self.expected_voices_per_provider
 
     @property
     def expected_samples(self):
@@ -85,12 +84,14 @@ class ComparisonConfig(Contract):
 
     @property
     def http_timeout_seconds(self):
-        return 180
+        return self.request_timeout_seconds
 
     @model_validator(mode="after")
     def complete_names(self):
         if len(set(self.providers)) != len(self.providers):
             raise ValueError("duplicate_audio_provider")
+        if set(self.expected_voices_per_provider) != set(self.providers):
+            raise ValueError("audio_expected_voice_counts_must_match_providers")
         if len({p.profile_id for p in self.profiles}) != len(self.profiles):
             raise ValueError("duplicate_voice_profile")
         if len({f.fragment_id for f in self.fragments}) != len(self.fragments):
@@ -105,32 +106,3 @@ class ComparisonConfig(Contract):
         if Decimal(self.max_cost_usd) <= 0:
             raise ValueError("invalid_audio_budget")
         return self
-
-
-class TargetedComparisonConfig(ComparisonConfig):
-    contract: Literal["audio-comparison/2"] = "audio-comparison/2"
-    fragments: list[Fragment] = Field(min_length=1, max_length=2)
-    expected_voices_per_provider: dict[Provider, Annotated[int, Field(ge=1, le=2)]]
-    request_timeout_seconds: float = Field(default=180, ge=1, le=1800)
-
-    @property
-    def voice_counts(self):
-        return self.expected_voices_per_provider
-
-    @property
-    def http_timeout_seconds(self):
-        return self.request_timeout_seconds
-
-    @model_validator(mode="after")
-    def explicit_voice_counts(self):
-        if set(self.expected_voices_per_provider) != set(self.providers):
-            raise ValueError("audio_expected_voice_counts_must_match_providers")
-        return self
-
-
-def load_comparison_config(text):
-    raw = json.loads(text)
-    # Omitted discriminator remains the original /1 contract, including its exact serialization.
-    if raw.get("contract", VERSION) == "audio-comparison/2":
-        return TargetedComparisonConfig.model_validate(raw)
-    return ComparisonConfig.model_validate(raw)

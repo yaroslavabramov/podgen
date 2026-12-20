@@ -1,19 +1,14 @@
-import json
 from copy import deepcopy
 from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
-from pydantic import ValidationError
 
 from podgen.audio.assembly.pcm import concatenate, layout, read
-from podgen.domain.canonical import canonical_bytes
 from podgen.domain.errors import ContractError
 from podgen.runtime.recording.assembly.contracts import AssemblyConfig
 from podgen.runtime.recording.assembly.source import prepare_sources
-from podgen.runtime.recording.fidelity.contracts import load_fidelity_config
 from tests.audio_cases import MemoryJournal, signal
-from tests.support.audio_fidelity_evaluation import setup
 
 
 def test_concatenation_is_bit_exact_with_ordered_complete_frame_map():
@@ -100,22 +95,6 @@ def test_source_coverage_and_identity_are_checked_before_assembly(monkeypatch, p
     c = AssemblyConfig(assembly_id=uuid4(), comparison_run_id=journal.run_id, part_result_refs=refs)
     with pytest.raises(ContractError):
         prepare_sources(journal, c)
-
-
-def test_fidelity_v1_serialization_and_hash_remain_unchanged_with_v2_subjects(monkeypatch):
-    _, config = setup(monkeypatch)
-    raw = config.model_dump(mode="json")
-    loaded = load_fidelity_config(json.dumps(raw))
-    assert canonical_bytes(loaded.model_dump(mode="json")) == canonical_bytes(raw)
-    assert "subject" not in raw and loaded.subject_ref == loaded.result_ref
-    second = dict(
-        raw, contract="audio-fidelity-evaluation/2", subject=dict(kind="assembly", ref=raw["result_ref"])
-    )
-    second.pop("result_ref")
-    value = load_fidelity_config(json.dumps(second))
-    assert value.subject_kind == "assembly" and "result_ref" not in value.model_dump(mode="json")
-    with pytest.raises(ValidationError):
-        load_fidelity_config(json.dumps(dict(raw, subject=second["subject"])))
 
 
 def test_join_pages_keep_order_and_commit_the_last_page_with_the_masters(monkeypatch):

@@ -4,7 +4,7 @@ from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import BlobRef
 from podgen.domain.errors import ContractError
 from podgen.persistence.export_files import export_files
-from podgen.runtime.recording.assembly.contracts import AssemblyConfig, AssemblyConfigV2, prefix
+from podgen.runtime.recording.assembly.contracts import AssemblyConfig, prefix
 from podgen.runtime.recording.export_directory import bind_directory, write_json
 
 
@@ -28,8 +28,7 @@ def _write(journal, assembly_id, manifest, result, target, folder):
     if not manifest or not result:
         raise ContractError("assembly_not_built")
     raw = manifest["configuration"]
-    schema = AssemblyConfigV2 if raw.get("contract") == "audio-evaluation-assembly/2" else AssemblyConfig
-    if schema.model_validate(raw).assembly_id != assembly_id:
+    if AssemblyConfig.model_validate(raw).assembly_id != assembly_id:
         raise ContractError("assembly_export_binding_mismatch")
 
     def body(blob):

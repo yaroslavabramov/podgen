@@ -46,7 +46,6 @@ def build(journal, config, *, samples=None, outcomes=()):
                 row,
                 source_result_ref=p["result_ref"],
                 source_ref=p["source_ref"],
-                source_kind=p.get("source_kind", "comparison_result"),
             )
             for row, p in zip(proof["parts"], manifest["parts"], strict=True)
         ]

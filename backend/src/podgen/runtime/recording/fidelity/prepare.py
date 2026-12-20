@@ -71,9 +71,6 @@ def prepare_delivery(journal, config):
         ),
         production_ready=False,
     )
-    value["subject_result_ref" if config.subject_kind == "comparison_result" else "subject_assembly_ref"] = (
-        config.subject_ref.model_dump(mode="json")
-    )
     # The multipart boundary belongs to the request. Store the wire body as opaque bytes.
     files = {
         "transport_blob": (transport, "audio/flac"),

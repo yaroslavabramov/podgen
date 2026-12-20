@@ -190,6 +190,7 @@ def config(providers=None):
         dict(
             run_id=str(uuid4()),
             providers=providers or ["elevenlabs"],
+            expected_voices_per_provider={p: 2 for p in providers or ["elevenlabs"]},
             profiles=[
                 dict(
                     profile_id="voice-a",

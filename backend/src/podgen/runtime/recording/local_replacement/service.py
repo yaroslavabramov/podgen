@@ -11,7 +11,7 @@ from podgen.domain.errors import ContractError
 from ..exchange_history import attempts
 from .approval import authorized
 from .attempts import delivery_key, ledger, state
-from .contracts import contextual, prefix
+from .contracts import prefix
 from .master import checked_parent
 from .processing import process
 
@@ -27,8 +27,6 @@ def synthesize(journal, proposal_id, transport, *, retry_reason=None, selection=
             root, rows, retry_reason, "local_replacement_retry_requires_known_rejection_and_reason"
         )
         current = state(journal, key)
-        if current == "prepared" and not contextual(payload):
-            return "legacy_proposal_requires_contextual_revision"
         if current == "prepared":
             _, cost = ledger(rows)
             if cost + Decimal(approval.reservation_per_request_usd) > Decimal(approval.max_cost_usd):

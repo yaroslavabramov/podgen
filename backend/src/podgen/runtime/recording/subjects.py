@@ -100,14 +100,6 @@ def _read_many(journal, references):
     return values
 
 
-def synthesis_part(journal, binding):
-    if binding.kind == "repair_part":
-        from .assembly.legacy_repair import resolve
-
-        return resolve(journal, binding.ref)
-    return comparison_result(journal, binding.ref)
-
-
 def audio_subject(journal, binding):
     if binding.kind == "local_master":
         from podgen.runtime.recording.replacement_subject import resolve

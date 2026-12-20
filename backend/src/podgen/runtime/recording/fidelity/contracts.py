@@ -1,4 +1,3 @@
-import json
 from decimal import Decimal
 from typing import Literal
 from uuid import UUID
@@ -38,19 +37,6 @@ class FidelityConfigBase(Contract):
         return self
 
 
-class FidelityConfig(FidelityConfigBase):
-    contract: Literal["audio-fidelity-evaluation/1"] = "audio-fidelity-evaluation/1"
-    result_ref: RuntimeRef
-
-    @property
-    def subject_ref(self):
-        return self.result_ref
-
-    @property
-    def subject_kind(self):
-        return "comparison_result"
-
-
 class FidelityConfigV2(FidelityConfigBase):
     contract: Literal["audio-fidelity-evaluation/2"] = "audio-fidelity-evaluation/2"
     subject: AudioSubject
@@ -69,15 +55,6 @@ class FidelityConfigV3(FidelityConfigV2):
 
     contract: Literal["audio-fidelity-evaluation/3"] = "audio-fidelity-evaluation/3"
     delivery_budget_ref: RuntimeRef
-
-
-def load_fidelity_config(text):
-    raw = json.loads(text)
-    versions = {
-        "audio-fidelity-evaluation/2": FidelityConfigV2,
-        "audio-fidelity-evaluation/3": FidelityConfigV3,
-    }
-    return versions.get(raw.get("contract"), FidelityConfig).model_validate(raw)
 
 
 def prefix(audit_id):

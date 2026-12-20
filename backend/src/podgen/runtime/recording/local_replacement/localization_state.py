@@ -5,13 +5,11 @@ from podgen.domain.errors import ContractError
 from ..exchange_history import attempts
 from .approval import authorized
 from .attempts import state
-from .contracts import contextual, prefix
+from .contracts import prefix
 
 
 def binding(journal, proposal_id):
     proposal, approval = authorized(journal, proposal_id)
-    if not contextual(proposal["payload"]):
-        raise ContractError("local_replacement_localization_requires_contextual_proposal")
     rows = attempts(journal, prefix(proposal_id))
     if not rows or state(journal, rows[-1]["key"]) != "synthesized":
         raise ContractError("local_replacement_localization_requires_synthesized_context")
