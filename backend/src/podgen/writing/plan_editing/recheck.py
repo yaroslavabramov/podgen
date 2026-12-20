@@ -31,20 +31,13 @@ def _previous_values(before, after, path):
         yield {"path": path, "previous": before}
 
 
-def assignments(delivered, ordinary, qualifications):
-    """Prove the reading-to-task mapping against the actual planner input."""
-    usual = ordinary["findings"]
-    extra = qualifications["findings"]
-    if len(delivered) != len(usual) + len(extra) or delivered[: len(usual)] != usual:
-        raise ValueError("ordinary findings differ from the planner assignment")
-    for note, task in zip(extra, delivered[len(usual) :], strict=True):
-        if any(task[key] != value for key, value in note.items()):
-            raise ValueError("qualification findings differ from the planner assignment")
+def assignments(*, ordinary, qualifications):
+    """Number each reading's required fixes independently of optional suggestions."""
     return [
         {"id": f"{prefix}{index}", "reading": role, "task": task}
         for prefix, role, tasks in (
-            ("G", "ordinary", delivered[: len(usual)]),
-            ("Q", "qualifications", delivered[len(usual) :]),
+            ("G", "ordinary", ordinary),
+            ("Q", "qualifications", qualifications),
         )
         for index, task in enumerate(tasks, 1)
     ]

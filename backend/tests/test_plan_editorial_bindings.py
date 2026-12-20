@@ -1,13 +1,17 @@
 from copy import deepcopy
+from uuid import uuid4
 
 import pytest
 
+from podgen.runtime.editorial.turns import request_payload
 from podgen.runtime.editorial.workflow import stage_schema
+from podgen.runtime.evaluation.preview import preview_request
 from podgen.runtime.requests import source_tool_contract
 from podgen.runtime.requests.role_request import stage_prompt
 from podgen.writing.plan_editing import BLIND, ORDINARY, polish
-from podgen.writing.plan_editing.readings import combine
+from podgen.writing.plan_editing.readings import combine, direct
 from podgen.writing.plan_editing.recheck import comparison, wire_comparison
+from tests.support.research_navigation_contract import _plan, _profile
 from tests.support.research_navigation_contract import research_materials as research_materials
 
 
@@ -88,9 +92,60 @@ def test_previous_material_ids_use_the_same_aliases_as_the_current_plan():
     assert wire["previous_values"] == [{"path": "/plan/acts/0/material_refs/0", "previous": "M1"}]
 
 
-def test_direct_policy_sends_every_qualification_observation_to_the_planner_without_judgment():
-    from podgen.writing.plan_editing.readings import combine, direct
+@pytest.fixture
+def review_with_advice():
+    suggestion = dict(
+        targets=["/plan/main_question"],
+        priority="optional",
+        observation="The question is broad.",
+        requested_change="Consider a more specific question.",
+        preserve=[],
+        material_refs=[],
+    )
+    return dict(
+        decision="accept",
+        decision_reason="Ready.",
+        findings=[suggestion],
+        research_requests=[],
+        strengths=[],
+        listener_answer="Clear.",
+        duration_note="Fits.",
+    )
 
+
+def test_optional_advice_cannot_trigger_revision_or_expand_a_local_edit(review_with_advice):
+    ordinary = review_with_advice
+    accepted, tasks = combine(ordinary, direct({"findings": []}))
+    assert accepted["decision"] == "accept" and tasks == []
+    note = dict(targets=["/plan/working_answer"], observation="Repeated limit.", requested_change="Cut it.")
+    revision, tasks = combine(ordinary, direct({"findings": [note]}))
+    assert revision["decision"] == "revise" and ordinary["findings"][0] in revision["findings"]
+    candidate = {"plan": {"main_question": "Why?", "working_answer": "Because."}}
+    assert list(polish.fields(candidate, tasks).values()) == ["/plan/working_answer"]
+
+
+def test_planner_gets_advice_without_a_recheck_assignment(research_materials, review_with_advice):
+    candidate = _plan(research_materials)
+    advice = review_with_advice["findings"][0]
+    fix = dict(advice, priority="important", observation="Missing premise.", requested_change="Add context.")
+    ordinary = dict(review_with_advice, decision="revise", findings=[advice, fix])
+    review, tasks = combine(ordinary, None)
+    request = preview_request(
+        uuid4(),
+        "plan-revise",
+        _profile("plan-revise"),
+        research_materials,
+        candidate=candidate,
+        plan_review=review,
+    )
+    delivered = request_payload(request)["revision_guidance"]["findings"]
+    assert delivered == [fix, advice]
+    history = comparison(candidate, candidate, tasks, ordinary, "ordinary")
+    assert history["your_assignment_ids"] == ["G1"]
+    assert [row["task"] for row in history["assignments"]] == [fix]
+
+
+def test_direct_policy_sends_every_qualification_observation_to_the_planner_without_judgment():
     reading = dict(
         findings=[
             dict(
@@ -109,10 +164,7 @@ def test_direct_policy_sends_every_qualification_observation_to_the_planner_with
         listener_answer="x",
         duration_note="x",
     )
-    try:
-        combined, tasks = combine(ordinary, qualified)
-    except Exception as error:  # the ordinary review schema owns its own required fields
-        raise AssertionError(error) from error
+    combined, tasks = combine(ordinary, qualified)
     assert combined["decision"] == "revise" and [t["reading"] for t in tasks] == ["qualifications"]
     last = direct(reading, final=True)
     assert last["decision"] == "accept" and last["findings"][0]["priority"] == "optional"

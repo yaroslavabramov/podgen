@@ -64,16 +64,17 @@ def direct(reading, *, final=False):
 
 
 def combine(ordinary, qualified):
-    """Hand the planner only mandatory work. Archive each complete reading separately."""
+    """Only required work triggers revision, defines local edits and gets rechecked."""
     notes = qualified["findings"] if qualified else []
     general = [f for f in ordinary["findings"] if required(f)]
     focused = [f for f in notes if required(f)]
-    findings = general + focused
     combined = deepcopy(ordinary)
-    combined["findings"] = findings
+    combined["findings"] = general + focused
     if ordinary["decision"] == "accept" and focused:
         combined["decision"] = "revise"
         combined["decision_reason"] = " ".join(f["observation"] for f in focused)
+    if combined["decision"] == "revise":
+        # Full revisions can use the editor's suggestions. Final qualification notes stay archived.
+        combined["findings"].extend(f for f in ordinary["findings"] if not required(f))
     PlanReviewOutput.model_validate(combined)
-    tasks = assignments(findings, {"findings": general}, {"findings": focused})
-    return combined, tasks
+    return combined, assignments(ordinary=general, qualifications=focused)

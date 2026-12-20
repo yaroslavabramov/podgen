@@ -451,6 +451,34 @@ passage appeared in the final search preview. With one reading per
 version and different source choices, the comparison cannot isolate
 the effect of the restored instructions. The plan remains unrevised.
 
+### Optional advice during a full plan revision, 20 December
+
+When a full revision is already due, the planner now sees the general
+editor's optional suggestions after the required findings. Only required
+findings create assignments for rechecking or authorize a local edit.
+The final qualification notes stay in the archive. Replaying 12 pairs of
+saved readings against `95faf84e` preserved every verdict and required
+assignment. Only the first Louvre pair added a suggestion. The latest
+nine-act plan had ten required findings and no optional ones.
+
+Run `2fe5dd51` repeated only the planner's full revision of the 30-minute
+Louvre plan from `de1b376d`. It reused both first readings, the research
+and supplemental report X1 in an isolated copy. The current plan format
+omits the retired host field and its associated praise. The unused writer
+profile needed the current adapter. No prompt overrides, new research or
+manual wording changes. The submitted opening request matched the current
+preview. Compared with the same inputs compiled at `95faf84e`, the only
+change was one optional suggestion alongside the ten required findings.
+Six GPT-6.1 Sol calls cost $0.254922.
+
+The planner updated both acts and the ending to promise Peruggia's
+statement and the outcome of the trial. It corrected absence to lateness,
+dropped the unsupported storage sequence and shortened the fourth act
+from 3:45 to 2:20 at the midpoint. The earlier revision had already fixed
+the court question without receiving the suggestion. Its instructions,
+schema and tools also differed. This verifies delivery and uptake in one
+case. It does not establish a quality gain. No new acceptance reading ran.
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.
