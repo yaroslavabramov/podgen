@@ -34,7 +34,7 @@ class ScriptDocument:
             raise ValueError("invalid_script_range")
         return start, stop
 
-    def _read(self, first_index, last_index):
+    def read(self, first_index=None, last_index=None):
         start, stop = self._range(first_index, last_index)
         return dict(utterances=[dict(index=i, **self.rows[i]) for i in self.order[start:stop]])
 
@@ -100,7 +100,7 @@ class ScriptDocument:
             "delete_text": self._edit,
             "move_text": self._move,
             "insert_text": self._insert,
-            "read_script": self._read,
+            "read_script": self.read,
         }[name]
         try:
             result = action(**arguments)

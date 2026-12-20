@@ -523,9 +523,9 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
     elif restart_original:
         conversation = deepcopy(original["input"])
     else:
-        # A checkpoint can belong to a later section than the initial commission.
+        # A checkpoint can belong to a later section or a fresh expansion brief.
         commission = None
-        if sectioned:
+        if sectioned or editor is not None:
             checkpoint = journal.request(turns.saved[segment_start - 1])
             commission = checkpoint["input"][:1]
         conversation = context.restart(segment, commission=commission, editor=editor)
@@ -548,6 +548,8 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
             checkpoint_requested = [tool.get("name") for tool in body["tools"]] == ["save_working_state"]
         else:
             body = normal_request(original, conversation, root, index, contract, profile.provider)
+            if editor is not None and editor.expansion_turn is not None and index >= editor.expansion_turn:
+                edits.expansion_request(body, manifest_snapshot)
             full_input = body["input"]
             body, checkpoint_requested, estimate = context.request(
                 body, index, segment_start, policy=policy, prior_input_items=prior_input_items
@@ -653,6 +655,12 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
                 )
             )
             call_index += 1
+        if editor is not None and editor.expansion_turn == index + 1:
+            conversation = edits.expansion_input(task, editor)
+            context.prefix = None
+            prior_input_items = None
+            segment_start = index + 1
+            continue
         if checkpoints:
             if "error" in result:
                 # A refused save is a tool error like any other: the model sees it and saves again.
@@ -668,6 +676,8 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
             segment = context.publish(conversation, call_index - 1, index)
             context.prefix = None
             conversation = context.restart(
-                segment, commission=body["input"][:1] if sectioned else None, editor=editor
+                segment,
+                commission=body["input"][:1] if sectioned or editor is not None else None,
+                editor=editor,
             )
             segment_start = index + 1

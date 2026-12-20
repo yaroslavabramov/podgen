@@ -20,6 +20,7 @@ class RevisionSession:
         self.repair_pending = minimum is not None and not timing_only
         self.expansion_assignment = expansion_assignment
         self.handoff_turn = None
+        self.expansion_turn = None
         self.original = script
 
     @property
@@ -54,6 +55,8 @@ class RevisionSession:
                     return dict(error="revision_is_noop", version=self.version)
                 self.repair_pending = False
                 self.handoff_turn = turn
+                if self.remaining():
+                    self.expansion_turn = turn + 1
             return dict(version=self.version, words_missing=self.remaining())
         if self.handoff_turn == turn and name in CHANGES:
             return dict(error="wait_for_finish_edits_result", version=self.version)

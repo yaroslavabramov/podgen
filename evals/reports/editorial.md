@@ -1062,6 +1062,35 @@ Keep in-place editing. Preserving approved cuts during expansion remains
 unresolved. Check how the original decisions reach the next revision
 before treating the timing result as editorial success.
 
+### Fresh expansion brief on the corrected Louvre script, 20 December
+
+Solo revisions with a research catalogue now start expansion on the
+corrected script. The writer keeps the editorial frame, accepted judgments,
+source tools and editable paragraph IDs. Repair exchanges and the evidence
+picked for those corrections stay in the archive. The run pins the new
+instructions. A length-only revision uses the same brief.
+
+Run `40c8ab43` replayed the first four responses of `6dd83920` after
+matching their Messages requests exactly. Both reached version 9 with
+3,714 words, eight accepted judgments and 210 words missing. Only the
+expansion ran live, with the same Opus profile and archived research.
+New acquisitions stayed disabled. No prompt overrides, manual edits,
+further reviews or audio. Ten new calls cost $0.374090 against $0.251720
+for the previous nine. An offline restart after the saved handoff
+reproduced every subsequent request and the final script.
+
+The writer opened M8, searched twice and read S3. All 214 net new words
+went into the Florence sequence, including the customs inspection and the
+director's disbelief. The six repairs, return itinerary and trial survived
+unchanged. Both versions estimate 27:02 with Puck (3,928 vs 3,927 words).
+
+Keep this handoff. One run shows better preservation of cuts, with no
+evidence of a broader search across the episode. The chain of phone calls
+adds names that slow the arrest scene. S23 credits Poggi with checking
+the cracks. S3 gives Poggi the quick inspection and Ricci the comparison.
+The new script combines the two versions. Verification and the separate
+question of passing explicit exclusions to the writer remain open.
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.

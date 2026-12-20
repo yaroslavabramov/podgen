@@ -6,9 +6,11 @@ from podgen.domain.errors import Conflict
 from podgen.runtime.editorial.attempts import lineage
 from podgen.runtime.editorial.turns import request_payload
 from podgen.runtime.editorial.workflow import unwrap_author_result
+from podgen.runtime.requests import expansion
+from podgen.runtime.requests.cache_layout import content
 from podgen.writing.author_reply import MaterialRequest
 from podgen.writing.revision.contracts import StructuralRevision
-from podgen.writing.revision.session import RECEIPTS, SESSION_TOOLS, RevisionSession, offered_tools
+from podgen.writing.revision.session import FINISH, RECEIPTS, SESSION_TOOLS, RevisionSession, offered_tools
 
 
 def changes(journal, root, *, metadata=None):
@@ -50,6 +52,20 @@ def prepare(journal, root, task, contract, manifest, *, metadata=None):
     except ValueError as error:
         raise Conflict("script_edit_history_mismatch") from error
     return dict(contract, definitions=[*contract["definitions"], *tools]), session
+
+
+def expansion_input(task, session):
+    """Rebuild from the journaled edits, retaining stable (possibly sparse) paragraph IDs."""
+    source = request_payload(dict(task, input=task["input"][:1]))
+    operation = dict(mode="structural", phase="expand", **session.continuation())
+    payload = expansion.brief(source, script=session.document.read(), operation=operation)
+    layout = task["metadata"]["podgen_prompt_cache_layout"]
+    return [dict(role="user", content=content(payload, task["metadata"]["podgen_stage"], version=layout))]
+
+
+def expansion_request(body, manifest):
+    body["instructions"] = manifest[expansion.KEY]
+    body["tools"] = [tool for tool in body["tools"] if tool.get("name") != FINISH]
 
 
 def returned_for_length(conversation):

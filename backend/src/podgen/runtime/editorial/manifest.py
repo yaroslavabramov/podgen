@@ -28,7 +28,7 @@ from podgen.runtime.editorial.workflow import (
     stages_for,
 )
 from podgen.runtime.models import reader_transport
-from podgen.runtime.requests import source_tool_contract
+from podgen.runtime.requests import expansion, source_tool_contract
 from podgen.runtime.requests.compiler import COMPILER_VERSION, materials_hash
 from podgen.runtime.requests.role_request import stage_prompt
 from podgen.writing import (
@@ -197,6 +197,8 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
     if command.episode_editorial_policy is not None:
         if budget := duration_views.solo_budget(materials.packet.assignment):
             manifest["solo_word_budget"] = budget
+            if source_tool_contract.catalog_view(tools):
+                manifest[expansion.KEY] = expansion.instructions(tools)
     if context := behavior.revision_context_for(materials.format):
         manifest[REVISION_CONTEXT_KEY] = context
     from podgen.writing.revision.tools import definitions as script_tools

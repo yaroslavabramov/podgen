@@ -16,6 +16,7 @@ def compile_reading(context: PreviewContext, inputs, reader_response_transport):
     options = context.role_options()
     revision_context = context.revision_context()
     from podgen.runtime.editorial.workflow import base_stage, combine
+    from podgen.runtime.requests import expansion
     from podgen.runtime.requests.role_request import compile_reading_request
 
     base = base_stage(stage)
@@ -60,6 +61,7 @@ def compile_reading(context: PreviewContext, inputs, reader_response_transport):
         revision_context_contract=revision_context,
         reading_audit_context=audit_context,
         revision_tools=snapshot.manifest.get("revision_tools") if snapshot else None,
+        expansion_instructions=snapshot.manifest.get(expansion.KEY) if snapshot else None,
         fact_navigation_view=snapshot.fact_navigation_view if snapshot else None,
         audience=reading_audience(materials.packet.assignment, snapshot.manifest if snapshot else None),
         script=inputs["draft"],

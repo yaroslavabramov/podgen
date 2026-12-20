@@ -42,7 +42,7 @@ from podgen.runtime.editorial.workflow import (
 )
 from podgen.runtime.models import reader_transport
 from podgen.runtime.models.provider_contracts import tool_policy
-from podgen.runtime.requests import source_tool_contract
+from podgen.runtime.requests import expansion, source_tool_contract
 from podgen.runtime.requests.role_request import compile_reading_request
 from podgen.writing import prompt_cache
 from podgen.writing.model_references import CATALOG_KEY, run_references
@@ -178,6 +178,7 @@ class Commission:
             revision_context_contract=revision_context_from_manifest(manifest),
             reading_audit_context=self.audit.view if self.audit is not None else None,
             revision_tools=manifest.get("revision_tools"),
+            expansion_instructions=manifest.get(expansion.KEY),
             **revision.inputs if revision else {},
         )
 

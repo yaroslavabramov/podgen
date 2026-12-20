@@ -76,6 +76,31 @@ def test_short_solo_is_saved_and_only_the_approved_version_can_run(
         assert expansion["phase"] == "expand"
         assert expansion["words_missing"] == shortfall["minimum_words"] - shortfall["current_words"]
 
+        # Finishing repairs starts a clean brief within the same revision.
+        fresh = [
+            b
+            for b in models.writer.requests
+            if b["metadata"]["podgen_stage"] == "revise-1"
+            and b["metadata"]["podgen_source_turn"] != "0"
+            and len(b["input"]) == 1
+        ]
+        assert len(fresh) == 1
+        brief = request_payload(fresh[0])
+        assert brief["script"] == revisions[1]["script"] != revisions[0]["script"]
+        assert brief["revision_operation"]["phase"] == "expand"
+        assert brief["revision_operation"]["version"] == 1
+        assert brief["revision_operation"]["words_missing"] == expansion["words_missing"]
+        assert brief["research_contents"] == revisions[0]["research_contents"]
+        correction_inputs = {"review_source_passages", "support", "supplemental_research"}
+        assert correction_inputs.isdisjoint(brief)
+        assert correction_inputs.isdisjoint(revisions[1])
+        assert "revision_tasks" not in brief
+        timing_only = next(b for b in models.writer.requests if b["metadata"]["podgen_stage"] == "revise-2")
+        assert fresh[0]["instructions"] == timing_only["instructions"]
+        tools = {t["name"] for t in fresh[0]["tools"]}
+        assert {"search_sources", "read_material", "read_source", "replace_text"} <= tools
+        assert "finish_edits" not in tools
+
         # This provider always tries to submit a short version. Return it once in
         # each round and keep the existing user decision if it still comes back short.
         followups = [

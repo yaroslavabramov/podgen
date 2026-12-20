@@ -76,14 +76,14 @@ class ReadingProvider:
                     )
                 else:
                     phase = operation.get("phase")
-                    first = body["metadata"]["podgen_source_turn"] == "0"
+                    first = len(body["input"]) == 1
                     rows = result["utterances"]
                     if first and phase != "expand":
                         change = dict(index=0, quote=None, replacement=rows[0]["text"])
                         return script_calls(body, [("replace_text", change)])
                     last = body["input"][-1]
                     if first:
-                        receipt = dict(version=0, **operation)
+                        receipt = {"version": 0, **operation}
                     elif last.get("role") == "user":
                         receipt = json.loads(last["content"][0]["text"])["unfinished_revision"]
                     else:
