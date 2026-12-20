@@ -860,6 +860,22 @@ No manual edits, prompt overrides, further review or synthesis. The text
 has no recording clearance. How to preserve deliberate cuts during
 expansion remains open.
 
+### Restoring the listener's spoken precision criterion, 20 December
+
+Run `8ee78f4f` repeated just the first listener review on the 4,133-word
+draft of `ae9f277b`. Both listener templates now ask for precision that
+sounds natural aloud, using the sentence removed in `b76ec64b`. The
+complete first request differed only by this sentence and run identifiers.
+The inputs, model, schema and absence of tools matched. The pinned writer
+and fact-checking instructions were unchanged.
+
+Both readings requested nine important changes. The new reading challenged
+the precise patrol times and the exhibition timetable. Neither reading
+addressed the approximate 77 by 53 cm or the doubled reading of the
+signature. Both discussed the discount in the same letter. Restoring the
+criterion did not resolve either miss on this script. One verified request
+cost $0.086876. No manual changes, overrides or downstream stages.
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.

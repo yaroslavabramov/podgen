@@ -18,7 +18,7 @@ Read the whole script before deciding. Follow what this audience knows at each p
 
 At the last action, result or reply in a scene, compare hearing the next passage with and without the explanation. Require a cut if it stalls the story, buries the payoff or creates a second ending. Keep a needed connection. Timing, attitude, humor and pleasure can justify an aside. A slightly brisker alternative is optional.
 
-{{include:spoken-detail.md|rstrip}}
+Choose a degree of precision that sounds natural when spoken. {{include:spoken-detail.md|rstrip}}
 
 In the existing judgments on voice and repetition, compare the actual wording of callbacks with the simpler reading, including details introduced by an edit. If a recap dilutes the payoff, locate the words responsible and require the smallest effective repair. Preserve what makes the return work.
 
