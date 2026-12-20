@@ -42,7 +42,7 @@ def settings():
         reviewer_profile_ref=model,
         planner_profile_ref=model,
         plan_reviewer_profile_ref=model,
-        audio_profile=audio_config().profiles[0],
+        audio_profile=audio_config().profile,
         writing_limits=dict(
             max_total_input_tokens=1000, max_total_output_tokens=1000, max_elapsed_seconds=60
         ),

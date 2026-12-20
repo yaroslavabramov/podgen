@@ -20,8 +20,8 @@ def setup(monkeypatch):
     key = sample_prefix(cell["cell_id"], 1)
     config = FidelityConfigV2(
         audit_id=uuid4(),
-        comparison_run_id=journal.run_id,
-        subject=dict(kind="comparison_result", ref=journal.ref(key + ":result")),
+        render_run_id=journal.run_id,
+        subject=dict(kind="synthesis_result", ref=journal.ref(key + ":result")),
         reservation_usd="0.02",
         price=dict(
             usd_per_audio_minute="0.01",

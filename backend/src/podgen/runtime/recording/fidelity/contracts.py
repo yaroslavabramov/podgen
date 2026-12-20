@@ -18,7 +18,7 @@ class RecognitionPrice(Contract):
 
 class FidelityConfigBase(Contract):
     audit_id: UUID
-    comparison_run_id: UUID
+    render_run_id: UUID
     recognition: RecognitionProfile = Field(default_factory=RecognitionProfile)
     credential_env: Text = "FISH_API_KEY"
     price: RecognitionPrice

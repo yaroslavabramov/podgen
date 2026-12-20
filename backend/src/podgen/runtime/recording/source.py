@@ -58,10 +58,7 @@ def import_fragment(fragment, descriptor):
         output_language=descriptor.output_language,
     )
     return dict(
-        contract="evaluation-audio-source/1",
-        purpose="evaluation",
-        semantic_acceptance=False,
-        production_ready=False,
+        contract="audio-source/1",
         outcome_ref=fragment.outcome_ref.model_dump(mode="json"),
         source_script_ref=outcome["script_ref"],
         source_script_hash=outcome["script_hash"],

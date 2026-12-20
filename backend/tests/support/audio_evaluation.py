@@ -21,8 +21,8 @@ class Transport:
 def fixture(monkeypatch, *, journal=None):
     if journal is None:
         journal = MemoryJournal()
-    settings = config(["elevenlabs", "gemini", "inworld", "fish", "minimax"])
-    candidate = settings.profiles[0]
+    settings = config()
+    candidate = settings.profile
     speech = source()
     request = adapter("elevenlabs").prepare(candidate.synthesis, speech)
     src = journal.put(
@@ -42,8 +42,6 @@ def fixture(monkeypatch, *, journal=None):
         configuration=settings.model_dump(mode="json"),
         configuration_hash="fixture-hash",
         cells=[cell],
-        expected_samples=20,
-        availability=[dict(provider="elevenlabs", configured_profiles=1)],
         source_refs=dict(fragment=src.model_dump(mode="json")),
     )
     journal.put("manifest", manifest)
@@ -56,8 +54,6 @@ def prepared(monkeypatch):
 
     journal, config, manifest, cell = fixture(monkeypatch)
     monkeypatch.setattr(results, "tools", lambda: dict(ffmpeg="fixture", ffprobe="fixture"))
-    monkeypatch.setattr(results, "decode", lambda audio: (b"original-pcm", dict(full_decode=True)))
-    monkeypatch.setattr(
-        results, "normalize", lambda *args: (b"listening-pcm", dict(normalization_type="linear"))
-    )
+    metrics = dict(full_decode=True, integrated_lufs=-20, true_peak_dbtp=-2, sample_rate_hz=24000, channels=1)
+    monkeypatch.setattr(results, "decode", lambda audio: (b"original-pcm", metrics))
     return journal, config, manifest, cell

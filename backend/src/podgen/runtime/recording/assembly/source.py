@@ -6,12 +6,12 @@ from podgen.domain.errors import ContractError
 
 from ..contracts import Fragment, UtteranceSelection
 from ..source import approved_source, import_fragment
-from ..subjects import comparison_results
+from ..subjects import synthesis_results
 from .subject import merged_voices
 
 
 def prepare_sources(journal, config, *, samples=None, outcomes=()):
-    parts = comparison_results(
+    parts = synthesis_results(
         journal, config.part_result_refs, **(dict(samples=samples) if samples is not None else {})
     )
     first = parts[0]

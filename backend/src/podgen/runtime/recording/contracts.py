@@ -1,10 +1,10 @@
 from decimal import Decimal
-from typing import Annotated, Literal
+from typing import Literal
 from uuid import UUID
 
 from pydantic import Field, model_serializer, model_validator
 
-from podgen.audio.synthesis.contracts import Provider, SparseDirection, SynthesisProfile
+from podgen.audio.synthesis.contracts import SparseDirection, SynthesisProfile
 from podgen.audio.synthesis.speech import Projection
 from podgen.domain.contracts.common import Contract, DecimalString, RuntimeRef, Text
 
@@ -61,48 +61,27 @@ class Fragment(Contract):
         return data
 
 
-class ComparisonConfig(Contract):
-    contract: Literal["audio-comparison/2"] = "audio-comparison/2"
+class RenderConfig(Contract):
+    """Record an accepted script with one voice profile, one synthesis request per fragment."""
+
+    contract: Literal["episode-audio-render/1"] = "episode-audio-render/1"
     run_id: UUID
-    providers: list[Provider] = Field(min_length=1)
-    profiles: list[VoiceCandidate]
-    fragments: list[Fragment] = Field(min_length=1, max_length=2)
+    profile: VoiceCandidate
+    fragments: list[Fragment] = Field(min_length=1, max_length=4096)
     max_cost_usd: DecimalString
-    loudness_lufs: float = Field(default=-20, ge=-30, le=-14)
-    true_peak_dbtp: float = Field(default=-1, ge=-3, le=-1)
-    blind_seed: int = Field(ge=0)
-    expected_voices_per_provider: dict[Provider, Annotated[int, Field(ge=1, le=2)]]
-    request_timeout_seconds: float = Field(default=180, ge=1, le=1800)
+    max_verification_usd: DecimalString | None = None
+    request_timeout_seconds: float = Field(default=900, ge=1, le=1800)
 
     @property
-    def voice_counts(self):
-        return self.expected_voices_per_provider
+    def processing_contract(self):
+        from .results import ASSEMBLY_INPUT
 
-    @property
-    def expected_samples(self):
-        return sum(self.voice_counts.values()) * len(self.fragments)
-
-    @property
-    def http_timeout_seconds(self):
-        return self.request_timeout_seconds
+        return ASSEMBLY_INPUT
 
     @model_validator(mode="after")
-    def complete_names(self):
-        if len(set(self.providers)) != len(self.providers):
-            raise ValueError("duplicate_audio_provider")
-        if set(self.expected_voices_per_provider) != set(self.providers):
-            raise ValueError("audio_expected_voice_counts_must_match_providers")
-        if len({p.profile_id for p in self.profiles}) != len(self.profiles):
-            raise ValueError("duplicate_voice_profile")
+    def valid_render(self):
         if len({f.fragment_id for f in self.fragments}) != len(self.fragments):
             raise ValueError("duplicate_audio_fragment")
-        if any(p.synthesis.provider not in self.providers for p in self.profiles):
-            raise ValueError("audio_profile_outside_allowed_providers")
-        for provider in self.providers:
-            if sum(p.synthesis.provider == provider for p in self.profiles) > self.voice_counts.get(
-                provider, 0
-            ):
-                raise ValueError("audio_candidates_exceed_expected_voice_count")
         if Decimal(self.max_cost_usd) <= 0:
             raise ValueError("invalid_audio_budget")
         return self

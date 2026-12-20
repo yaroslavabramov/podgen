@@ -54,7 +54,7 @@ class Retry:
 def audit_config(audio, config, settings, subject, name):
     return FidelityConfigV3(
         audit_id=uuid5(config.run_id, name),
-        comparison_run_id=audio.run_id,
+        render_run_id=audio.run_id,
         recognition=settings.recognition,
         credential_env=settings.credential_env,
         price=settings.price,

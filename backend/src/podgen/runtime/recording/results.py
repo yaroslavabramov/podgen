@@ -1,6 +1,6 @@
 """Decode saved responses; media failures are distinct from uncertain archive publication."""
 
-from podgen.audio.media.processing import VERSION, decode, normalize, tools
+from podgen.audio.media.processing import decode, normalize, tools
 from podgen.audio.synthesis.registry import adapter
 from podgen.domain.errors import ContractError
 
@@ -9,10 +9,6 @@ from .descriptors import ProcessingResult
 
 ASSEMBLY_INPUT = "ffmpeg-assembly-input/1"
 MEDIA_ERRORS = (ContractError, ValueError, KeyError, TypeError)
-
-
-def processing_contract(config):
-    return getattr(config, "processing_contract", VERSION)
 
 
 def process(journal, key, profile, config, request, response, **options):
@@ -36,7 +32,7 @@ def process_result(
     attempt = attempt if attempt is not None else journal.get(key + ":prepared")
     processing = processing or dict(
         contract="audio-processing-attempt/1",
-        processing_contract=processing_contract(config),
+        processing_contract=config.processing_contract,
         tool_versions=tools(),
         source_receipt_ref=journal.ref(key + ":receipt").model_dump(mode="json"),
         reason=reason,
@@ -141,7 +137,7 @@ def _cost(profile, audio, response):
 
 
 def _playback(pcm, metrics, config):
-    if processing_contract(config) == ASSEMBLY_INPUT:
+    if config.processing_contract == ASSEMBLY_INPUT:
         return None, dict(
             contract=ASSEMBLY_INPUT,
             normalization_type="none",

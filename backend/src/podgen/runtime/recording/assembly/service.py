@@ -53,9 +53,9 @@ def build(journal, config, *, samples=None, outcomes=()):
         if final_metrics["sample_frames"] != playback_frames:
             raise ContractError("assembly_final_master_decode_mismatch")
         result = dict(
-            contract="audio-evaluation-assembly-result/1",
+            contract="audio-assembly-result/1",
             assembly_id=str(config.assembly_id),
-            comparison_run_id=str(config.comparison_run_id),
+            render_run_id=str(config.render_run_id),
             manifest_ref=journal.ref(key + ":manifest").model_dump(mode="json"),
             configuration_hash=manifest["configuration_hash"],
             source_ref=manifest["source_ref"],

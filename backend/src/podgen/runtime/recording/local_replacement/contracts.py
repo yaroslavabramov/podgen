@@ -13,7 +13,7 @@ from ..subject_contracts import AudioSubject
 
 class ProposalConfig(Contract):
     proposal_id: UUID
-    comparison_run_id: UUID
+    render_run_id: UUID
     parent_subject: AudioSubject
     approximate_seconds: float = Field(ge=0, allow_inf_nan=False)
     recognition_audit_id: UUID | None = None

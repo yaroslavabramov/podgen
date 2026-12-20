@@ -4,20 +4,20 @@ from podgen.domain.errors import ContractError
 from .history_snapshot import load
 
 
-def comparison_result(journal, result_ref):
-    return comparison_results(journal, [result_ref])[0]
+def synthesis_result(journal, result_ref):
+    return synthesis_results(journal, [result_ref])[0]
 
 
-def comparison_results(journal, result_refs, *, samples=None):
+def synthesis_results(journal, result_refs, *, samples=None):
     """Resolve known exact addresses; otherwise load the result ownership once."""
     with journal.read_operation():
-        return _comparison_results(journal, result_refs, samples=samples)
+        return _synthesis_results(journal, result_refs, samples=samples)
 
 
-def _comparison_results(journal, result_refs, *, samples):
+def _synthesis_results(journal, result_refs, *, samples):
     manifest = journal.get("manifest")
     if manifest is None:
-        raise ContractError("fidelity_comparison_not_prepared")
+        raise ContractError("fidelity_render_not_prepared")
     cells = {cell["cell_id"]: cell for cell in manifest["cells"]}
     candidates = {}
     if samples is not None:
@@ -35,7 +35,7 @@ def _comparison_results(journal, result_refs, *, samples):
                     if revision["result"]:
                         candidates[journal.ref(revision["key"] + ":result")] = cells[identity], row["key"]
     if any(ref not in candidates for ref in result_refs):
-        raise ContractError("fidelity_result_outside_comparison")
+        raise ContractError("fidelity_result_outside_render")
     # Authorization and bodies belong to this new assembly/public-read boundary.
     # Descriptors only save rediscovering immutable ownership in paid history.
     with journal.read_operation():
@@ -74,7 +74,7 @@ def _comparison_results(journal, result_refs, *, samples):
                 source=source,
                 source_ref=cell["source_ref"],
                 decoded=decoded,
-                kind="comparison_result",
+                kind="synthesis_result",
                 audio_ref=ref.model_dump(mode="json"),
                 audio_blob=result["decoded_pcm_blob"],
                 decoded_ref=result["decoded_ref"],
@@ -109,4 +109,4 @@ def audio_subject(journal, binding):
         from .assembly.subject import resolve
 
         return resolve(journal, binding.ref)
-    return comparison_result(journal, binding.ref)
+    return synthesis_result(journal, binding.ref)

@@ -22,8 +22,8 @@ def prepare(journal, config):
 
 def prepare_delivery(journal, config):
     """Return the exact wire for a freshly committed manifest. Resume reads storage."""
-    if config.comparison_run_id != journal.run_id:
-        raise ContractError("fidelity_wrong_comparison_run")
+    if config.render_run_id != journal.run_id:
+        raise ContractError("fidelity_wrong_render_run")
     key = prefix(config.audit_id)
     raw = config.model_dump(mode="json")
     with journal.read_operation():
@@ -45,7 +45,7 @@ def prepare_delivery(journal, config):
         contract="audio-fidelity-manifest/1",
         configuration=raw,
         configuration_hash=digest(raw),
-        comparison_manifest_ref=journal.ref("manifest").model_dump(mode="json"),
+        render_manifest_ref=journal.ref("manifest").model_dump(mode="json"),
         subject_ref=config.subject_ref.model_dump(mode="json"),
         subject_kind=config.subject_kind,
         source_ref=subject["source_ref"],

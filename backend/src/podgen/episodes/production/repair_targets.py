@@ -45,7 +45,7 @@ def targets(audio, row, config, master, candidate_ids, reason):
         return [
             ProposalConfigV3(
                 proposal_id=proposal_id(config.run_id, verify, master, candidate),
-                comparison_run_id=audio.run_id,
+                render_run_id=audio.run_id,
                 parent_subject=master,
                 recognition_audit_id=audit,
                 candidate_id=candidate,
@@ -63,7 +63,7 @@ def targets(audio, row, config, master, candidate_ids, reason):
     return [
         ProposalConfigV2(
             proposal_id=proposal_id(config.run_id, verify, master, candidate),
-            comparison_run_id=audio.run_id,
+            render_run_id=audio.run_id,
             parent_subject=master,
             approximate_seconds=(
                 by_candidate[str(candidate)][1]["new_start_frame"]

@@ -20,7 +20,7 @@ from podgen.audio.synthesis.contracts import (
     SynthesisUtterance,
 )
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.runtime.recording.contracts import ComparisonConfig
+from podgen.runtime.recording.contracts import RenderConfig
 
 
 def signal(rate=24000, seconds=5, extremes=False):
@@ -185,28 +185,24 @@ class MemoryJournal:
         return nullcontext()
 
 
-def config(providers=None):
-    return ComparisonConfig.model_validate(
+def config():
+    return RenderConfig.model_validate(
         dict(
             run_id=str(uuid4()),
-            providers=providers or ["elevenlabs"],
-            expected_voices_per_provider={p: 2 for p in providers or ["elevenlabs"]},
-            profiles=[
-                dict(
-                    profile_id="voice-a",
-                    synthesis=profile().model_dump(mode="json"),
-                    credential_env="TEST_SYNTHESIS_KEY",
-                    rates=[
-                        dict(
-                            unit="characters",
-                            usd_per_million="80",
-                            source_url="https://elevenlabs.io/pricing/api",
-                            checked_at="2026-11-12",
-                        )
-                    ],
-                    reservation_usd="0.50",
-                )
-            ],
+            profile=dict(
+                profile_id="voice-a",
+                synthesis=profile().model_dump(mode="json"),
+                credential_env="TEST_SYNTHESIS_KEY",
+                rates=[
+                    dict(
+                        unit="characters",
+                        usd_per_million="80",
+                        source_url="https://elevenlabs.io/pricing/api",
+                        checked_at="2026-11-12",
+                    )
+                ],
+                reservation_usd="0.50",
+            ),
             fragments=[
                 dict(
                     fragment_id=f"fragment-{i}",
@@ -218,6 +214,5 @@ def config(providers=None):
                 for i in (0, 1)
             ],
             max_cost_usd="2",
-            blind_seed=42,
         )
     )

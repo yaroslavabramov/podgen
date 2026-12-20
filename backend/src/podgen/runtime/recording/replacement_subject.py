@@ -6,8 +6,8 @@ from podgen.domain.errors import ContractError
 
 def resolve(journal, ref):
     result = journal.read(ref)
-    if result.get("contract") != "audio-local-master/1" or result["comparison_run_id"] != str(journal.run_id):
-        raise ContractError("local_master_outside_comparison")
+    if result.get("contract") != "audio-local-master/1" or result["render_run_id"] != str(journal.run_id):
+        raise ContractError("local_master_outside_render")
     key = "local-master:" + str(UUID(result["version_id"])) + ":result"
     if journal.ref(key) != ref:
         raise ContractError("local_master_not_registered")

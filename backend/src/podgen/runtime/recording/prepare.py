@@ -40,49 +40,31 @@ def prepare(journal, config, *, outcomes=()):
         return saved
     versions = tools()
     inputs, pending = _sources(journal, config.fragments, outcomes)
+    profile = config.profile
+    port = adapter(profile.synthesis.provider)
     cells = []
-    for profile in config.profiles:
-        port = adapter(profile.synthesis.provider)
-        for fragment in config.fragments:
-            source = inputs[fragment.fragment_id]
-            request = port.prepare(
-                profile.synthesis, SynthesisInput.model_validate(source["value"]["source"])
+    for fragment in config.fragments:
+        source = inputs[fragment.fragment_id]
+        request = port.prepare(profile.synthesis, SynthesisInput.model_validate(source["value"]["source"]))
+        cell_id = str(uuid5(config.run_id, f"audio-sample:{profile.profile_id}:{fragment.fragment_id}"))
+        cells.append(
+            dict(
+                cell_id=cell_id,
+                profile_id=profile.profile_id,
+                fragment_id=fragment.fragment_id,
+                source_ref=source["ref"],
+                request=request.model_dump(mode="json"),
             )
-            cell_id = str(uuid5(config.run_id, f"audio-sample:{profile.profile_id}:{fragment.fragment_id}"))
-            cells.append(
-                dict(
-                    cell_id=cell_id,
-                    profile_id=profile.profile_id,
-                    fragment_id=fragment.fragment_id,
-                    source_ref=source["ref"],
-                    request=request.model_dump(mode="json"),
-                )
-            )
-    availability = [
-        dict(
-            provider=provider,
-            configured_profiles=sum(p.synthesis.provider == provider for p in config.profiles),
-            expected_profiles=config.voice_counts[provider],
-            status="profiles_configured"
-            if sum(p.synthesis.provider == provider for p in config.profiles) == config.voice_counts[provider]
-            else "not_configured",
         )
-        for provider in config.providers
-    ]
     manifest = dict(
-        contract=getattr(config, "manifest_contract", "audio-comparison-manifest/1"),
+        contract="episode-audio-render-manifest/1",
         actor_id=str(journal.repo.actor_id),
         tool_versions=versions,
-        purpose="evaluation",
-        production_ready=False,
-        semantic_acceptance=False,
         configuration=raw,
         configuration_hash=digest(raw),
         cells=cells,
-        availability=availability,
-        expected_samples=config.expected_samples,
         source_refs={key: value["ref"] for key, value in inputs.items()},
-        processing_contract=getattr(config, "processing_contract", "ffmpeg-lossless-comparison/1"),
+        processing_contract=config.processing_contract,
     )
     journal.put_many({**pending, "manifest": manifest})
     return manifest

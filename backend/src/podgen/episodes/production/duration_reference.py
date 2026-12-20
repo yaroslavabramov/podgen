@@ -58,13 +58,13 @@ def resolve(repo, project, assembly_ref, synthesis, direction=None):
     if assembly_ref.record_kind != "tool_execution":
         raise ContractError("duration_reference_requires_assembly_result")
     result = repo.get_runtime(project, assembly_ref)
-    if result.get("contract") != "audio-evaluation-assembly-result/1":
+    if result.get("contract") != "audio-assembly-result/1":
         raise ContractError("duration_reference_requires_assembly_result")
     script_ref = RuntimeRef.model_validate(result["source_script_ref"])
     manifest, script_record = repo.get_runtime_many(
         project, [RuntimeRef.model_validate(result["manifest_ref"]), script_ref]
     )
-    if manifest.get("contract") != "audio-evaluation-assembly-manifest/1":
+    if manifest.get("contract") != "audio-assembly-manifest/1":
         raise ContractError("duration_reference_manifest_invalid")
     for field in ("configuration_hash", "source_script_ref", "source_script_hash", "source_ref", "coverage"):
         if result.get(field) != manifest.get(field):

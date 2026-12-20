@@ -4,5 +4,5 @@ from podgen.domain.contracts.common import Contract, RuntimeRef
 
 
 class AudioSubject(Contract):
-    kind: Literal["comparison_result", "assembly", "local_master"]
+    kind: Literal["synthesis_result", "assembly", "local_master"]
     ref: RuntimeRef

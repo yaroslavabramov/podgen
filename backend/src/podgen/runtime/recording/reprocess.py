@@ -39,7 +39,7 @@ def reprocess_attempt(journal, config, cell, current, reason):
         raise ContractError("audio_reprocess_requires_complete_success_response")
     revisions = current["processing"]
     output_key = f"{key}:reprocess:{len(revisions)}"
-    profile = next(p for p in config.profiles if p.profile_id == cell["profile_id"])
+    profile = config.profile
     request = PreparedRequest.model_validate(cell["request"])
     response = replay(journal, current)
     journal.put(

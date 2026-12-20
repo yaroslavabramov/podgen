@@ -30,8 +30,10 @@ class VoiceSampleConfig(Contract):
     true_peak_dbtp: float = -1
 
     @property
-    def profiles(self):
-        return [self.profile]
+    def processing_contract(self):
+        from podgen.audio.media.processing import VERSION
+
+        return VERSION
 
 
 def prepare(journal, config):
@@ -47,7 +49,6 @@ def prepare(journal, config):
             contract="voice-audition-source/1",
             source=config.source.model_dump(mode="json"),
             purpose="voice_audition",
-            production_ready=False,
         ),
     )
     request = adapter(config.profile.synthesis.provider).prepare(config.profile.synthesis, config.source)
@@ -66,8 +67,6 @@ def prepare(journal, config):
         cells=[cell],
         source_refs={"voice-sample": source.model_dump(mode="json")},
         tool_versions=tools(),
-        expected_samples=1,
-        production_ready=False,
     )
     journal.put("manifest", manifest)
     return manifest

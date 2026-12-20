@@ -9,8 +9,8 @@ from .source import prepare_sources
 
 
 def prepare(journal, config, *, samples=None, outcomes=()):
-    if journal.run_id != config.comparison_run_id:
-        raise ContractError("assembly_wrong_comparison_run")
+    if journal.run_id != config.render_run_id:
+        raise ContractError("assembly_wrong_render_run")
     key = prefix(config.assembly_id)
     raw = config.model_dump(mode="json")
     with journal.read_operation():
@@ -24,13 +24,13 @@ def prepare(journal, config, *, samples=None, outcomes=()):
         full, parts = prepare_sources(journal, config, samples=samples, outcomes=outcomes)
     source_ref = journal.ref(key + ":source")
     manifest = dict(
-        contract="audio-evaluation-assembly-manifest/1",
+        contract="audio-assembly-manifest/1",
         configuration=raw,
         configuration_hash=digest(raw),
         source_ref=source_ref.model_dump(mode="json"),
         source_script_ref=full["source_script_ref"],
         source_script_hash=full["source_script_hash"],
-        comparison_manifest_ref=journal.ref("manifest").model_dump(mode="json"),
+        render_manifest_ref=journal.ref("manifest").model_dump(mode="json"),
         profile=parts[0]["profile"],
         direction=full["source"]["direction"],
         parts=[

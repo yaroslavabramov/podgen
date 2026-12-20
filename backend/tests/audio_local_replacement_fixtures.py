@@ -48,9 +48,9 @@ def fixture(monkeypatch):
         ),
     )
     result = dict(
-        contract="audio-evaluation-assembly-result/1",
+        contract="audio-assembly-result/1",
         assembly_id=str(assembly_id),
-        comparison_run_id=str(journal.run_id),
+        render_run_id=str(journal.run_id),
         manifest_ref=journal.ref(key + ":manifest").model_dump(mode="json"),
         source_ref=source_ref,
         source_script_ref=source["source_script_ref"],
@@ -86,7 +86,7 @@ def fixture(monkeypatch):
             )
         ),
         proposal_id=uuid4(),
-        comparison_run_id=journal.run_id,
+        render_run_id=journal.run_id,
         parent_subject=dict(kind="assembly", ref=ref.model_dump(mode="json")),
         approximate_seconds=3.5,
         recognition_audit_id=audit_id,

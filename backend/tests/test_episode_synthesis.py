@@ -27,7 +27,7 @@ def test_waits_for_actual_cost_before_refusing_or_admitting_another_part(monkeyp
     config = config.model_copy(update={"max_cost_usd": limit})
     ledger = OperationLedger(journal, manifest)
     speech = Transport()
-    reservation = Decimal(config.profiles[0].reservation_usd)
+    reservation = Decimal(config.profile.reservation_usd)
 
     def check(kind, identity):
         assert kind == "audio_submit"

@@ -1,13 +1,10 @@
 """Full ordered rendering using the existing synthesis, attempt and assembly owners."""
 
-from typing import Literal
 from uuid import UUID, uuid5
-
-from pydantic import Field
 
 from podgen.audio.assembly.maps import recognition_ranges
 from podgen.audio.synthesis import speech
-from podgen.domain.contracts.common import DecimalString, RuntimeRef
+from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.editorial.outcome import read_descriptor
@@ -15,30 +12,15 @@ from podgen.runtime.editorial.workflow import outcome_ref
 from podgen.runtime.recording.accounting import OperationLedger
 from podgen.runtime.recording.assembly.contracts import AssemblyConfig
 from podgen.runtime.recording.assembly.service import build
-from podgen.runtime.recording.contracts import ComparisonConfig, Fragment
+from podgen.runtime.recording.contracts import RenderConfig
 from podgen.runtime.recording.journal import AudioJournal
 from podgen.runtime.recording.prepare import prepare
-from podgen.runtime.recording.results import ASSEMBLY_INPUT
 
 from .recognition import audit_config, render_id, verify
 from .recognition import retry_recognition as retry_recognition
 from .speech_parts import KEY as PARTITION_KEY
 from .speech_parts import limits_for, partition
 from .synthesis import synthesize
-
-
-class FullRenderConfig(ComparisonConfig):
-    contract: Literal["episode-audio-render/1"] = "episode-audio-render/1"
-    max_verification_usd: DecimalString | None = None
-    fragments: list[Fragment] = Field(min_length=1, max_length=4096)
-
-    @property
-    def manifest_contract(self):
-        return "episode-audio-render-manifest/1"
-
-    @property
-    def processing_contract(self):
-        return ASSEMBLY_INPUT
 
 
 def configuration(config, outcome, script, *, speech_projection=None, partition_version=None):
@@ -53,18 +35,14 @@ def configuration(config, outcome, script, *, speech_projection=None, partition_
         speech_projection=speech_projection,
         limits=limits_for(provider, partition_version),
     )
-    return FullRenderConfig(
+    return RenderConfig(
         run_id=render_id(config),
-        providers=[provider],
-        profiles=[profile],
+        profile=profile,
         fragments=parts,
-        expected_voices_per_provider={provider: 1},
         max_cost_usd=config.settings.audio_max_cost_usd,
         max_verification_usd=config.settings.audio_verification.max_cost_usd
         if config.settings.audio_verification
         else None,
-        request_timeout_seconds=900,
-        blind_seed=0,
     )
 
 
@@ -100,7 +78,7 @@ def render(
         refs = [RuntimeRef.model_validate(sample.result_ref) for sample in samples]
     assembly = AssemblyConfig(
         assembly_id=uuid5(config.run_id, "audio-assembly/1"),
-        comparison_run_id=audio.run_id,
+        render_run_id=audio.run_id,
         part_result_refs=refs,
         join_policy=progress.get("audio_join_policy"),
     )
@@ -167,7 +145,7 @@ def render(
                 audio,
                 config,
                 verification,
-                dict(kind="comparison_result", ref=refs[position]),
+                dict(kind="synthesis_result", ref=refs[position]),
                 f"audio-verification/1:{round_index + 1}:part:{position}",
                 recognition_transport,
                 retry=recognition_retry,
@@ -175,7 +153,7 @@ def render(
             audits.append(str(parts[position]))
         assembly = AssemblyConfig(
             assembly_id=uuid5(config.run_id, f"audio-assembly/1:repair:{round_index + 1}"),
-            comparison_run_id=audio.run_id,
+            render_run_id=audio.run_id,
             part_result_refs=refs,
             join_policy=assembly.join_policy,
         )

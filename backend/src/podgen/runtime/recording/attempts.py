@@ -93,37 +93,15 @@ def _processed(row, processed):
 
 
 def _start(operation, cell, config, retake_reason, pending):
-    from .results import processing_contract
-
     journal = operation.journal
 
-    profile = next(p for p in config.profiles if p.profile_id == cell["profile_id"])
+    profile = config.profile
     previous = operation.rows[cell["cell_id"]]
     row = previous[-1] if previous and retake_reason is None else None
     if row:
         if row["result"]:
             return "completed"
         if row["failure"]:
-            latest = row["processing"][-1]
-            if (
-                row["receipt"]
-                and latest["prepared"]
-                and latest["prepared"]["processing_contract"] != processing_contract(config)
-            ):
-                from .reprocess import reprocess_attempt
-
-                return _processed(
-                    row,
-                    reprocess_attempt(
-                        journal,
-                        config,
-                        cell,
-                        row,
-                        "Resume local processing with "
-                        + processing_contract(config)
-                        + "; reuse the saved provider receipt.",
-                    ),
-                )
             return row["failure"]["status"]
         if row["intent"] and row["receipt"] is None:
             return "outcome_unknown"

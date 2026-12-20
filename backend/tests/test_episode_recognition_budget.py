@@ -20,11 +20,11 @@ def test_episode_delivery_budget_covers_master_parts_retries_and_concurrent_resu
     monkeypatch.setattr(service, "process", lambda *_: ("candidates_generated", {}))
 
     def prepared_audit(subject, minutes, ceiling="0.50"):
-        kind = "assembly" if subject == "master" else "comparison_result"
+        kind = "assembly" if subject == "master" else "synthesis_result"
         ref = journal.put(subject, dict(kind=kind))
         audit = FidelityConfigV3(
             audit_id=uuid4(),
-            comparison_run_id=journal.run_id,
+            render_run_id=journal.run_id,
             subject=dict(kind=kind, ref=ref),
             delivery_budget_ref=journal.ref("manifest"),
             price=dict(usd_per_audio_minute="0.006", source_url="fixture", checked_at="2026-12-03"),

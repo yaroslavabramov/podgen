@@ -8,9 +8,9 @@ from podgen.domain.contracts.common import Contract, RuntimeRef
 
 
 class AssemblyConfig(Contract):
-    contract: Literal["audio-evaluation-assembly/1"] = "audio-evaluation-assembly/1"
+    contract: Literal["audio-assembly/1"] = "audio-assembly/1"
     assembly_id: UUID
-    comparison_run_id: UUID
+    render_run_id: UUID
     part_result_refs: list[RuntimeRef] = Field(min_length=1)
     preferred_lufs: float = Field(default=-20, ge=-40, le=-14)
     true_peak_dbtp: float = Field(default=-1, ge=-6, le=-1)

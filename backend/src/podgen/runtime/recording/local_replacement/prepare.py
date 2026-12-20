@@ -20,10 +20,10 @@ def prepare(journal, config):
 
 
 def prepare_batch(journal, configs, *, reuse_proposal_reason=False):
-    """The caller owns the comparison lock. Keep one master and one clip pair in memory."""
+    """The caller owns the render lock. Keep one master and one clip pair in memory."""
     if not configs or len({c.proposal_id for c in configs}) != len(configs):
         raise ContractError("local_replacement_apply_requires_unique_proposals")
-    if any(c.comparison_run_id != journal.run_id for c in configs):
+    if any(c.render_run_id != journal.run_id for c in configs):
         raise ContractError("local_replacement_wrong_run")
     first = configs[0]
     if any(

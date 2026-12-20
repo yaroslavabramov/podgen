@@ -6,7 +6,7 @@ from functools import lru_cache
 
 from podgen.domain.errors import ContractError
 
-VERSION = "ffmpeg-lossless-comparison/1"
+VERSION = "ffmpeg-lossless-decode/1"
 
 
 def run(args, *, stdout=subprocess.PIPE):

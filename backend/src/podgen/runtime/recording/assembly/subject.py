@@ -13,7 +13,7 @@ def resolve(journal, ref):
 
 def _resolve(journal, ref):
     result = journal.read(ref)
-    if result.get("contract") != "audio-evaluation-assembly-result/1":
+    if result.get("contract") != "audio-assembly-result/1":
         raise ContractError("fidelity_subject_is_not_assembly")
     try:
         key = prefix(UUID(result["assembly_id"]))
@@ -25,14 +25,14 @@ def _resolve(journal, ref):
     if (
         not manifest
         or journal.ref(key + ":result") != ref
-        or result["comparison_run_id"] != str(journal.run_id)
+        or result["render_run_id"] != str(journal.run_id)
         or result["manifest_ref"] != journal.ref(key + ":manifest").model_dump(mode="json")
         or result["source_ref"] != manifest["source_ref"]
         or result["coverage"] != manifest["coverage"]
         or not result["coverage"]["full_script"]
         or result["configuration_hash"] != manifest["configuration_hash"]
     ):
-        raise ContractError("fidelity_assembly_outside_comparison")
+        raise ContractError("fidelity_assembly_outside_render")
     if (
         source["source_script_hash"] != result["source_script_hash"]
         or source["source_script_ref"] != result["source_script_ref"]

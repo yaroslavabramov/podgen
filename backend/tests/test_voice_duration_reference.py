@@ -102,13 +102,13 @@ class MetadataRepo:
         )
         self.result = dict(
             common,
-            contract="audio-evaluation-assembly-result/1",
+            contract="audio-assembly-result/1",
             manifest_ref=self.refs[1].model_dump(mode="json"),
             metrics=dict(full_decode=True, sample_frames=4000, sample_rate_hz=1000),
         )
         self.manifest = dict(
             common,
-            contract="audio-evaluation-assembly-manifest/1",
+            contract="audio-assembly-manifest/1",
             profile=dict(synthesis=synthesis().model_dump(mode="json")),
             direction=dict(style=""),
         )
