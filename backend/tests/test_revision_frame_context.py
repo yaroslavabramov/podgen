@@ -45,6 +45,22 @@ def test_live_preview_current_frame_sources_and_cache_survive_both_rewrites(monk
         if number == 1:
             for finding in readings["fact"]["findings"]:
                 finding["support_labels"] = [sorted(selected_labels(plan, materials.packet))[0]]
+        else:
+            readings["reader"].update(
+                reading_mode="informed",
+                effect_on_episode="The itinerary no longer interrupts the return.",
+                assignment_results=[
+                    dict(assignment_id=key, outcome=outcome, judgment=text, followup_finding=followup)
+                    for key, outcome, text, followup in (
+                        ("R1", "achieved", "Itinerary removed.", None),
+                        ("R2", "solved_differently", "The scene now ends earlier.", None),
+                        ("R3", "still_open", "Fix this link.", 0),
+                        ("R4", "no_longer_needed", "Obsolete.", None),
+                        ("F1", "achieved", "Source supplied.", None),
+                        ("J1", "achieved", "The join works.", None),
+                    )
+                ],
+            )
         before = deepcopy((readings, state))
         source = journal.save(dict(output=script, composition=state))
         refs = {
@@ -96,6 +112,13 @@ def test_live_preview_current_frame_sources_and_cache_survive_both_rewrites(monk
             **inputs,
         )
         value, prior = request_payload(body), request_payload(previous)
+        if number == 2 and mode == "structural":
+            assert value["accepted_editorial_decisions"] == [
+                "Itinerary removed.",
+                "The scene now ends earlier.",
+            ]
+        else:
+            assert "accepted_editorial_decisions" not in value
         frame = value["editorial_frame"]
         assert set(frame) == set(FIELDS)
         expected = starting if state is None else dict(starting, **state)

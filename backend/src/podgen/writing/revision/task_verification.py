@@ -11,6 +11,16 @@ TASK_FIELDS = ("origin", "anchors", "problem", "action")
 PREFIXES = {"reader": "R", "fact": "F"}
 
 
+def accepted_editorial_decisions(reader):
+    """Carry the listener's accepted edits, excluding fact tasks and dialogue checks."""
+    return [
+        row["judgment"]
+        for row in reader.get("assignment_results", ())
+        if row["assignment_id"].startswith(PREFIXES["reader"])
+        and row["outcome"] in ("achieved", "solved_differently")
+    ]
+
+
 def comparison(previous, current, writer_input, reader_decision, *, dialogue=False):
     """Keep exact task prose and permissions; source datasets belong to the fact reader."""
     assignments, counts = [], {"reader": 0, "fact": 0}

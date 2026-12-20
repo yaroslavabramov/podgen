@@ -17,6 +17,7 @@ from .projections import (
 from .prompt_cache import validate as validate_cache_layout
 from .revision import assignment as edit_assignment
 from .revision.frame import frame_view
+from .revision.task_verification import accepted_editorial_decisions
 from .story_views import selected_labels
 
 
@@ -114,6 +115,9 @@ def reading_payload(
         pace_acts(payload.get("accepted_plan"), payload["duration_context"])
         if revision_operation is not None:
             payload["revision_operation"] = deepcopy(revision_operation)
+            if revision_operation["mode"] == "structural":
+                if accepted := accepted_editorial_decisions(readings["reader"]):
+                    payload["accepted_editorial_decisions"] = accepted
         attach_author_support(
             payload,
             packet,

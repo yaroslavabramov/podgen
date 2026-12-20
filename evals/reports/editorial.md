@@ -830,8 +830,35 @@ sequence edit there. The fact checker could not confirm a new aside
 about the hotel's present name. The run ended at `revision_limit_exhausted`
 because the extra pass permits local edits only. No recording clearance.
 
-Open question for the next comparison: can the writer retain prior
-decisions about what to leave out when rebuilding a short script?
+### Replaying the second Louvre revision with accepted edits, 20 December
+
+Run `80f299ed` repeated only `revise-2` of `ae9f277b`. It took the
+same 3,800 words, original plan, six open tasks, archive, tools and
+length target. The only new input was `accepted_editorial_decisions`.
+For whole-script rewrites this carries the listener's judgments on
+completed listener tasks, including alternative solutions. Open tasks
+stay in the assignment. Fact and dialogue checks stay out of this list.
+The eight judgments here added 227 words. The writer prompt was unchanged.
+
+| Version | Total words | Return scene | Rest of script |
+| --- | ---: | ---: | ---: |
+| First revision | 3,800 | 148 | 3,652 |
+| Original second revision | 3,971 | 336 | 3,635 |
+| Second revision with judgments | 4,087 | 330 | 3,757 |
+
+The handoff worked, but the writer again expanded the return to fill time.
+The accepted judgment described the effect of removing the itinerary.
+It omitted the earlier direction to cut the walnut crate, dates and border
+ceremony. The plan still described the transfer at Modane and visitor flow
+in Milan. Both returned. The writer explicitly listed these additions in
+its account of how it filled the shortfall. Outside this passage the net
+gain was 105 words, 19 short of the minimum increase on its own.
+
+The estimate was 28:08 at Puck's calibrated pace. The two submissions
+matched the wire captures and cost $0.835540. Source searches differed.
+No manual edits, prompt overrides, further review or synthesis. The text
+has no recording clearance. How to preserve deliberate cuts during
+expansion remains open.
 
 ## Long form
 
