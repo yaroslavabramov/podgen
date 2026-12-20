@@ -257,3 +257,26 @@ the later crate. A separate question about storage in Russian gave the
 same first-link result within S60 and missed S60 in the first six hits
 across all documents. This tests retrieval, not the model's next action.
 No paid calls, prompt changes or manual edits to the plan.
+
+### Checking disputed claims during plan revision, 20 December
+
+Keep the source check shared by the first planner and the revising
+planner. Only the first explores alternative stories. The revision asks
+the planner to search disputed claims separately, scope a search to a
+known document and use the returned passage to resolve conflicting notes.
+
+Run `13485d5d` repeated only `plan-revise` on the same Louvre plan,
+reviews and materials as `2fe5dd51`, including X1. Both used the same
+projection of `de1b376d` without obsolete host fields. Only the revision
+instructions and identifiers changed in the submitted request. The initial
+planning prompt was unchanged. No overrides, manual edits, new research
+or acceptance reading.
+
+The planner opened the first S60 match, retained the attributed sequence
+as a short bridge, and corrected absence to lateness using S3. The fourth
+act went from 3:45 to 2:30 at the midpoint. The previous revision cut the
+sequence and took 2:20. All 12 document reads followed search hits,
+up from 8 of 14. Searches rose from 7 to 18. Some queries still mixed
+claims. Six GPT-6.1 Sol calls in each run cost $0.300800 versus $0.254922
+previously. Elapsed time rose from 3:49 to 4:33. This single comparison
+checks one disputed passage. Reliability across topics remains open.

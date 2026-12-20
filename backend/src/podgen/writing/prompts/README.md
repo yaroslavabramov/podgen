@@ -41,7 +41,7 @@ Shared instructions have a single owner.
 | Claim scope, evidence, repairs and report reading | `fact-review.md#claims`, `#evidence`, `#decision`, `#report` | repeated fact review |
 | Preserving meaning in a repair, dependent replies | `repair-preservation.md`, `dialogue-dependencies.md` | all four readings |
 | Voice, attribution, evidence gaps, selected materials | `author.md#voice`, `#attribution`, `#gap`, `#materials` | author revision |
-| Brief, task, section selection | `planner.md#brief`, `#task`, `#selection` | plan revision |
+| Brief, evidence checks, task, section selection | `planner.md#brief`, `#evidence`, `#task`, `#selection` | plan revision |
 | Reading research materials, tool operation | `research-materials.md`, `durable-tools.md`, `research-navigation.md` | roles with research tools |
 
 Keep editorial criteria in the role and field requirements in the form.

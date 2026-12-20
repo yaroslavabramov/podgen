@@ -30,9 +30,9 @@ def test_planner_and_revision_have_no_implicit_format_or_common_dependencies(mon
 
 
 def test_only_first_research_plan_explores_alternatives_before_choosing_the_story():
-    brief, exploration, task, selection = (
+    brief, exploration, evidence, task, selection = (
         composition.render(f"planner.md#{section}", sources="research")
-        for section in ("brief", "exploration", "task", "selection")
+        for section in ("brief", "exploration", "evidence", "task", "selection")
     )
     initial = composition.body("plan", sources="research")
     revision = composition.body("plan-revise", sources="research")
@@ -40,16 +40,17 @@ def test_only_first_research_plan_explores_alternatives_before_choosing_the_stor
     assert initial.count(exploration) == 1
     assert "request_research" in exploration
     assert "alternative" in exploration
-    assert "strongest available original" in exploration
+    assert "strongest available original" in evidence
     assert revision.startswith(brief + task)
     assert exploration not in revision
     assert revision.index("search_sources") < revision.index("request_research")
     assert "later turn" in revision and "later turn" not in initial
     for role, research in (("plan", initial), ("plan-revise", revision)):
+        assert research.count(evidence) == 1
         assert research.count(selection) == 1
         assert "material_refs" in selection
         cards = composition.body(role, sources="cards")
-        assert exploration not in cards and selection not in cards
+        assert exploration not in cards and evidence not in cards and selection not in cards
         assert "request_research" not in cards and "search_sources" not in cards
 
 

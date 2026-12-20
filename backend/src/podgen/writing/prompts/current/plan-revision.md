@@ -6,7 +6,11 @@ Use `revision_guidance` to resolve each required problem across the complete pla
 
 ## Research materials
 
-Investigate gaps in the report with `search_sources` first. Wait for the results and read promising passages in context. Only if a significant question remains open, send `request_research` in a later turn. You can send independent questions together after checking each one.
+{{include:planner.md#evidence}}
+
+Check factual objections and gaps in the report with `search_sources` first. Search each claim separately. For a known document, set `within` to its S identifier. Wait for the results, then open the relevant hit's `ref` with `read_source`. When review notes conflict, use the passage in context to decide what the source supports.
+
+Only if a significant question remains open, send `request_research` in a later turn. You can send independent questions together after checking each one.
 
 {{include:planner.md#selection}}
 {{endif}}
