@@ -241,3 +241,19 @@ For any new comparison record the initial dossier, eligible document set, follow
 * Reconstructed searches reproduced all 61 saved result pages across cable, Pisa and the cross-cultural episode. None of the 29 questions in the last case searched the whole library. The agent was checking sections it had already selected. A provider cannot recover documents excluded by the scope of the query.
 
 Use the [offline benchmark](../operator/source-search/README.md) to measure candidate retrieval. Evaluate discovery separately with actual agent questions, eligible documents, offsets, previews, opened text and subsequent decisions. A preview can omit evidence present in the source.
+
+### A known interview in the Louvre revision, 20 December
+
+In `2fe5dd51` the planner searched all documents for both the police
+interview and storage while opening S60 directly in the same turn. None
+of the six hits came from S60. Its opening page ended before Medeiros's
+answer. The [recheck](editorial.md#general-recheck-of-the-revised-louvre-plan-20-december)
+never opened that interview.
+
+Replayed the planner's exact query locally on the same corpus and hybrid
+index at `f63d74f0`, changing only the scope to S60. The first preview
+missed the answer, but following its link returned both the table and
+the later crate. A separate question about storage in Russian gave the
+same first-link result within S60 and missed S60 in the first six hits
+across all documents. This tests retrieval, not the model's next action.
+No paid calls, prompt changes or manual edits to the plan.
