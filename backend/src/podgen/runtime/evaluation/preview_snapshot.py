@@ -19,6 +19,7 @@ class PreviewSnapshot:
     instructions: str | None
     script: dict | None = None
     composition: dict | None = None
+    edit_history: list | None = None
     expansion_readings: dict | None = None
     planning_inputs: dict | None = None
     fact_plan: dict | None = None
@@ -56,7 +57,7 @@ def load_preview_snapshot(journal, generation, run_id, stage, materials):
         return plan
     from podgen.runtime.editorial.workflow import base_stage
 
-    script, composition, readings = None, None, None
+    script, composition, history, readings = None, None, None, None
     if base_stage(stage) == "revise":
         invocation = journal.invocation(run_id, stage)
         if invocation:
@@ -71,7 +72,7 @@ def load_preview_snapshot(journal, generation, run_id, stage, materials):
             number = int(stage.rsplit("-", 1)[1])
             source = script_after(journal, run_id, manifest, number - 1)
         if source is not None:
-            from podgen.runtime.editorial.revision import composition_of
+            from podgen.runtime.editorial.revision import revision_state
 
             corrected = journal.read(RuntimeRef.model_validate(source))
             script = corrected["output"]
@@ -80,10 +81,13 @@ def load_preview_snapshot(journal, generation, run_id, stage, materials):
                     role: journal.read(RuntimeRef.model_validate(ref))["output"]
                     for role, ref in corrected["reading_refs"].items()
                 }
-            composition = composition_of(journal, corrected)
+            state = revision_state(journal, corrected)
+            composition, history = state.composition, state.edit_history
     from .planning_continuation.preview import attach
 
-    snapshot = PreviewSnapshot(manifest, instructions, script, composition, expansion_readings=readings)
+    snapshot = PreviewSnapshot(
+        manifest, instructions, script, composition, edit_history=history, expansion_readings=readings
+    )
     from podgen.writing.research_materials.fact_navigation import enabled
 
     if enabled(manifest.get("source_tool_contract"), stage):

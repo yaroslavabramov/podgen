@@ -18,6 +18,7 @@ from podgen.runtime.evaluation.preview import preview_request
 from podgen.runtime.evaluation.preview_snapshot import load_preview_snapshot
 from podgen.writing.duration_views import word_count
 from tests.episode_production_support import setup_episode
+from tests.reading_audit_cases import report
 from tests.support.episode_editorial_recovery import UnresolvedProvider
 from tests.support.episode_terminal_cut import rewrite_reply
 
@@ -30,7 +31,22 @@ class ShorteningWriter(UnresolvedProvider):
 
     def submit(self, body, *, client_request_id):
         reply = super().submit(body, client_request_id=client_request_id)
-        if body["metadata"]["podgen_stage"] != f"revise-{self.cut_on}":
+        stage = body["metadata"]["podgen_stage"]
+        if stage == "reader-review" or (stage == "reader-review-1" and self.cut_on == 2):
+            data = request_payload(body)
+            followup = stage == "reader-review-1"
+            review = report(data["script"], context=data["audit_context"], required=True, still_open=followup)
+            first = review["findings"][0]
+            first["requested_change"] = (
+                "Remove the remaining list of dates." if followup else "Cut the itinerary and the dates."
+            )
+            if not followup:
+                review["findings"].append(
+                    dict(first, priority="optional", requested_change="Change the tone.")
+                )
+                review["finding_links"].append(dict(finding_index=1, decision_ids=["D1"]))
+            return rewrite_reply(body, json.loads(reply.body), review)
+        if stage != f"revise-{self.cut_on}":
             return reply
         self.allow_finish = True
         envelope = json.loads(reply.body)
@@ -76,14 +92,25 @@ def test_reviewers_check_the_corrected_and_completed_script_together(
         brief = requests[expansions[0]]
         assert brief["script"]["utterances"][0]["text"] == replacement
         assert brief["revision_operation"]["words_missing"] == missing
-        assert brief["editorial_frame"]["act_guidance"] and brief["research_contents"]
+        assert "act_guidance" not in brief["editorial_frame"] and brief["research_contents"]
+        assert brief["edit_history"] == [
+            {key: task[key] for key in ("origin", "problem", "action")}
+            for index in range(1, cut_on + 1)
+            for task in requests[f"revise-{index}"]["revision_tasks"]
+        ]
+        assert [item["action"] for item in brief["edit_history"] if item["origin"] == "reader"] == [
+            "Cut the itinerary and the dates.",
+            "Remove the remaining list of dates.",
+        ][:cut_on]
         assert not brief.get("revision_tasks")
     for role in ("reader", "fact"):
         data = requests[f"{role}-review-{cut_on}"]
         assert word_count(data["script"]) == minimum
         assert data["script"]["utterances"][0]["text"] == replacement
         context = data["audit_context"]
-        assert context["assignments"][0]["origin"] == "fact"
+        expected = ["reader", "fact"] if role == "reader" else ["fact"]
+        assert [task["origin"] for task in context["assignments"]] == expected
+        assert "edit_history" not in data
         assert bool(context["revision_operation"].get("subsequent_expansion")) == bool(missing)
     count = len(model.requests)
     assert runner.run() == row and len(model.requests) == count

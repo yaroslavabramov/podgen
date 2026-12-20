@@ -1193,6 +1193,41 @@ serialization and cost $1.919834, bringing the simulated total to $4.540780.
 Offline replay `d539048d` used the saved answers and rankings. It reproduced
 the 38 requests apart from run metadata, final text and stop decision.
 
+### Keep prior cuts through expansion and bound listener rechecks, 20 December
+
+In `e92a830a` the expansion brief still proposed the film, Milan logistics
+and border ceremony. The first two listener requests to cut those details
+(R4 and R8) were missing. Both were partially unresolved on recheck.
+The writer now receives the original problem and requested action for
+each required listener and fact correction, in order. The history follows
+the script, carries no edit permissions and does not become a new review
+assignment. Both expansion paths use the corrected script and omit the
+old scene directions. The ordinary repair still sees the plan. Exclusions
+written only inside those directions, such as the bird riddle, are no
+longer visible during expansion. Explicit client exclusions remain.
+
+Restored the recheck boundary from `3a022916` for both formats. An
+unassigned occurrence of an existing habit is optional. Introduced errors,
+changed context and substantial earlier omissions still warrant action.
+Three of the last four Louvre findings concerned expansion edits, so
+restricting the listener alone would not have settled this case.
+
+Compared the full product requests with `655a259e` offline on the same
+35 + 38 archived replies, 118 ranked result sets and simulated $6 ledger.
+After normalizing run metadata, 51 requests matched. Only the two listener
+recheck instructions and the two expansion conversations (20 turns) changed.
+The briefs carried 14 then 24 required changes, including both R8 and its
+narrower follow-up. The `40c8ab43` in-session handoff on the same first cut
+retained 14 earlier and six current tasks at version 9, with 3,714 words
+and 210 missing. The hour dialogue first reading matched the same build
+control. Only the recheck instructions changed, retaining all 17 reply
+checks. Both builds used current duration and audit projections on the
+archived dialogue scripts.
+
+No live calls, prompt overrides, manual script edits or audio. Fixed
+answers reproduced the old stop decision. Whether a new writer preserves
+the cuts and both reviewers accept the result remains untested.
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.

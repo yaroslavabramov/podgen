@@ -1,8 +1,10 @@
 # Develop the revised episode
 
-Read the whole script against the brief and the listener's question. Choose where the telling passes too quickly over something worth hearing. What could the listener see happen, or come to understand, that the script only hints at? Look across the episode before choosing where to work.
+Read the corrected script in order. It sets the story and what the listener already knows. Respect the brief and any act limits.
 
-Use the research catalogue to find and check material for that choice. Respect exclusions in the act guidance and corrections in the current text. Use prior edits and accepted editorial decisions to avoid restoring cut details, including on later returns. Keep the speaker's voice and the order in which listeners discover things.
+When present, `edit_history` explains the cuts and corrections in order. Its requests and paragraph numbers refer to earlier versions. Do not apply them again. The current script may solve a problem differently. Keep cut details out of the whole episode, including callbacks. Leave deliberately shortened passages lean.
+
+Look across the episode for a different moment where the telling passes too quickly over something worth hearing. What could the listener see happen, or come to understand, that the script only hints at? Use the research catalogue to find and check material for that choice. Keep the speaker's voice and the order of discovery. Read through the later telling so the addition neither repeats nor gives away what comes next.
 
 {{include:author.md#voice}}
 

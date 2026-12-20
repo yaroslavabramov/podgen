@@ -254,6 +254,8 @@ class Commission:
             record["reading_audit"] = audit_report
         if revision:
             record.update(revision=revised, composition=composition, wire_output=wire_output)
+            if expansion.KEY in self.manifest and (history := revision.history_after(source.readings)):
+                record["edit_history"] = history
         return record
 
 

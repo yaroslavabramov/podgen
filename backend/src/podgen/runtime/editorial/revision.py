@@ -13,7 +13,7 @@ from podgen.writing.prompts.text import text as prompt_text
 from podgen.writing.reading_audit.scopes import select_mode
 from podgen.writing.revision import terminal_cut
 from podgen.writing.revision.apply import materialize
-from podgen.writing.revision.assignment import required, required_readings
+from podgen.writing.revision.assignment import history_entry, required, required_readings
 from podgen.writing.revision.context import DIALOGUE_VERSION
 from podgen.writing.revision.context import from_manifest as revision_context_from_manifest
 from podgen.writing.revision.contracts import VERSION as REVISION_VERSION
@@ -203,18 +203,29 @@ def apply(
     return output, state, record
 
 
-def composition_of(journal, record):
+@dataclass(frozen=True)
+class RevisionState:
+    composition: dict | None
+    edit_history: list
+
+    def inputs(self, selection):
+        return dict(
+            revision_operation=model_operation(selection),
+            composition=self.composition,
+            edit_history=self.edit_history,
+        )
+
+
+def revision_state(journal, record):
+    """Follow an outcome to the actual script once, including across a continuation."""
     visited = set()
-    while True:
-        if "composition" in record:
-            return record["composition"]
-        if record.get("contract") != "independent-reading-outcome/1":
-            return None
+    while record.get("contract") == "independent-reading-outcome/1":
         target = RuntimeRef.model_validate(record["script_ref"])
         if target.record_id in visited:
             raise Conflict("revision_source_cycle")
         visited.add(target.record_id)
         record = journal.read(target)
+    return RevisionState(record.get("composition"), record.get("edit_history", []))
 
 
 @dataclass(frozen=True)
@@ -222,7 +233,7 @@ class RevisionInvocation:
     selection: dict
     schema: dict
     script: dict
-    composition: dict | None
+    state: RevisionState
     speakers: tuple
     unresolved_questions: list
 
@@ -237,20 +248,27 @@ class RevisionInvocation:
             revision_operation_hash=digest(self.selection),
             revision_operation=deepcopy(self.selection),
             revision_schema_hash=digest(self.schema),
-            composition_hash=digest(self.composition),
+            composition_hash=digest(self.state.composition),
             unresolved_questions=deepcopy(self.unresolved_questions),
         )
 
     @property
     def inputs(self):
-        return dict(revision_operation=model_operation(self.selection), composition=self.composition)
+        return self.state.inputs(self.selection)
+
+    def history_after(self, readings):
+        # A post-cut expansion shares the ordinary edit's review pair. A
+        # length-only pass has no new corrections either.
+        if self.selection.get("timing_only"):
+            return self.state.edit_history
+        return [*self.state.edit_history, *history_entry(readings)]
 
     def apply(self, wire, *, receipts=()):
         return apply(
             self.selection,
             wire,
             script=self.script,
-            composition=self.composition,
+            composition=self.state.composition,
             speakers=self.speakers,
             expected_hash=digest(self.script),
             unresolved_questions=self.unresolved_questions,
@@ -281,8 +299,8 @@ def prepare(
         or source["output"] != script
     ):
         raise Conflict("revision_expansion_source_mismatch")
-    composition = composition_of(journal, source)
-    questions = (composition or {}).get("unresolved_questions")
+    state = revision_state(journal, source)
+    questions = (state.composition or {}).get("unresolved_questions")
     if questions is None:
         questions = editorial_frame(approved_plan)["unresolved_questions"] if approved_plan else []
 
@@ -299,7 +317,7 @@ def prepare(
         selection,
         bound_schema(manifest, selection),
         script,
-        composition,
+        state,
         tuple(speakers),
         questions,
     )

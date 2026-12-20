@@ -56,7 +56,5 @@ def prepare(
         edits_applied=stage in EXPANSIONS.values(),
         final_cut=manifest.get("command", {}).get("editorial_terminal_cut", False),
     )
-    return RevisionPreview(
-        script_revision.bound_schema(manifest, selection),
-        dict(revision_operation=script_revision.model_operation(selection), composition=composition),
-    )
+    state = script_revision.RevisionState(composition, (snapshot.edit_history if snapshot else None) or [])
+    return RevisionPreview(script_revision.bound_schema(manifest, selection), state.inputs(selection))

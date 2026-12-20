@@ -38,6 +38,7 @@ def reading_payload(
     approved_plan=None,
     revision_operation=None,
     composition=None,
+    edit_history=None,
     revision_context_contract=None,
     prompt_cache_layout=None,
     research_navigation=None,
@@ -122,7 +123,10 @@ def reading_payload(
             pace_acts(payload.get("accepted_plan"), payload["duration_context"])
         if revision_operation is not None:
             payload["revision_operation"] = deepcopy(revision_operation)
-            if revision_operation["mode"] == "structural":
+            if phase and research_navigation is not None:
+                if edit_history:
+                    payload["edit_history"] = edit_history
+            elif revision_operation["mode"] == "structural":
                 if accepted := accepted_editorial_decisions(readings["reader"]):
                     payload["accepted_editorial_decisions"] = accepted
         if phase == "expand" and research_navigation is not None:
@@ -130,8 +134,6 @@ def reading_payload(
 
             # No original anchors or evidence snippets refer to this new text.
             payload.update(planning_view(materials, navigation=research_navigation))
-            if composition and composition.get("decisions"):
-                payload["prior_edits"] = composition["decisions"]
             return payload
         attach_author_support(
             payload,

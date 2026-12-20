@@ -95,6 +95,14 @@ def test_short_solo_is_saved_and_only_the_approved_version_can_run(
         assert correction_inputs.isdisjoint(brief)
         assert correction_inputs.isdisjoint(revisions[1])
         assert "revision_tasks" not in brief
+        fact_task = revisions[0]["revision_tasks"][0]
+        assert (
+            brief["edit_history"]
+            == revisions[1]["edit_history"]
+            == [{key: fact_task[key] for key in ("origin", "problem", "action")}]
+        )
+        for data in (brief, revisions[1]):
+            assert "act_guidance" not in data["editorial_frame"]
         timing_only = next(b for b in models.writer.requests if b["metadata"]["podgen_stage"] == "revise-2")
         assert fresh[0]["instructions"] == timing_only["instructions"]
         tools = {t["name"] for t in fresh[0]["tools"]}

@@ -13,16 +13,18 @@ def attach(snapshot, journal, run_id, stage):
         return snapshot
     plan = own_plan(journal, snapshot.manifest)
     if stage == "revise-1":
-        from podgen.runtime.editorial.revision import composition_of
+        from podgen.runtime.editorial.revision import revision_state
 
         script, ref, readings, _ = seed(journal, snapshot.manifest)
         values = dict(draft=script, reader_feedback=readings["reader"], fact_feedback=readings["fact"])
         if plan:
             values["approved_plan"] = plan["accepted_plan"]
+        state = revision_state(journal, journal.read(RuntimeRef.model_validate(ref)))
         return replace(
             snapshot,
             script=script,
-            composition=composition_of(journal, journal.read(RuntimeRef.model_validate(ref))),
+            composition=state.composition,
+            edit_history=state.edit_history,
             continuation_inputs=values,
         )
     if stage in ("reader-review-1", "fact-review-1"):
