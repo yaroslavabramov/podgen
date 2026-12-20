@@ -13,8 +13,6 @@ from podgen.persistence.repository import timestamp
 from podgen.runtime.editorial.budgets import material_continuation
 from podgen.runtime.editorial.contracts import command_payload
 from podgen.runtime.editorial.drafting import load_script
-from podgen.runtime.editorial.outcome import create as create_continuation
-from podgen.runtime.editorial.plans import create as create_planning_continuation
 from podgen.runtime.editorial.profiles import load_profiles, new_assignments
 from podgen.runtime.editorial.recording import KEY as RECORDING_KEY
 from podgen.runtime.editorial.recording import pin as recording_pin
@@ -87,11 +85,6 @@ def publish_prompts(repo, command, templates, versions, recording_roles):
 
 @instruction_snapshot()
 def create_manifest(repo, generation, command, journal, materials, *, assignments=None):
-    if command.editorial_parent_run_id is not None:
-        return create_continuation(command, journal, materials)
-    if command.planning_parent_run_id is not None:
-        return create_planning_continuation(command, journal, materials)
-
     story = story_planning.VERSION if command.plan_mode == "own-plan" else None
     payload = materials.as_payload()
     cache_layout = prompt_cache.VERSION

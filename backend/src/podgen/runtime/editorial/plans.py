@@ -1,6 +1,5 @@
 """Plan acceptance records: clearance, review decisions, supplemental research selections and continuations of planning."""
 
-from copy import deepcopy
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Literal
@@ -11,18 +10,13 @@ from podgen.domain.contracts.common import Contract, RuntimeRef
 from podgen.domain.errors import Conflict, ContractError
 from podgen.persistence.database import query
 from podgen.persistence.read_authorization import read_connection
-from podgen.persistence.repository import timestamp
 from podgen.research.materials.contracts import catalog
 from podgen.research.materials.contracts import same_story_input as same_story_input
 from podgen.runtime.editorial.attempts import lineage
-from podgen.runtime.editorial.contracts import RunFailure, WritingRunCommand, command_payload
+from podgen.runtime.editorial.contracts import RunFailure
 from podgen.runtime.editorial.journal import WritingJournal
-from podgen.runtime.editorial.workflow import stages_for
-from podgen.runtime.requests.compiler import materials_hash
-from podgen.writing import plan_editing
-from podgen.writing.author_reply import contract_pin, verify_pin
 from podgen.writing.plan_editing import CANDIDATES, POLISH
-from podgen.writing.planning_roles import PlanningOutput, PlanReviewOutput
+from podgen.writing.planning_roles import PlanningOutput
 from podgen.writing.planning_v9 import PlanningOutputV9
 from podgen.writing.planning_versions import planning_snapshot
 
@@ -219,142 +213,6 @@ def _capture(journal, run_id, clearance):
     return saved, True
 
 
-KEY = "planning_continuation"
-CONTRACT = "planning-continuation/1"
-
-
-def last_pair(journal, run_id):
-    """Find the latest completed candidate and a completed review of that exact version."""
-    manifest = journal.manifest(run_id)
-    stages = manifest["stages"]
-
-    selected, candidate = latest_candidate(journal, run_id, stages)
-    if selected is None:
-        raise ContractError("planning_continuation_candidate_missing")
-    candidate_ref = RuntimeRef(record_kind="tool_execution", record_id=selected["output_record_id"])
-    for stage in reversed(stages):
-        if stage not in plan_editing.ORDINARY:
-            continue
-        row = journal.invocation(run_id, stage)
-        if row and row["status"] == "completed":
-            review = journal.output(row)
-            if review.get("candidate_plan_ref") == candidate_ref.model_dump(mode="json"):
-                if (
-                    candidate.get("run_id") != str(run_id)
-                    or review.get("run_id") != str(run_id)
-                    or review.get("candidate_plan_hash") != digest(candidate["output"])
-                ):
-                    raise ContractError("planning_continuation_review_binding_mismatch")
-                ref = RuntimeRef(record_kind="tool_execution", record_id=row["output_record_id"])
-                ref, review = effective(journal, review, ref)
-                return candidate_ref, candidate, ref, review
-    raise ContractError("planning_continuation_review_missing")
-
-
-def _eligible(journal, parent_id):
-    row = journal.run(parent_id)
-    if row is None or row["failure_code"] != "planning_revision_limit_exhausted":
-        raise ContractError("planning_continuation_requires_exhausted_run")
-    manifest = journal.manifest(parent_id)
-    command = WritingRunCommand.model_validate(manifest["command"])
-    if command.plan_mode != "own-plan":
-        raise ContractError("planning_continuation_requires_editorial_own_plan")
-    if any(
-        journal.invocation(parent_id, stage) is not None
-        for stage in manifest["stages"]
-        if not stage.startswith("plan")
-    ):
-        raise ContractError("planning_continuation_source_already_writing")
-    return manifest, command
-
-
-def _lineage(manifest, parent_id, limit):
-    prior = manifest.get(KEY)
-    if prior is None:
-        if limit is None or limit < 1:
-            raise ContractError("planning_continuation_limit_required")
-        return parent_id, 1, limit
-    if prior.get("contract") != CONTRACT:
-        raise ContractError("unknown_planning_continuation_contract")
-    inherited = prior["max_additional_revisions"]
-    if limit is not None and limit != inherited:
-        raise ContractError("planning_continuation_limit_changed")
-    depth = prior["depth"] + 1
-    if depth > inherited:
-        raise ContractError("planning_continuation_limit_exhausted")
-    return UUID(prior["root_run_id"]), depth, inherited
-
-
-def continuation_id(parent_id):
-    return uuid5(parent_id, CONTRACT)
-
-
-def _command(source, parent_id, run_id, ceiling):
-    values = source.model_dump(mode="json")
-    values.update(
-        run_id=str(run_id),
-        planning_parent_run_id=str(parent_id),
-        planning_continuation_limit=ceiling,
-        max_plan_revisions=1,
-    )
-    return WritingRunCommand.model_validate(values)
-
-
-def build_command(journal, parent_id, run_id=None, *, limit=None):
-    expected_id = continuation_id(parent_id)
-    if run_id is not None and run_id != expected_id:
-        raise ContractError("planning_continuation_run_id_mismatch")
-    run_id = expected_id
-    manifest, source = _eligible(journal, parent_id)
-    _, _, ceiling = _lineage(manifest, parent_id, limit)
-    return _command(source, parent_id, run_id, ceiling)
-
-
-def source_binding(journal, command, materials):
-    parent = command.planning_parent_run_id
-    if command.run_id != continuation_id(parent):
-        raise ContractError("planning_continuation_run_id_mismatch")
-    manifest, source = _eligible(journal, parent)
-    root, depth, limit = _lineage(manifest, parent, command.planning_continuation_limit)
-    expected = _command(source, parent, command.run_id, limit)
-    if command != expected:
-        raise ContractError("planning_continuation_command_binding_mismatch")
-    if manifest["materials_hash"] != materials_hash(materials.as_payload()):
-        raise ContractError("planning_continuation_material_binding_mismatch")
-    candidate_ref, candidate, review_ref, review = last_pair(journal, parent)
-    proposal = planning_snapshot(candidate["output"])
-    assessment = PlanReviewOutput.model_validate(review["output"])
-    proposal.validate_against(material_locators=materials.material_catalog)
-    assessment.validate_against(proposal, material_locators=materials.material_catalog)
-    if (
-        proposal.status != "ready"
-        or assessment.decision != "revise"
-        or any(item.blocking for item in assessment.research_requests)
-    ):
-        raise ContractError("planning_continuation_requires_revisable_candidate")
-    binding = dict(
-        contract=CONTRACT,
-        parent_run_id=str(parent),
-        root_run_id=str(root),
-        depth=depth,
-        max_additional_revisions=limit,
-        parent_manifest_hash=digest(manifest),
-        candidate_plan_ref=candidate_ref.model_dump(mode="json"),
-        candidate_plan_hash=digest(proposal.model_dump(mode="json")),
-        plan_review_ref=review_ref.model_dump(mode="json"),
-        plan_review_hash=digest(assessment.model_dump(mode="json")),
-        materials_hash=manifest["materials_hash"],
-    )
-    return binding, manifest, candidate, review
-
-
-def verify(journal, command, manifest, materials):
-    binding, _, candidate, review = source_binding(journal, command, materials)
-    if manifest.get(KEY) != binding:
-        raise ContractError("planning_continuation_binding_changed")
-    return candidate, review
-
-
 class ApprovedEditorialPlan(Contract):
     contract: Literal["approved-editorial-plan/1"] = "approved-editorial-plan/1"
     source_run_id: UUID
@@ -488,56 +346,15 @@ def result(command, plan, totals):
     )
 
 
-def restore(journal, run_id, materials, manifest=None):
+def restore(journal, run_id, materials):
+    """Collect the research reports selected with this run's plan and with the plan it inherited."""
     if not hasattr(materials, "runtime_annex"):
         return
     with journal.read_operation():
-        _restore(journal, run_id, materials, manifest)
-
-
-def _restore(journal, run_id, materials, current_manifest):
-    materials.runtime_annex.clear()
-    if journal.run(run_id) is None:
-        return
-    inherited = getattr(getattr(materials, "fixed", None), "source_run_id", None)
-    pending, seen = [run_id] + ([inherited] if inherited else []), set()
-    while pending:
-        current = pending.pop()
-        if current in seen:
-            continue
-        seen.add(current)
-        manifest = (
-            current_manifest
-            if current == run_id and current_manifest is not None
-            else journal.manifest(current)
-        )
-        for key in ("planning_continuation", "editorial_continuation"):
-            if manifest.get(key):
-                from uuid import UUID
-
-                pending.append(UUID(manifest[key]["parent_run_id"]))
-        for plan_hash, selections in load(journal, current).items():
-            materials.runtime_annex.setdefault(plan_hash, []).extend(selections)
-
-
-def assemble(command, parent, binding):
-    manifest = deepcopy(parent)
-    stages = stages_for(command)
-    manifest.update(
-        command=command_payload(command),
-        stages=list(stages),
-        created_at=timestamp(),
-        **{KEY: binding},
-    )
-    for field in ("prompt_refs", "response_schemas"):
-        manifest[field] = {stage: manifest[field][stage] for stage in stages}
-    if "writer_response_contract" in manifest:
-        labels = parent["writer_response_contract"]["speakers"]
-        verify_pin(parent, labels)
-        manifest["writer_response_contract"] = contract_pin(manifest, labels)
-    return manifest
-
-
-def create(command, journal, materials):
-    binding, parent, _, _ = source_binding(journal, command, materials)
-    return journal.create_run(command, assemble(command, parent, binding))
+        materials.runtime_annex.clear()
+        if journal.run(run_id) is None:
+            return
+        inherited = getattr(getattr(materials, "fixed", None), "source_run_id", None)
+        for current in dict.fromkeys([run_id] + ([inherited] if inherited else [])):
+            for plan_hash, selections in load(journal, current).items():
+                materials.runtime_annex.setdefault(plan_hash, []).extend(selections)

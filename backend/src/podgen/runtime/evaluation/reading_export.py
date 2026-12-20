@@ -70,9 +70,7 @@ def export_readings(journal, run_id, manifest, write_json, write_text, *, names,
             if ru
             else ("Listener reading" if base_stage(stage) == "reader-review" else "Fact review")
         )
-        from podgen.runtime.editorial.continuation import offset
-
-        title += (" · версия " if ru else " · version ") + str(offset(manifest) + index + 1)
+        title += (" · версия " if ru else " · version ") + str(index + 1)
         lines.extend(["## " + title, "", review["recommendation"], "", review["listener_answer"], ""])
         if "audit" in review:
             from podgen.writing.reading_audit.report import render

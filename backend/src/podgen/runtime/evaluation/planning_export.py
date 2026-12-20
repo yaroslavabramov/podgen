@@ -203,18 +203,6 @@ def export_planning(journal, run_id, *, language, names):
 
         selected, candidate = latest_candidate(journal, run_id, manifest["stages"])
         if selected is None:
-            if journal.manifest(run_id).get("planning_continuation"):
-                from .planning_continuation.export import seed_records
-
-                candidate, review = seed_records(journal, journal.manifest(run_id))
-                rendered = render_plan(
-                    candidate,
-                    review,
-                    False,
-                    language,
-                    material_titles=names,
-                )
-                return rendered, None
             return None, None
         review = None
         from podgen.writing import plan_editing

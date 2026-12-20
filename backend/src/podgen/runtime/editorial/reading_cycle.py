@@ -1,10 +1,9 @@
 """Run the episode readings and hand a complete revision to both reviewers."""
 
 from podgen.domain.canonical import digest
-from podgen.runtime.editorial.continuation import split_usage
 from podgen.runtime.editorial.contracts import RunFailure
 from podgen.runtime.editorial.drafting import ReviewedScript, execute_stage, script_content
-from podgen.runtime.editorial.outcome import KEY, complete, decide, offset, seed
+from podgen.runtime.editorial.outcome import complete, decide
 from podgen.runtime.editorial.reading import execute_reading_stage
 from podgen.runtime.editorial.recording import execute_recording
 from podgen.runtime.editorial.workflow import VERSION, repair_round, round_ref, round_stage
@@ -37,13 +36,9 @@ def execute_reading_cycle(
         guard=guard,
     )
 
-    continuing = KEY in manifest
-
     def run_stage(stage, **inputs):
         guard.checkpoint()
         result = execute_reading_stage(stage, **common, **inputs)
-        if result.declined:
-            raise RunFailure("terminal_editorial_cut_declined", run_id=command.run_id)
         outputs[stage], records[stage] = result.output, result.ref.model_dump(mode="json")
         totals["input"] += result.input_tokens
         totals["output"] += result.output_tokens_or_reservation
@@ -78,14 +73,7 @@ def execute_reading_cycle(
         return result.record, result.ref.model_dump(mode="json"), result.revision
 
     active = None
-    if continuing:
-        totals.update(manifest[KEY]["inherited_usage"])
-        script, script_ref, readings, refs = seed(journal, manifest)
-        outputs["draft"], records["draft"] = script, script_ref
-        decision, _ = decide(manifest, 0, readings, script)
-        script_record, script_ref, active = rewrite(1, script, script_ref, readings, refs, decision)
-        script = script_record["output"]
-    elif command.initial_script_ref is not None:
+    if command.initial_script_ref is not None:
         script_record = journal.repo.get_runtime(command.project_id, command.initial_script_ref)
         script = script_content(script_record, materials.speaker_labels)
         script_ref = command.initial_script_ref.model_dump(mode="json")
@@ -104,7 +92,7 @@ def execute_reading_cycle(
         totals["output"] += initial.output_tokens_or_reservation
     rounds = []
     repair = repair_round(manifest["command"])
-    for index in range(1 if continuing else 0, (repair or command.max_script_revisions) + 1):
+    for index in range((repair or command.max_script_revisions) + 1):
         readings, refs, reports = {}, {}, {}
         for origin, base in (("reader", "reader-review"), ("fact", "fact-review")):
             stage = round_stage(base, index)
@@ -128,8 +116,6 @@ def execute_reading_cycle(
             reading_refs=refs,
             decision=decision,
         )
-        if continuing:
-            round_record["global_revision_index"] = offset(manifest) + index
         ref = round_ref(command.run_id, index)
         rounds.append(ref.model_dump(mode="json"))
         if status is not None:
@@ -150,13 +136,6 @@ def execute_reading_cycle(
             )
             if gap := decision.get("shortfall"):
                 outcome["shortfall"] = gap
-            if continuing:
-                outcome.update(
-                    revisions_completed=offset(manifest) + index,
-                    max_total_revisions=manifest[KEY]["max_total_revisions"],
-                    usage_ledger=split_usage(manifest, totals),
-                )
-
             return complete(journal, command.run_id, manifest, outcome, round_record)
         journal.record(round_record, record_id=ref.record_id)
         reviewed = ReviewedScript(script_ref, script_record, reports)

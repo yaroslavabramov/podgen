@@ -1,7 +1,5 @@
 """Freeze original admission references when a writing run reuses earlier work."""
 
-from uuid import UUID
-
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.research.hosted.journal import ResearchJournal
@@ -26,12 +24,6 @@ def freeze(journal, store, materials, guard, parent_run_ids=()):
     fixed_parent = getattr(getattr(materials, "fixed", None), "source_run_id", None)
     if fixed_parent is not None and fixed_parent != store.run_id:
         parents.append(fixed_parent)
-    with journal.read_operation():
-        if journal.run(store.run_id) is not None:
-            manifest = journal.manifest(store.run_id)
-            for key in ("planning_continuation", "editorial_continuation"):
-                if manifest.get(key):
-                    parents.append(UUID(manifest[key]["parent_run_id"]))
     parents = list(dict.fromkeys(parents))
     if store.run_id in parents:
         raise ContractError("research_material_inheritance_cycle")

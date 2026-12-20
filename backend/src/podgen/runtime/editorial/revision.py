@@ -6,12 +6,10 @@ from dataclasses import dataclass
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict, ContractError
-from podgen.runtime.editorial.continuation import offset
 from podgen.writing import prompt_cache
 from podgen.writing.model_policy import EXPANSIONS
 from podgen.writing.prompts.text import text as prompt_text
 from podgen.writing.reading_audit.scopes import select_mode
-from podgen.writing.revision import terminal_cut
 from podgen.writing.revision.apply import materialize
 from podgen.writing.revision.assignment import history_entry, required, required_readings
 from podgen.writing.revision.context import DIALOGUE_VERSION
@@ -58,19 +56,10 @@ def operation(
     version,
     *,
     revision_context_contract=None,
-    final_cut=False,
     shortfall=None,
     edits_applied=False,
 ):
     try:
-        if final_cut:
-            return dict(
-                mode="targeted",
-                script_version=version,
-                targets=[terminal_cut.offered_target(script, readings)],
-                sequences=[],
-                terminal_cut=terminal_cut.VERSION,
-            )
         if shortfall:
             edits = not edits_applied and any(
                 required(f) for review in readings.values() for f in review["findings"]
@@ -97,8 +86,6 @@ def operation(
 
 
 def bound_schema(manifest, selection):
-    if "terminal_cut" in selection:
-        return deepcopy(manifest[terminal_cut.SCHEMA_KEY])
     result = deepcopy(manifest["revision_response_schemas"][selection["mode"]])
     if not selection.get("timing_only") and not any("reply_to" in target for target in selection["targets"]):
         result.pop("description", None)
@@ -141,14 +128,10 @@ def model_operation(selection):
         if selection["timing_only"]:
             gap = selection["shortfall"]
             view["words_missing"] = gap["minimum_words"] - gap["current_words"]
-    if "terminal_cut" in selection:
-        view["constraint"] = prompt_text("revision", "constraint")
     return view
 
 
 def output_model(selection):
-    if "terminal_cut" in selection:
-        return terminal_cut.TerminalCutRevision
     return {"targeted": TargetedRevision, "sequence": SequenceRevision, "structural": StructuralRevision}[
         selection["mode"]
     ]
@@ -157,26 +140,9 @@ def output_model(selection):
 def apply(
     selection, wire, *, script, composition, speakers, expected_hash, unresolved_questions=None, receipts=()
 ):
-    payload = wire
-    if "terminal_cut" in selection:
-        decision = terminal_cut.TerminalCutRevision.model_validate(wire)
-        if decision.decline_reason is not None:
-            if digest(script) != expected_hash:
-                raise ValueError("revision_source_version_mismatch")
-            return (
-                script,
-                composition,
-                dict(
-                    contract=REVISION_VERSION,
-                    operation=deepcopy(selection),
-                    wire_output=deepcopy(wire),
-                    application=dict(base_script_hash=expected_hash, decline_reason=decision.decline_reason),
-                ),
-            )
-        payload = decision.model_dump(mode="json", exclude={"decline_reason"})
     output, state, proof = materialize(
         selection["mode"],
-        payload,
+        wire,
         script=script,
         catalog=selection["targets"],
         speakers=speakers,
@@ -307,11 +273,10 @@ def prepare(
     selection = operation(
         script,
         readings,
-        int(stage.rsplit("-", 1)[1]) - 1 + offset(manifest),
+        int(stage.rsplit("-", 1)[1]) - 1,
         revision_context_contract=revision_context_from_manifest(manifest),
         shortfall=shortfall,
         edits_applied=expanding,
-        final_cut=manifest["command"].get("editorial_terminal_cut", False),
     )
     return RevisionInvocation(
         selection,

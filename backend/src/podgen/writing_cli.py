@@ -92,7 +92,6 @@ def parser():
     run.add_argument("--max-plan-revisions", type=int, choices=[0, 1], default=1)
     run.add_argument("--max-script-revisions", type=int, choices=[0, 1, 2], default=2)
     run.add_argument("--initial-script-ref", help="Saved complete script RuntimeRef JSON or @file")
-    run.add_argument("--repeat-index", type=int, default=0)
     from podgen.runtime.editorial.accounting import PRODUCTION_RUN_LIMITS
 
     run.add_argument(
@@ -135,14 +134,9 @@ def parser():
                 help="Explicit run-wide input ceiling after a proven unsent total-input refusal",
             )
     from podgen.editorial_cli import add_commands
-    from podgen.runtime.evaluation.planning_continuation.cli import add_command
 
     add_commands(sub)
-    continuation = add_command(sub)
-    from podgen.runtime.evaluation.editorial_continuation.cli import add_command as add_editorial_continuation
-
-    add_editorial_continuation(sub)
-    for action in (run, sub.choices["resume"], continuation):
+    for action in (run, sub.choices["resume"]):
         action.add_argument(
             "--stop-after-plan",
             action="store_true",
@@ -234,22 +228,6 @@ def main(argv=None):
         if args.command == "resume":
             data = journal.manifest(args.run_id)["command"]
             command = WritingRunCommand.model_validate(data)
-        elif args.command == "continue-editorial":
-            from podgen.runtime.evaluation.editorial_continuation.cli import command_for, prepare
-
-            command = command_for(args, journal)
-            if args.preview_only:
-                print(json.dumps(prepare(repo, command, args.export_dir), ensure_ascii=False))
-                return 0
-        elif args.command == "continue-planning":
-            from podgen.runtime.evaluation.planning_continuation.cli import command_for, prepare
-
-            if args.preview_only and args.stop_after_plan:
-                raise ContractError("choose_preview_or_stop_after_plan")
-            command = command_for(args, journal)
-            if args.preview_only:
-                print(json.dumps(prepare(repo, command, args.export_dir), ensure_ascii=False))
-                return 0
         else:
             command = WritingRunCommand(
                 run_id=args.run_id,
@@ -274,7 +252,6 @@ def main(argv=None):
                 initial_script_ref=wire_ref(args.initial_script_ref, RuntimeRef)
                 if args.initial_script_ref
                 else None,
-                repeat_index=args.repeat_index,
                 limits=RunLimits(
                     max_total_input_tokens=args.max_total_input_tokens,
                     max_total_output_tokens=args.max_total_output_tokens,

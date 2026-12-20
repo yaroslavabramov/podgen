@@ -18,9 +18,6 @@ First solve the assigned problems and check the joins. Call finish_edits with th
 Bring the script to its minimum length. words_missing is the number of additional spoken words required. Use the sources to develop what someone tried, how it worked or what changed as a result. Use replace_text to develop an existing moment in place so listeners hear it once. Use insert_text for a new passage. Read across the joins with read_script and edit either side, including your own additions. Preserve the editorial decisions and factual corrections. Every edit updates words_missing. Return the latest version when the joins work and words_missing is zero.
 {{endsection}}
 
-{{section constraint}}
-Read the offered passage with the surviving script. Return one delete of the only target if cutting it alone resolves the assignment without loss of necessary meaning. If it does not, return no edits and explain why in decline_reason.
-{{endsection}}
 {{section Composition}}
 The working narrative choices selected with this script, not new client requirements.
 {{endsection}}
@@ -32,14 +29,6 @@ Selected changes of emphasis, order or disclosure and their reasons; may be empt
 {{section ReplaceText.text}}
 Complete replacement for this offered text range only.
 {{endsection}}
-{{section TerminalCutRevision.edits}}
-Delete the offered passage only if the surviving dialogue resolves the assigned problem.
-{{endsection}}
-
-{{section TerminalCutRevision.decline_reason}}
-If a cut alone cannot safely resolve the assignment, return no edits and explain why.
-{{endsection}}
-
 {{section replace_text}}
 Replace one exact, unique quote in the current utterance, or use null for the whole utterance. Keep its speaker and index. Indices are stable throughout this revision. Calls run in order. Batch independent edits together.
 {{endsection}}

@@ -14,11 +14,8 @@ DEDICATED = (*BLIND, POLISH)
 CANDIDATES = ("plan", "plan-revise", POLISH)
 
 
-def stages(*, continuation=False):
-    rounds = list(zip(CANDIDATES, ORDINARY, BLIND, strict=True))
-    if continuation:
-        rounds = rounds[1:]
-    return tuple(stage for group in rounds for stage in group)
+def stages():
+    return tuple(stage for group in zip(CANDIDATES, ORDINARY, BLIND, strict=True) for stage in group)
 
 
 def role(stage):

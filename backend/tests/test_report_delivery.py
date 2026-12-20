@@ -229,8 +229,6 @@ def test_entry_point_uses_pinned_contract_without_rereading_manifest(monkeypatch
     command = NS(
         project_id=uuid4(),
         run_id=uuid4(),
-        planning_parent_run_id=None,
-        editorial_parent_run_id=None,
         material_parent_run_id=None,
     )
     assert source.resolver(command, inputs, manifest=snapshot).report_delivery == VERSION

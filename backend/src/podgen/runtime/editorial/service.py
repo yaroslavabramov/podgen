@@ -75,8 +75,6 @@ class WritingService:
             raise AccessDenied()
         if stop_after_plan and command.plan_mode != "own-plan":
             raise ContractError("stop_after_plan_requires_own_plan")
-        if stop_after_plan and command.editorial_parent_run_id is not None:
-            raise ContractError("editorial_continuation_has_no_planning")
         journal = WritingJournal(self.repo, command.project_id)
         with journal.lock(command.run_id):
             source = self.materials
@@ -113,9 +111,7 @@ class WritingService:
             gateway = run_gateway.bind(
                 journal, run, materials, source, guard, recovery, factory, self.gateway_options
             )
-            totals = dict(
-                manifest.get("editorial_continuation", {}).get("inherited_usage", {"input": 0, "output": 0})
-            )
+            totals = dict(input=0, output=0)
             if not stop_after_plan:
                 checkpoint.mark(journal, "resumed", datetime.now(timezone.utc))
             journal.status(command.run_id, "running")
@@ -146,11 +142,7 @@ class WritingService:
         outputs, records = {}, {}
         try:
             own_plan = None
-            if command.editorial_parent_run_id is not None:
-                from podgen.runtime.editorial.outcome import own_plan as inherited_plan
-
-                own_plan = inherited_plan(journal, manifest)
-            elif command.plan_mode == "own-plan":
+            if command.plan_mode == "own-plan":
                 own_plan = execute_planning(
                     journal=journal,
                     gateway=gateway,

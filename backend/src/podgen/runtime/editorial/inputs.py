@@ -27,15 +27,7 @@ SOURCE_REF = TypeAdapter(ArtifactRef | RuntimeRef)
 
 
 def _parents(command):
-    return tuple(
-        parent
-        for parent in (
-            command.planning_parent_run_id,
-            command.editorial_parent_run_id,
-            command.material_parent_run_id,
-        )
-        if parent is not None
-    )
+    return (command.material_parent_run_id,) if command.material_parent_run_id is not None else ()
 
 
 @dataclass(frozen=True)
@@ -65,7 +57,6 @@ class RunMaterials:
             command.plan_mode == "fixed-plan"
             and command.fixed_plan_input_ref is None
             and command.initial_script_ref is None
-            and command.editorial_parent_run_id is None
         ):
             raise ContractError("fixed_editorial_input_required")
         materials = load_materials(

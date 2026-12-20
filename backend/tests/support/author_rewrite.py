@@ -1,4 +1,4 @@
-"""Shared episode terminal cut test inputs and helpers."""
+"""Replace the author's reply inside a provider envelope."""
 
 import json
 

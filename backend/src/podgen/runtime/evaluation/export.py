@@ -88,11 +88,6 @@ def _render(journal, row, directory, archive):
     if elapsed.authorizations:
         result["authorized_max_elapsed_seconds"] = elapsed.ceiling
         write_json(Path("elapsed-authorizations.json"), elapsed.authorizations)
-    if manifest.get("planning_continuation"):
-        from .planning_continuation.export import export as export_continuation
-
-        export_continuation(journal, manifest, write_json)
-        result["planning_continuation"] = manifest["planning_continuation"]
     from podgen.runtime.editorial.budgets import effective_ceiling
 
     ceiling = effective_ceiling(journal, run_id, manifest=manifest, attempts=journal.attempt_rows)
@@ -154,9 +149,5 @@ def _render(journal, row, directory, archive):
                     plan_review_ref=proof["plan_review_ref"],
                     planning_clearance_ref=clearance_ref(run_id).model_dump(mode="json"),
                 )
-    if manifest.get("editorial_continuation"):
-        from .editorial_continuation.export import export as export_editorial
-
-        result.update(export_editorial(journal, run_id, manifest, write_json))
     write_json(Path("run.json"), result)
     return result

@@ -148,7 +148,7 @@ def execute_recording(*, journal, gateway, generation, command, manifest, materi
 
     tools = manifest.get(source_tool_contract.KEY)
     navigation = source_tool_contract.catalog_view(tools, recording=True)
-    restore_annex(journal, command.run_id, materials, manifest)
+    restore_annex(journal, command.run_id, materials)
     teller_base = role_payload(
         "draft", materials, approved_plan=teller_plan(plan), research_navigation=navigation
     )

@@ -19,8 +19,8 @@ from podgen.runtime.evaluation.preview_snapshot import load_preview_snapshot
 from podgen.writing.duration_views import word_count
 from tests.episode_production_support import setup_episode
 from tests.reading_audit_cases import report
+from tests.support.author_rewrite import rewrite_reply
 from tests.support.episode_editorial_recovery import UnresolvedProvider
-from tests.support.episode_terminal_cut import rewrite_reply
 
 
 class ShorteningWriter(UnresolvedProvider):

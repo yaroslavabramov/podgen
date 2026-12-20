@@ -4,7 +4,7 @@ from uuid import UUID
 
 from podgen.persistence.database import one
 
-PARENTS = ("editorial_parent_run_id", "material_parent_run_id", "planning_parent_run_id")
+PARENTS = ("material_parent_run_id",)
 
 
 def lineage(tx, project, run_id):

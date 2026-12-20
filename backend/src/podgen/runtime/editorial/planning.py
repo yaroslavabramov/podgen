@@ -116,18 +116,9 @@ def run(call, journal, command, manifest, materials):
         if has_blocking_requests(candidate):
             raise RunFailure("planning_needs_research", run_id=command.run_id)
 
-    if command.planning_parent_run_id is None:
-        candidate, candidate_ref = call("plan")
-        ready(candidate)
-        assessment = assess(call, journal, command.run_id, 0, candidate, candidate_ref)
-    else:
-        from podgen.runtime.editorial.plans import verify
-
-        seed, record = verify(journal, command, manifest, materials)
-        binding = manifest["planning_continuation"]
-        assessment = Assessment(
-            seed["output"], binding["candidate_plan_ref"], record, binding["plan_review_ref"]
-        )
+    candidate, candidate_ref = call("plan")
+    ready(candidate)
+    assessment = assess(call, journal, command.run_id, 0, candidate, candidate_ref)
     if assessment.output["decision"] == "revise" and command.max_plan_revisions:
         candidate, candidate_ref = call(
             "plan-revise",

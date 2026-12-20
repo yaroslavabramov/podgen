@@ -83,6 +83,6 @@ Read `review-result.md` for the episode decision, then compare `draft.txt` and `
 pgwrite resume --run-id "$RUN_UUID" --export-dir "$RUN_DIR"
 ```
 
-Resume replaces a refused or unacknowledged request automatically within the technical recovery limit. An anchor repair selects from supplied passages only and preserves the original review and rejected response. After a dollar refusal, resume with `--retry-total-input-budget REFUSED_INVOCATION_UUID --max-total-usd N`. `continue-editorial` explicitly extends a finished evaluation.
+Resume replaces a refused or unacknowledged request automatically within the technical recovery limit. An anchor repair selects from supplied passages only and preserves the original review and rejected response. After a dollar refusal, resume with `--retry-total-input-budget REFUSED_INVOCATION_UUID --max-total-usd N`.
 
 Runs created before the current writing path are not supported; start a new run.

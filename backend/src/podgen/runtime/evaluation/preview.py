@@ -28,11 +28,8 @@ def preview_request(
 ):
     from podgen.writing import plan_editing
 
-    from .editorial_continuation.preview import resolve as resolve_editorial_inputs
-    from .planning_continuation.preview import validate as validate_continuation_preview
     from .preview_inputs import validate_preview_inputs, validate_preview_snapshots
 
-    inputs = resolve_editorial_inputs(snapshot, inputs)
     if not snapshot and stage in plan_editing.ORDINARY[1:]:
         raise ContractError("preview_requires_prepared_plan_reading")
     messages_tool_policy = tool_policy(snapshot.manifest, stage) if snapshot else TOOL_POLICY
@@ -51,10 +48,6 @@ def preview_request(
         from podgen.writing.author_reply import verify_pin
 
         verify_pin(snapshot.manifest, materials.speaker_labels)
-    if snapshot and snapshot.fact_plan is not None:
-        if inputs.get("approved_plan") not in (None, snapshot.fact_plan):
-            raise ContractError("preview_claim_scope_plan_mismatch")
-        inputs["approved_plan"] = snapshot.fact_plan
     from .plan_editing.preview import preview as plan_preview
 
     edited = plan_preview(run_id, stage, profile, materials, snapshot, behavior, inputs, messages_tool_policy)
@@ -63,7 +56,6 @@ def preview_request(
     validate_preview_inputs(stage, fixed=materials.fixed is not None, inputs=inputs)
     story = story_planning.from_manifest(snapshot.manifest) if snapshot else story_planning.VERSION
     validate_preview_snapshots(stage, materials, inputs)
-    validate_continuation_preview(stage, snapshot, inputs)
     inputs = {key: value for key, value in inputs.items() if value is not None}
     context = PreviewContext(
         run_id=run_id,

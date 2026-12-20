@@ -173,15 +173,7 @@ STAGES = ("revise-1", "reader-review-1", "fact-review-1")
 
 
 def stages_for(command, *, expansion=True):
-    if command.editorial_parent_run_id is not None:
-        continuation_stages = STAGES
-
-        return continuation_stages
-    planning = (
-        plan_editing.stages(continuation=command.planning_parent_run_id is not None)
-        if command.plan_mode == "own-plan"
-        else ()
-    )
+    planning = plan_editing.stages() if command.plan_mode == "own-plan" else ()
     ceiling = command.max_script_revisions + int(command.episode_editorial_policy is not None)
     regular = command.max_script_revisions if expansion and command.episode_editorial_policy else 0
     return (*planning, *reading_stages(ceiling, expand_after=regular))

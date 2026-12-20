@@ -236,15 +236,13 @@ def script_content(record, speaker_labels):
     return script
 
 
-def material_handler(journal, command, manifest, *, script_ref, script, totals, terminal_cut=False):
+def material_handler(journal, command, manifest, *, script_ref, script, totals):
     """Pause the run when the writer asks for material instead of returning a script."""
 
     def handle(invocation, raw, prior, profile, pending):
         raw = unwrap_author_result(raw, invocation["stage"])
         if not isinstance(raw, MaterialRequest):
             return raw
-        if terminal_cut:
-            raise ValueError("terminal_cut_requires_delete_or_decline")
         if pending is not None:
             pending.commit()
         pause(
@@ -312,7 +310,7 @@ def execute_stage(
 
         contract = manifest.get(source_tool_contract.KEY)
         if source_tool_contract.catalog_view(contract):
-            restore_annex(journal, command.run_id, materials, manifest)
+            restore_annex(journal, command.run_id, materials)
         return compile_role_request(
             command.run_id,
             stage,

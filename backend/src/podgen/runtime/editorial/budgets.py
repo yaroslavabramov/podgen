@@ -137,7 +137,7 @@ def attempt_snapshot(journal, run_id, *, manifest=None):
 
 def _charged_before(journal, manifest, target, rows):
 
-    total = manifest.get("editorial_continuation", {}).get("inherited_usage", {}).get("input", 0)
+    total = 0
     for row in rows:
         total += attempt_usage(journal, row, 0, manifest=manifest)["input"]
         if row["invocation_id"] == target["invocation_id"]:

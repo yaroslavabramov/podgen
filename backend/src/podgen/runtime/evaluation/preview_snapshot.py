@@ -21,9 +21,6 @@ class PreviewSnapshot:
     composition: dict | None = None
     edit_history: list | None = None
     expansion_readings: dict | None = None
-    planning_inputs: dict | None = None
-    fact_plan: dict | None = None
-    continuation_inputs: dict | None = None
     reading_audit_context: dict | None = None
     fact_navigation_view: dict | None = None
     plan_editorial_request: dict | None = None
@@ -41,7 +38,7 @@ def load_preview_snapshot(journal, generation, run_id, stage, materials):
         materials.runtime_admissions[:] = restore(journal, run_id, materials)
         from podgen.runtime.editorial.plans import restore as restore_annex
 
-        restore_annex(journal, run_id, materials, manifest)
+        restore_annex(journal, run_id, materials)
     if materials_hash(materials.as_payload()) != manifest["materials_hash"]:
         raise Conflict("preview_frozen_materials_mismatch")
     prompt = manifest["prompt_refs"].get(stage)
@@ -83,8 +80,6 @@ def load_preview_snapshot(journal, generation, run_id, stage, materials):
                 }
             state = revision_state(journal, corrected)
             composition, history = state.composition, state.edit_history
-    from .planning_continuation.preview import attach
-
     snapshot = PreviewSnapshot(
         manifest, instructions, script, composition, edit_history=history, expansion_readings=readings
     )
@@ -102,12 +97,5 @@ def load_preview_snapshot(journal, generation, run_id, stage, materials):
             if not isinstance(view, dict) or "reports" not in view:
                 raise Conflict("preview_fact_navigation_missing")
             snapshot = replace(snapshot, fact_navigation_view=view)
-    from .editorial_continuation.preview import attach as attach_editorial
 
-    return attach_audit(
-        attach_editorial(attach(snapshot, journal, run_id, stage, materials), journal, run_id, stage),
-        journal,
-        run_id,
-        stage,
-        materials,
-    )
+    return attach_audit(snapshot, journal, run_id, stage, materials)

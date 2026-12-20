@@ -154,7 +154,7 @@ class Commission:
         source, manifest, materials, revision = self.source, self.manifest, self.materials, self.revision
         contract = manifest.get(source_tool_contract.KEY)
         if source.base == "revise" and source_tool_contract.catalog_view(contract):
-            restore_annex(self.journal, self.command.run_id, materials, manifest)
+            restore_annex(self.journal, self.command.run_id, materials)
         return compile_reading_request(
             self.command.run_id,
             source.stage,
@@ -312,7 +312,6 @@ def execute_reading_stage(
                 script_ref=script_ref,
                 script=script,
                 totals=totals,
-                terminal_cut=command.editorial_terminal_cut,
             ),
             failure=lambda error: "independent_reading_output_invalid",
         ),
@@ -335,9 +334,5 @@ def execute_reading_stage(
         result.ref,
         result.input_tokens,
         result.output_tokens_or_reservation,
-        bool(
-            source.base == "revise"
-            and record.get("revision", {}).get("application", {}).get("decline_reason")
-        ),
-        handoff,
+        revision=handoff,
     )

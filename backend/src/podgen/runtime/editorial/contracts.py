@@ -47,16 +47,9 @@ class WritingRunCommand(Contract):
     max_plan_revisions: Literal[0, 1] = 1
     max_script_revisions: Literal[0, 1, 2] = 2
     initial_script_ref: RuntimeRef | None = None
-    planning_parent_run_id: UUID | None = None
-    planning_continuation_limit: PositiveInt | None = None
-    editorial_parent_run_id: UUID | None = None
     material_parent_run_id: UUID | None = None
-    editorial_additional_input_tokens: int | None = Field(default=None, ge=0)
-    editorial_additional_output_tokens: int | None = Field(default=None, ge=0)
-    editorial_terminal_cut: bool = False
     episode_editorial_policy: Literal["episode-editorial/1"] | None = None
     initial_writing_cost_usd: WritingCostUSD | None = None
-    repeat_index: int = Field(default=0, ge=0)
     limits: RunLimits = Field(default_factory=RunLimits)
     # A dialogue draft recorded as a conversation of the show hosts instead of written by the author.
     recording: RecordingSpec | None = None
@@ -79,50 +72,18 @@ class WritingRunCommand(Contract):
 
     @model_validator(mode="after")
     def planning_profiles(self):
-        if self.episode_editorial_policy is not None and (
-            self.editorial_parent_run_id is not None or self.planning_parent_run_id is not None
-        ):
-            raise ValueError("invalid_episode_editorial_policy")
         if self.initial_writing_cost_usd is not None and (
             self.episode_editorial_policy is None or self.material_parent_run_id is not None
         ):
             raise ValueError("initial_writing_cost_requires_new_episode")
-        if self.recording is not None and (
-            self.initial_script_ref is not None or self.editorial_parent_run_id is not None
-        ):
+        if self.recording is not None and self.initial_script_ref is not None:
             raise ValueError("recording_requires_a_new_draft")
         if self.material_parent_run_id is not None and (
             self.material_parent_run_id == self.run_id
             or self.plan_mode != "fixed-plan"
             or self.fixed_plan_input_ref is None
-            or self.editorial_parent_run_id is not None
-            or self.planning_parent_run_id is not None
         ):
             raise ValueError("material_continuation_requires_saved_fixed_plan")
-        if self.editorial_parent_run_id is None:
-            if (
-                self.editorial_additional_input_tokens is not None
-                or self.editorial_additional_output_tokens is not None
-                or self.editorial_terminal_cut
-            ):
-                raise ValueError("editorial_continuation_required")
-        elif (
-            self.editorial_parent_run_id == self.run_id
-            or self.editorial_additional_input_tokens is None
-            or self.editorial_additional_output_tokens is None
-            or self.max_script_revisions != 1
-            or self.planning_parent_run_id is not None
-            or self.initial_script_ref is not None
-        ):
-            raise ValueError("invalid_editorial_continuation")
-        if (self.planning_parent_run_id is None) != (self.planning_continuation_limit is None):
-            raise ValueError("planning_continuation_requires_parent_and_limit")
-        if self.planning_parent_run_id is not None and (
-            self.planning_parent_run_id == self.run_id
-            or self.plan_mode != "own-plan"
-            or self.max_plan_revisions != 1
-        ):
-            raise ValueError("invalid_planning_continuation")
         if self.plan_mode == "own-plan" and self.fixed_plan_input_ref is not None:
             raise ValueError("own_plan_forbids_fixed_input")
         if self.plan_mode == "own-plan" and (
@@ -141,8 +102,6 @@ class WritingRunCommand(Contract):
 def command_payload(command):
     """Keep fingerprints of pre-policy strict commands stable."""
     payload = command.model_dump(mode="json")
-    if not command.editorial_terminal_cut:
-        payload.pop("editorial_terminal_cut")
     if command.episode_editorial_policy is None:
         payload.pop("episode_editorial_policy")
     if command.initial_writing_cost_usd is None:
@@ -151,16 +110,6 @@ def command_payload(command):
         payload.pop("recording")
     if command.material_parent_run_id is None:
         payload.pop("material_parent_run_id")
-    if command.planning_parent_run_id is None:
-        payload.pop("planning_parent_run_id")
-        payload.pop("planning_continuation_limit")
-    if command.editorial_parent_run_id is None:
-        for field in (
-            "editorial_parent_run_id",
-            "editorial_additional_input_tokens",
-            "editorial_additional_output_tokens",
-        ):
-            payload.pop(field)
     if command.plan_mode == "fixed-plan":
         for field in ("plan_mode", "planner_profile_ref", "plan_reviewer_profile_ref", "max_plan_revisions"):
             payload.pop(field)
