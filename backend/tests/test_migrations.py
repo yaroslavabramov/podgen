@@ -4,7 +4,7 @@ from io import BytesIO
 from uuid import uuid4
 
 from podgen.domain.canonical import content_hash
-from podgen.domain.contracts.common import ArtifactRef, ArtifactRevision, CodeProducer, RuntimeRef
+from podgen.domain.contracts.common import ArtifactRevision, CodeProducer, RuntimeRef
 from podgen.persistence.database import json_text, query
 from podgen.persistence.objects import FileObjectStore
 from podgen.persistence.publication_rows import timestamp
@@ -13,9 +13,10 @@ from tests.support.migrations import migration_database as migration_database
 
 
 def insert_v1(tx, project, producer, kind, body, blobs=()):
-    ref = ArtifactRef(kind=kind, artifact_id=uuid4(), revision_id=uuid4())
-    revision = ArtifactRevision(
-        ref=ref,
+    # The v1 schema accepted kinds that the current API no longer supports.
+    artifact_id, revision_id = uuid4(), uuid4()
+    revision = dict(
+        ref=dict(kind=kind, artifact_id=artifact_id, revision_id=revision_id),
         project_id=project,
         episode_id=None,
         producer=producer,
@@ -25,20 +26,20 @@ def insert_v1(tx, project, producer, kind, body, blobs=()):
         input_refs=[],
         content_hash=content_hash(kind, "1.0", body, [], list(blobs)),
     )
-    query(tx, "INSERT INTO artifacts VALUES(:p,:a,:k)", p=project, a=ref.artifact_id, k=kind)
+    query(tx, "INSERT INTO artifacts VALUES(:p,:a,:k)", p=project, a=artifact_id, k=kind)
     query(
         tx,
         """INSERT INTO artifact_revisions VALUES(
         :p,:r,:a,:k,NULL,'1.0',CAST(:body AS jsonb),'[]'::jsonb,CAST(:producer AS jsonb),
         :hash,:time,'project',:op,:fp)""",
         p=project,
-        r=ref.revision_id,
-        a=ref.artifact_id,
+        r=revision_id,
+        a=artifact_id,
         k=kind,
         body=json_text(body),
         producer=json_text(producer),
-        hash=revision.content_hash,
-        time=revision.created_at,
+        hash=revision["content_hash"],
+        time=revision["created_at"],
         op=uuid4(),
         fp="test-only",
     )
@@ -64,9 +65,9 @@ def test_fresh_database_and_upgrade_preserve_canonical_history(migration_databas
     # Seed the schema that existed at 0001. The current writer requires
     # columns added by later revisions, including reference_policy.
     handle = repo.objects.put(project, BytesIO(b"SYNTHETIC legacy revoked bytes"), "text/plain")
-    old_refs = []
+    old_revision_ids = []
     with db.transaction() as tx:
-        before = insert_v1(tx, project, producer, "Policy", policy)
+        original_policy = insert_v1(tx, project, producer, "Policy", policy)
         query(
             tx,
             "INSERT INTO blobs VALUES(:p,:key,:sha,:n,:m)",
@@ -88,12 +89,13 @@ def test_fresh_database_and_upgrade_preserve_canonical_history(migration_databas
                 body,
                 [dict(purpose="/legacy", hash=handle.sha256)],
             )
-            old_refs.append(revision.ref)
+            revision_id = revision["ref"]["revision_id"]
+            old_revision_ids.append(revision_id)
             query(
                 tx,
                 "INSERT INTO artifact_blobs VALUES(:p,:r,:key,'/legacy')",
                 p=project,
-                r=revision.ref.revision_id,
+                r=revision_id,
                 key=handle.storage_key,
             )
         query(
@@ -101,7 +103,7 @@ def test_fresh_database_and_upgrade_preserve_canonical_history(migration_databas
             "INSERT INTO invalidations VALUES(:p,:id,:r,'SYNTHETIC earlier access withdrawal','access')",
             p=project,
             id=uuid4(),
-            r=old_refs[0].revision_id,
+            r=old_revision_ids[0],
         )
 
     author_blob = repo.objects.put(project, BytesIO(b"SYNTHETIC legitimate author source"), "text/plain")
@@ -142,6 +144,7 @@ def test_fresh_database_and_upgrade_preserve_canonical_history(migration_databas
                 aud=audience,
             )
     migrate("head")
+    before = ArtifactRevision.model_validate(original_policy)
     assert repo.get(project, before.ref) == before
     assert repo.read_runtime_blob(project, old_wrapper, gold_blob) == b"SYNTHETIC legacy evaluator-only bytes"
     assert (
