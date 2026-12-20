@@ -523,7 +523,28 @@ detail and named the passage, so this run cannot isolate which helped.
 The editor again justified time by counting scenes. The arrest in A5
 and the handover in A6 were already in the original plan. The review
 did not explain what new material earned the extra time in those acts.
-The independent qualification recheck remains open.
+
+### Independent reading of the revised Louvre plan, 20 December
+
+Run `ea0b05a4` at `92de79fa` ran only `plan-qualifications-revised` on
+the same six acts from `13485d5d` that the general editor saw in
+`d7dbb9e7`. The request matched the preview and contained only the plan
+and language. No prior notes, tools, overrides or manual edits. One
+GPT-6.1 Terra call took 28 seconds and cost $0.013645.
+
+All eight original objections from `de1b376d` disappeared on inspection.
+The reader flagged two other interruptions, just as it had on the older
+revision. G1 asked the planner to avoid claiming why the police failed.
+Q8 explicitly asked it to preserve uncertainty about the balance of
+motives. Both constraints became statements in the story.
+
+The product combined the saved general acceptance with this reading and
+requested a local edit of A4 and A6. We stopped before that call. The old
+reader also targeted the repeated qualification in `working_answer`.
+This one missed it. The draft preview includes that field as
+`story.episode_answer`, outside the allowed edits. Check for this copy
+before declaring the plan clean. The plans differ across runs, so this
+does not isolate the effect of the shorter instructions.
 
 ## Long form
 
