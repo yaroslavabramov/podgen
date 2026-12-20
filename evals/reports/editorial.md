@@ -788,6 +788,51 @@ recovery checks covered interruption after a paid answer, a context
 checkpoint during a later act and replay of the final response. The
 remaining question is how much of the added material survives editing.
 
+### Editorial review of the seven-act Louvre draft, 20 December
+
+Resumed `ae9f277b` at `3575d66f` from the saved 66 paragraphs. The
+listener's first request matched the preview exactly. All six readings
+received their entire script in order. The listener had no research
+tools or sources. Both rechecks kept the tests for overloaded passages,
+repeated explanations and callbacks. Compared with the 19 December
+review at `8f4aaf97`, the listener's instructions went from 1,872 to
+1,272 words on first reading and 2,455 to 1,508 on recheck. Required
+response fields and types matched. Some instructions about audit
+coverage now live in field descriptions.
+
+The first fact check paused for a research handoff. Resumed from that
+turn with the same acquisition restriction as the draft. Six requests
+for further investigation and eight document requests returned
+unavailable. Built-in web search remained available and ran six times.
+No separate research job ran. All 39 model submissions matched their
+wire captures and cost $2.985930 in the journal. No manual text changes,
+prompt overrides, new plan, new draft or synthesis.
+
+| Text | Words | Puck estimate | Required listener / fact findings | Return passage, words |
+| --- | ---: | ---: | ---: | ---: |
+| Draft | 4,133 | 28:27 | 9 / 5 | 279 |
+| First revision | 3,800 | 26:09 | 3 / 3 | 148 |
+| Second revision | 3,971 | 27:20 | 1 / 1 | 336 |
+
+The first edit removed the theft recap and corrected the Sarajevo
+sequence. The second removed the duplicate reading of the signature
+while revising the letter. The approximate 77 by 53 cm survived all
+readings. The first edit introduced a bird riddle that the plan had
+explicitly excluded. The writer had the source passage but the compact
+assignment omitted that act's direction. The riddle survived even after
+the second assignment supplied the plan again.
+
+Falling 124 words below the minimum triggered a structural rewrite.
+It received the original plan and six current assignments. The earlier
+request to cut the return itinerary was absent. Paragraphs 59–62 grew
+by 188 words while the rest lost 17. The listener again required a
+sequence edit there. The fact checker could not confirm a new aside
+about the hotel's present name. The run ended at `revision_limit_exhausted`
+because the extra pass permits local edits only. No recording clearance.
+
+Open question for the next comparison: can the writer retain prior
+decisions about what to leave out when rebuilding a short script?
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.
