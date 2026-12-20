@@ -8,6 +8,7 @@ import pytest
 
 from podgen.runtime.editorial.attempts import successful_read_passages
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
+from podgen.runtime.models import reading_view
 from podgen.runtime.models.openai_provider import OpenAIProvider
 from podgen.writing.source_tools.corpus import SourceCorpus
 from tests.support.frozen_source_tools import materials
@@ -38,7 +39,13 @@ def test_search_then_read_after_restart_with_exact_private_receipts(monkeypatch)
         corpus.calls.append(name)
         if name == "search_sources":
             match = dict(source_id="S1", start=position, end=position + 6)
-            return dict(hits=[dict(match, preview="needle", read_start=start, aliases=[match])])
+            other = dict(match, start=position + 2000, end=position + 2006)
+            return dict(
+                hits=[
+                    dict(match, preview="needle", read_start=start, aliases=[match], alias_count=1),
+                    dict(other, preview="another hit", aliases=[other, match.copy()], alias_count=2),
+                ]
+            )
         return frozen.execute(name, args, **options)
 
     corpus.execute = execute
@@ -55,8 +62,10 @@ def test_search_then_read_after_restart_with_exact_private_receipts(monkeypatch)
             batch = [search, action(2, ref="F1.1"), action(3, source_id="S1", start=39000, end=None)]
         elif turn == 1:
             hit = results[0]["hits"][0]
-            assert set(hit) == {"ref", "source_id", "preview", "aliases"}
-            assert hit["ref"] == hit["aliases"][0]["ref"]
+            assert set(hit) == {"ref", "source_id", "preview"}
+            group = results[0]["hits"][1]
+            assert group["alias_count"] == 2
+            assert [row["ref"] for row in group["aliases"]] == [group["ref"], hit["ref"]]
             assert results[1]["error"] == "unknown_read_reference"
             assert results[2]["error"] == "invalid_source_tool_arguments"
             batch = [action(4, ref=hit["ref"])]
@@ -99,6 +108,42 @@ def test_search_then_read_after_restart_with_exact_private_receipts(monkeypatch)
         ("E5", start - 9600, start),
         ("E6", start + 9600, start + 19200),
     ]
+
+
+def test_catalog_keeps_usable_links_and_never_changes_the_saved_source():
+    redirect = "https://vertexaisearch.cloud.google.com/grounding-api-redirect/opaque"
+    url = "https://museum.example.org/catalog"
+    distinct = "https://museum.example.org/original"
+    rows = [
+        dict(reported_url=redirect, resolved_url=url),
+        dict(reported_url=url, resolved_url=url),
+        dict(reported_url=distinct, resolved_url=url),
+        dict(reported_url=distinct, resolved_url=None, limitations=["Closed"]),
+    ]
+    visible, _ = reading_view.project("list_sources", dict(sources=rows, next_offset=4), 0, 9600)
+    assert visible["next_offset"] == 4
+    assert visible["sources"] == [
+        dict(resolved_url=url),
+        dict(resolved_url=url),
+        dict(reported_url=distinct, resolved_url=url),
+        dict(reported_url=distinct, limitations=["Closed"]),
+    ]
+    assert rows[0]["reported_url"] == redirect
+
+
+def test_report_keeps_context_and_distinct_titles_on_continuation_pages():
+    page = dict(read_id="R1", material_id="M1", title="First", text="## First\n\nStory.")
+    first = dict(material_passage=page, context=[], next_start=16)
+    visible, links = reading_view.project("read_material", first, 0, 9600)
+    assert visible["material_passage"]["text"] == page["text"]
+    assert "title" not in visible["material_passage"] and "context" not in visible
+    assert links[visible["next"]]["start"] == 16
+    context = [dict(position="before", text="Story.", report_start=10, report_end=16)]
+    second = dict(material_passage=dict(page, read_id="R2", text="More."), context=context)
+    visible, _ = reading_view.project("read_material", second, 1, 9600)
+    assert visible["material_passage"]["title"] == "First"
+    assert visible["context"] == [dict(position="before", text="Story.")]
+    assert first["material_passage"]["title"] == "First"
 
 
 def test_supplemental_report_link_cannot_open_source_or_other_report(monkeypatch):

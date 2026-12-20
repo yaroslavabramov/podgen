@@ -76,7 +76,7 @@ def report(
             judgment="The actual change was compared with this assignment.",
             followup_finding=0 if still_open else None,
         )
-        for row in context["assignments"]
+        for row in ([] if first else context["assignments"])
     ]
     late = []
     if not first and required:
@@ -126,7 +126,7 @@ def report(
                 context_assessment="The changed text, surrounding meaning and available evidence were considered.",
                 reason="The current decision explicitly records whether this old conclusion remains applicable.",
             )
-            for row in context["previous_decisions"]
+            for row in ([] if first else context["previous_decisions"])
         ],
         late_findings=late,
         effect_on_episode=None if first else "The edit's effect on the whole account was assessed.",

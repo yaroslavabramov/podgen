@@ -3,6 +3,7 @@
 from copy import deepcopy
 
 from podgen.domain.source_tools import SEARCH_ACTIONS
+from podgen.writing.research_materials.views import source_entry
 
 _POSITIONS = ("start", "end", "read_start", "preview_start", "preview_end", "report_start", "report_end")
 
@@ -38,6 +39,10 @@ def search_view(result, number, search):
         alias(hit)
         for row in hit.get("aliases", ()):
             alias(row)
+        primary = dict(source_id=hit["source_id"], ref=hit["ref"])
+        if hit.get("alias_count", 1) == 1 and hit.get("aliases") == [primary]:
+            del hit["aliases"]
+            hit.pop("alias_count", None)
         for variant in hit.get("variants", ()):
             for version in variant["versions"]:
                 link(version, version["context"]["start"])
@@ -76,11 +81,20 @@ def page_view(result, page_size):
     view = {
         k: v
         for k, v in result.items()
-        if k not in ("next_start", "source_length", "material_length", "length")
+        if k not in ("next_start", "source_length", "material_length", "length", "context")
     }
     view[field] = without_positions(page)
-    if "context" in result:
+    if result.get("context"):
         view["context"] = [without_positions(row) for row in result["context"]]
+    if field == "material_passage":
+        if "sources" in result:
+            view["sources"] = [source_entry(row) for row in result["sources"]]
+        title = page.get("title")
+        if title and page["text"].partition("\n")[0].lstrip("# ").strip() == title:
+            del view[field]["title"]
+        for key in ("previous_material", "next_material"):
+            if view.get(key) is None:
+                view.pop(key, None)
     targets = {}
     identity = page.get("source_id") or page.get("material_id")
 
@@ -106,6 +120,8 @@ def project(name, result, index, page_size, *, search=None):
         return dict(result, report_excerpt=without_positions(result["report_excerpt"])), {}
     if name in SEARCH_ACTIONS:
         return search_view(result, index + 1, search)
+    if name in ("list_sources", "list_research_sources"):
+        return dict(result, sources=[source_entry(row) for row in result["sources"]]), {}
     if "passage" in result or "material_passage" in result:
         return page_view(result, page_size)
     return result, {}

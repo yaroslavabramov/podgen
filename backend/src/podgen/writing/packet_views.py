@@ -37,12 +37,16 @@ def validate_model_content(value):
 
 
 def assignment_view(packet):
-    assignment = packet.assignment.model_dump(mode="json")
-    assignment.pop("key")
-    assignment.pop("duration_estimate", None)
-    for field in ("excluded_topics", "style_guidance"):
+    """The outer request carries the output language. Preserve distinct client instructions."""
+    assignment = packet.assignment.model_dump(
+        mode="json", exclude={"key", "duration_estimate", "output_language"}
+    )
+    for field in ("title", "listener_outcome"):
+        if assignment[field] == assignment["question"]:
+            del assignment[field]
+    for field in ("required_topics", "excluded_topics", "style_guidance"):
         if not assignment[field]:
-            assignment.pop(field)
+            del assignment[field]
     return assignment
 
 

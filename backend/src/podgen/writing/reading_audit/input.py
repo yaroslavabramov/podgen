@@ -35,7 +35,9 @@ def packet_index(payload):
 
 
 def attach(payload, context, *, fact):
-    payload["audit_context"] = deepcopy(context)
-    if fact:
-        payload["audit_context"]["packet_evidence_index"] = packet_index(payload)
+    # The validator also needs the empty history on a first reading. The reader does not.
+    view = dict(phase="first") if context["phase"] == "first" else deepcopy(context)
+    if fact and (index := packet_index(payload)):
+        view["packet_evidence_index"] = index
+    payload["audit_context"] = view
     return payload

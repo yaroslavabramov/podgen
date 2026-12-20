@@ -87,9 +87,16 @@ def test_full_research_workflow_preserves_report_and_only_original_source_eviden
     draft = request_payload(journal.request(journal.invocation(command.run_id, "draft")))
     assert draft["support"][0]["text"] == REPORT[: REPORT.index("## Consequences")]
     assert "source_excerpts" not in draft["support"][0]
+    reader = request_payload(journal.request(journal.invocation(command.run_id, "reader-review")))
+    assert reader["audit_context"] == {"phase": "first"}
     fact = request_payload(journal.request(journal.invocation(command.run_id, "fact-review")))
-    assert fact["evidence"] == [] and all("text" not in row for row in fact["research_contents"])
+    assert fact["audit_context"] == {"phase": "first"}
+    assert "evidence" not in fact and all("text" not in row for row in fact["research_contents"])
+    assert fact["source_bibliography"]["includes"] == "coverage_and_limitations"
+    assert "research_cautions" not in fact
     revision = request_payload(journal.request(journal.invocation(command.run_id, "revise-1")))
+    assert revision["format"] == draft["assignment"]["format"]
+    assert "format" not in revision["assignment"]
     assert revision["review_source_passages"][0]["source_id"] == "S11"
     assert set(revision["review_source_passages"][0]) == {"ref", "source_id", "source", "text"}
     assert revision["revision_tasks"][0]["support_refs"] == [dict(card_id="M1")]

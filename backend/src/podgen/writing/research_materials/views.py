@@ -9,18 +9,39 @@ from podgen.research.materials.contracts import texts as texts
 
 def contents(packet):
     rows = packet.sections
-    return [
-        dict(
+    sections = []
+    for index, row in enumerate(rows):
+        section = dict(
             material_id=row.material_id,
             title=row.title,
             kind=row.kind,
             length=row.end - row.start,
-            previous_material=rows[index - 1].material_id if index else None,
-            next_material=rows[index + 1].material_id if index + 1 < len(rows) else None,
-            reported_source_ids=list(dict.fromkeys(item.source_id for item in row.occurrences)),
         )
-        for index, row in enumerate(rows)
-    ]
+        if index:
+            section["previous_material"] = rows[index - 1].material_id
+        if index + 1 < len(rows):
+            section["next_material"] = rows[index + 1].material_id
+        if row.occurrences:
+            section["reported_source_ids"] = list(dict.fromkeys(item.source_id for item in row.occurrences))
+        sections.append(section)
+    return sections
+
+
+def _is_citation_redirect(url):
+    try:
+        return urlsplit(url).hostname == "vertexaisearch.cloud.google.com"
+    except ValueError:
+        return False
+
+
+def source_entry(source):
+    """Keep the usable URL and any distinct citation. Do not change the archived record."""
+    row = {key: value for key, value in source.items() if value is not None and value != []}
+    reported = row.get("reported_url")
+    resolved = row.get("resolved_url")
+    if resolved and reported and (reported == resolved or _is_citation_redirect(reported)):
+        del row["reported_url"]
+    return row
 
 
 def source_catalog(materials, *, offset=0, limit=None, include_reported_url=False):
@@ -29,7 +50,7 @@ def source_catalog(materials, *, offset=0, limit=None, include_reported_url=Fals
     result = []
     for source in materials.packet.sources[offset : None if limit is None else offset + limit]:
         resolved = source.resolved_url
-        if resolved and urlsplit(resolved).hostname == "vertexaisearch.cloud.google.com":
+        if resolved and _is_citation_redirect(resolved):
             resolved = None
         result.append(
             dict(
@@ -69,7 +90,7 @@ def planning_view(materials, *, navigation=None):
 
     view = dict(research_contents=contents(materials.packet))
     if navigation is None:
-        view["source_catalog"] = source_catalog(materials)
+        view["source_catalog"] = [source_entry(row) for row in source_catalog(materials)]
     elif navigation is not CatalogView.NO_TOOLS:
         view["source_catalog"] = navigation.entry(
             offset=0, initial_source_count=len(materials.packet.sources)
@@ -79,18 +100,13 @@ def planning_view(materials, *, navigation=None):
 
 
 def selected_sections(materials, selected):
+    """The accompanying research_contents already identifies each section and its sources."""
     loaded = texts(materials)
     allowed = {row.material_id for row in materials.packet.sections}
     if set(selected) - allowed:
         raise ContractError("research_unknown_selected_material")
     return [
-        dict(
-            card_id=row.material_id,
-            kind=row.kind,
-            title=row.title,
-            text=loaded[row.document][row.start : row.end],
-            reported_source_ids=list(dict.fromkeys(item.source_id for item in row.occurrences)),
-        )
+        dict(card_id=row.material_id, text=loaded[row.document][row.start : row.end])
         for row in materials.packet.sections
         if row.material_id in selected
     ]

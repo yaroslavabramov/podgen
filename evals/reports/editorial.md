@@ -683,6 +683,25 @@ The new first plan was 12.6% longer in compact JSON. The plans,
 review notes, retrieved passages and call counts differed, so these
 totals do not isolate the effect of shortening the instructions.
 
+### Removing duplicate input data, 20 December
+
+Rebuilt all nine planning stages offline against the same `01a4c5fe`
+and `1bfe162a` requests, using the saved plans, reviews and 170 original
+tool results. At the same 35 turns, including 675 appearances of tool
+results in history, user data fell from 279,983 to 277,317 tokens and
+tool output from 1,064,416 to 1,025,803. These are local `o200k_base`
+counts, including repeated cached data. They do not predict the bill.
+
+Of 300 hits, 297 repeated their own reading link. Omit those copies,
+redundant URLs, repeated brief fields and empty placeholders. Distinct
+links, source text, plan targets and recheck history survived comparison.
+The solo draft preview against `7421c6c5` fell from 22,753 to 22,023
+user-data tokens on the same counter. It retained all seven selected
+sections, X1 and the 4,360-word target. Section metadata now appears
+once in the contents. First script reviews omit empty history, verified
+with local providers. No changes to instructions or response schemas,
+manual edits to the episode, or paid calls. Writing quality was not tested.
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.

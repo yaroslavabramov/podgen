@@ -82,6 +82,13 @@ def test_full_provider_request_and_next_turn(materials, current, stage):
         assert "one self-contained question" in text
         assert "only in working notes" in text
     payload = request_payload(body)
+    if stage == "draft":
+        sections = {row["material_id"]: row for row in payload["research_contents"]}
+        selected = payload["support"][0]
+        assert set(selected) == {"card_id", "text"}
+        section = sections[selected["card_id"]]
+        assert section["title"] and section["reported_source_ids"] == ["S11"]
+        assert "SELECTED_SECTION_TAIL" in selected["text"]
     entry = payload["source_bibliography" if stage == "fact-review" else "source_catalog"]
     assert entry["tool"] == "list_sources" and entry["offset"] == 0 and entry["version"] is None
     root = dict(stage=stage, invocation_id=uuid4())

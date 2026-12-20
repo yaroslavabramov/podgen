@@ -12,6 +12,16 @@ from podgen.writing.projections import assignment_view
 FIELDS = ("excluded_topics", "style_guidance")
 
 
+def test_distinct_title_outcome_and_required_topics_survive_in_the_brief():
+    data = json.loads(
+        (Path(__file__).resolve().parents[1] / "schemas/editorial-input.v1.example.json").read_text()
+    )
+    supplied = dict(title="Show title", listener_outcome="A specific outcome", required_topics=["A topic"])
+    data["assignment"].update(supplied)
+    view = assignment_view(EditorialInput.model_validate(data))
+    assert supplied.items() <= view.items()
+
+
 @pytest.mark.parametrize("omit", [False, True])
 def test_optional_instructions_need_no_placeholder_and_do_not_enter_wire(omit):
     data = json.loads(

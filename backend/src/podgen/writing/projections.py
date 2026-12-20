@@ -134,12 +134,10 @@ def role_payload(
     payload["assignment"] = assignment_view(packet)
     if story.applies(stage, story_planning):
         payload["assignment"] = story.assignment(payload["assignment"], story_planning)
-    if stage == "draft":
-        payload["duration_context"] = duration_context(packet.assignment, draft, include_requested=False)
+    timing = duration_context(packet.assignment, draft if stage == "draft" else None, include_requested=False)
+    if timing:
+        payload["duration_context"] = timing
     if stage.startswith("plan"):
-        timing = duration_context(packet.assignment, include_requested=False)
-        if "estimated_word_target" in timing:
-            payload["duration_context"] = timing
         if packet.contract == "research-editorial-input/1":
             from .research_materials.views import planning_view
 
@@ -177,7 +175,7 @@ def role_payload(
             payload["story"] = author_plan.story(plan)
         else:
             raise ContractError("unknown_role_projection")
-        pace_acts(payload["story"], payload["duration_context"])
+        pace_acts(payload["story"], timing)
         attach_author_support(
             payload,
             packet,

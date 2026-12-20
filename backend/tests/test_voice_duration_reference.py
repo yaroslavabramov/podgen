@@ -213,8 +213,17 @@ def test_real_production_compilers_expose_only_the_derived_duration_context(stag
             **inputs,
         )
     payload = request_payload(body)
-    assert payload["duration_context"]["estimated_word_target"] == 4066
-    assert payload["duration_context"]["audio_measured"] is False
+    timing = payload["duration_context"]
+    assert timing["estimated_word_target"] == 4066
+    assert "audio_measured" not in timing
+    if stage in ("reader-review", "revise"):
+        words = sum(len(row["text"].split()) for row in script["utterances"])
+        assert timing["current_text"] == {"word_count": words}
+        assert timing[
+            "estimated_current_seconds"
+        ] == materials.packet.assignment.duration_estimate.seconds_for(words)
+    else:
+        assert "current_text" not in timing
     if stage == "draft":
         assert sum(act["suggested_words"] for act in payload["story"]["acts"]) == 4066
         assert all("suggested_words" not in act for act in plan["plan"]["acts"])

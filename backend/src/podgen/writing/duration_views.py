@@ -20,14 +20,13 @@ def word_count(script):
 def duration_context(assignment, script=None, *, include_requested=True):
     language = assignment.output_language.lower().replace("_", "-").split("-")[0]
     words = word_count(script) if script is not None else None
-    current = None
+    result = {}
     if script is not None:
-        current = (
+        result["current_text"] = (
             dict(word_count=words)
             if language in ("ru", "en")
             else dict(character_count=sum(len(row["text"]) for row in script["utterances"]))
         )
-    result = dict(current_text=current, audio_measured=False)
     if include_requested:
         result["requested"] = assignment.duration.model_dump(mode="json")
     reference = getattr(assignment, "duration_estimate", None)

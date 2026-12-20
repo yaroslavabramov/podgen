@@ -40,6 +40,13 @@ def test_dialogue_episode_plans_the_story_without_its_hosts(repo, scope, produce
         first = request_payload(dict(body, input=[next(i for i in body["input"] if i.get("role") == "user")]))
         if "assignment" not in first:
             continue  # Plan editing readings receive the plan alone.
+        assert first["output_language"] == config.output_language
+        assert first["assignment"]["question"] == config.topic
+        assert (
+            not {"title", "listener_outcome", "required_topics", "output_language"}
+            & first["assignment"].keys()
+        )
+        assert "duration_context" not in first
         assert first["assignment"]["format"] == "solo"
         assert first["assignment"]["speakers"] == [
             dict(label="ПАВЕЛ", function=story_planning.NARRATOR, speech_register="Conversational")

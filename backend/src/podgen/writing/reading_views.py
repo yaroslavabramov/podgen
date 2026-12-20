@@ -64,31 +64,26 @@ def reading_payload(
         assignment = packet.assignment
         payload["factual_remit"] = dict(
             question=assignment.question,
-            required_topics=list(assignment.required_topics),
             knowledge_cutoff=assignment.knowledge_cutoff,
         )
-        if assignment.excluded_topics:
-            payload["factual_remit"]["excluded_topics"] = list(assignment.excluded_topics)
+        for field in ("required_topics", "excluded_topics"):
+            if topics := getattr(assignment, field):
+                payload["factual_remit"][field] = list(topics)
         primary_evidence, context_excerpts = fact_context.evidence_for_materials(materials)
         context = knowledge_view(packet, labels=True)
         for card in context:
             card.pop("limitations", None)
-        payload.update(
-            evidence=primary_evidence,
-            source_bibliography=(
-                research_navigation.entry(offset=0)
-                if research_navigation
-                else fact_context.bibliography(materials)
-            ),
-            context=context,
-            research_cautions=(
-                research_navigation.entry(includes="coverage_and_limitations")
-                if research_navigation
-                else fact_context.research_cautions(packet)
-            ),
-        )
-        if packet.contract == "research-editorial-input/1":
-            payload["research_contents"] = payload.pop("context")
+        if primary_evidence:
+            payload["evidence"] = primary_evidence
+        if research_navigation:
+            payload["source_bibliography"] = research_navigation.entry(includes="coverage_and_limitations")
+        else:
+            payload["source_bibliography"] = fact_context.bibliography(materials)
+            if cautions := fact_context.research_cautions(packet):
+                payload["research_cautions"] = cautions
+        if context:
+            key = "research_contents" if packet.contract == "research-editorial-input/1" else "context"
+            payload[key] = context
         if context_excerpts:
             payload["context_excerpts"] = context_excerpts
     else:
@@ -104,6 +99,10 @@ def reading_payload(
         }
         selected.update(needed_labels)
         payload["assignment"] = assignment_view(packet)
+        for field in ("format", "genre", "audience", "listener_profile"):
+            outer = "audience" if field == "listener_profile" else field
+            if payload["assignment"].get(field) == payload[outer]:
+                del payload["assignment"][field]
         payload.update(
             frame_view(
                 plan,
