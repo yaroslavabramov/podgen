@@ -702,6 +702,44 @@ once in the contents. First script reviews omit empty history, verified
 with local providers. No changes to instructions or response schemas,
 manual edits to the episode, or paid calls. Writing quality was not tested.
 
+### Whole Louvre draft on the seven-act plan, 20 December
+
+Resumed `1bfe162a` at `def58556` from clearance `d12d299a954a`. The
+pinned solo instruction matched the current 1,018 words. The initial
+Messages request matched the checked preview. All four requests matched
+the provider serialization. Only the draft ran, with acquisition disabled
+as on `de1b376d`. No prompt overrides, manual edits, review or synthesis.
+The model, narrator, output schema, five examples, seven report sections
+and 4,360-word target matched the 18 December whole draft. The plan,
+instructions and source tools changed, so this comparison cannot isolate
+the prompt's effect.
+
+The draft cost $0.600314 and took 2:46. Nine searches returned 54 previews.
+The writer opened no further passages. Rephrasing the second query within
+S60 brought the table and later crate to first place. The writer got this
+sequence right but added dishes beside the painting without support in the
+interview. The empty wall and film now develop the portrait's fame before
+the closing. Anonymous attributions fell from 12 to 3, counting «пишут»,
+«говорят», «рассказывают» and «по рассказам» in context. The measurement
+still combines an approximation with two exact dimensions and returns at
+the close. The signature is followed by a second rendering. The arrest
+and questioning are explained twice in succession.
+
+| Passage (manual paragraph boundaries) | Suggested words | Written |
+| --- | ---: | ---: |
+| Discovery, 1–7 | 472 | 337 |
+| Theft, 8–18 | 654 | 576 |
+| Investigation, 19–27 | 582 | 456 |
+| Statuettes, 28–34 | 617 | 326 |
+| Publicity and hiding place, 35–41 | 509 | 337 |
+| Florence, 42–57 | 836 | 746 |
+| Return and trial, 58–68 | 690 | 584 |
+| Total | 4,360 | 3,362 |
+
+Puck estimate 23:08 versus 22:54 for 3,328 words previously. Both fall
+below 3,924 words. Keep the prompt unchanged for a comparison of whole
+and sequential writing with the same seven acts and timing hints.
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.
