@@ -591,6 +591,33 @@ still commissions the full episode in one response. The 4,145-word
 sequential draft above used a different delivery method. Neither spoken
 repetition nor achieved duration has been measured on this plan.
 
+### When a scene needs an explanation, 20 December
+
+The shared planning instruction now asks for an explanation only when
+listeners would otherwise miss a connection. The scene and timing
+guidance is unchanged. Compared the complete initial and revision
+requests before and after the edit. Only this instruction changed in
+both. The initial request was checked offline.
+
+Run `7052b5f2` repeated only the full revision from `13485d5d`, before
+the later local edit. The same original Louvre plan, first readings,
+ten required findings, optional suggestion and materials including X1
+were used. The sent request differed only in the instruction and IDs.
+No overrides, manual edits or new research. Six calls cost $0.264180.
+
+Of four potential recaps identified in the later reading of the
+reference plan, A5 improved most. The writer now gets the consequence
+of the handover before payment instead of an instruction to retrace the
+letter and the inspection. A2 and A3 still state the same conclusions
+without explicitly asking for a recap. A6 retains the qualification about
+motives that the first reading asked to preserve. A1 still explains
+the thief's head start. A4 retains lateness and makes the table optional.
+
+Keep the conditional wording. Do not count fewer imperatives as fewer
+spoken repetitions. Source reads varied, A5 grew from 7:05 to 7:40 and
+both revisions inherited earlier conclusions. No fresh review or draft
+was requested. The accepted plan remains `d5ae3996`.
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.
