@@ -267,7 +267,7 @@ def test_saved_preview_keeps_initial_catalog_after_later_admissions(monkeypatch)
     monkeypatch.setattr("podgen.research.materials.catalog.restore", lambda *_: (later,))
     monkeypatch.setattr("podgen.runtime.editorial.plans.restore", lambda *a: None)
     monkeypatch.setattr(
-        "podgen.runtime.evaluation.reading_audit.preview.attach", lambda snapshot, *a: snapshot
+        "podgen.runtime.evaluation.preview_snapshot.attach_audit", lambda snapshot, *a: snapshot
     )
     snapshot = load_preview_snapshot(journal, None, journal.root["run_id"], "fact-review", materials)
     assert snapshot.fact_navigation_view == frozen
