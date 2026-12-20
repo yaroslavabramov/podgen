@@ -4,7 +4,7 @@ import json
 from copy import deepcopy
 
 from podgen.runtime.models.contracts import WireReply
-from tests.author_responses import author_response
+from tests.author_responses import author_response, script_calls
 from tests.revision_cases import actual_case, composition, corrections_83, scope
 from tests.support.editorial_independence import payload
 from tests.support.independent_readings import ReadingProvider
@@ -109,12 +109,9 @@ class ContinuingProvider(ReadingProvider):
                         composition=composition("Chosen"),
                     ),
                 )
-            return reply(
-                body,
-                dict(
-                    script=dict(utterances=[rows[0], *selected, rows[3]]), composition=composition("Chosen")
-                ),
-            )
+            if body["metadata"]["podgen_source_turn"] == "0":
+                return script_calls(body, [("move_text", dict(first_index=2, last_index=2, before_index=1))])
+            return reply(body, dict(version=1, composition_update=composition("Chosen")))
         result = super().submit(body, client_request_id=client_request_id)
         if stage == "plan":
             envelope = json.loads(result.body)

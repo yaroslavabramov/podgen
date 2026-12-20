@@ -17,6 +17,7 @@ from podgen.runtime.editorial.drafting import (
     script_content,
     script_view,
 )
+from podgen.runtime.editorial.invocation.edits import changes
 from podgen.runtime.editorial.outcome import (
     KEY,
     complete,
@@ -176,6 +177,7 @@ class Commission:
             reader_response_transport=reader_transport.for_stage(manifest, source.stage),
             revision_context_contract=revision_context_from_manifest(manifest),
             reading_audit_context=self.audit.view if self.audit is not None else None,
+            revision_tools=manifest.get("revision_tools"),
             **revision.inputs if revision else {},
         )
 
@@ -217,7 +219,8 @@ class Commission:
         parsed, wire_output, repair_choices = self._parse(invocation, raw)
         audit_report = None
         if revision:
-            output, composition, revised = revision.apply(wire_output)
+            receipts = changes(self.journal, invocation) if revision.selection["mode"] == "structural" else ()
+            output, composition, revised = revision.apply(wire_output, receipts=receipts)
         else:
             if source.base in ("reader-review", "fact-review"):
                 parsed, audit_report = self._review(invocation, parsed)

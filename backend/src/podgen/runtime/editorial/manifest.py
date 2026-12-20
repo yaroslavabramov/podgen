@@ -199,6 +199,9 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
             manifest["solo_word_budget"] = budget
     if context := behavior.revision_context_for(materials.format):
         manifest[REVISION_CONTEXT_KEY] = context
+    from podgen.writing.revision.tools import definitions as script_tools
+
+    manifest["revision_tools"] = script_tools(materials.speaker_labels)
     manifest["revision_response_schemas"] = revision_schemas(prompt_cache_layout=cache_layout)
     if cache_layout:
         manifest[prompt_cache.KEY] = cache_layout

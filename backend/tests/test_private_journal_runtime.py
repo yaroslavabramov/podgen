@@ -8,7 +8,7 @@ import pytest
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
-from podgen.runtime.editorial.invocation.research import execute_tool
+from podgen.runtime.editorial.invocation.tools import execute_tool
 from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.editorial.turns import EventHistory
 from podgen.runtime.models.contracts import WireReply

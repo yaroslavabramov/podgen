@@ -1,0 +1,79 @@
+"""Structural revisions operate on a working copy and commit only the acknowledged version."""
+
+import pytest
+
+from podgen.domain.canonical import digest
+from podgen.runtime.editorial.revision import apply, operation
+from podgen.writing.revision.document import ScriptDocument
+
+SOURCE = dict(utterances=[dict(speaker="A", text="First words."), dict(speaker="B", text="One two three.")])
+GAP = dict(minimum_words=7, target_words=9, current_words=5)
+
+
+def finish(version, receipts, *, required=True):
+    readings = dict(
+        reader=dict(findings=[dict(priority="important")] if required else []), fact=dict(findings=[])
+    )
+    return apply(
+        operation(SOURCE, readings, 1, shortfall=GAP),
+        dict(version=version, composition_update=None),
+        script=SOURCE,
+        speakers=("A", "B"),
+        composition=None,
+        expected_hash=digest(SOURCE),
+        receipts=receipts,
+    )
+
+
+def test_writing_tools_operate_in_speech_order_and_commit_by_version():
+    working = ScriptDocument(SOURCE, GAP)
+    receipts = []
+
+    def edit(name, **args):
+        result = working.execute(name, args)
+        receipts.append(dict(call_index=len(receipts), name=name, arguments=args, result=result))
+        return result
+
+    assert edit("delete_text", index=1, quote="two")["words_to_minimum"] == 3
+    assert edit("insert_text", before_index=1, utterances=[dict(speaker="A", text="New separate event.")])[
+        "inserted"
+    ] == [2]
+    assert edit("move_text", first_index=2, last_index=1, before_index=0)["moved"] == [2, 1]
+    assert edit("replace_text", index=0, quote="First", replacement="Last")["words_to_minimum"] == 0
+    page = working.execute("read_script", dict(first_index=1, last_index=None))
+    assert [(u["index"], u["text"]) for u in page["utterances"]] == [(1, "One three."), (0, "Last words.")]
+    assert page["version"] == 4 and page["word_count"] == 7
+    assert SOURCE["utterances"][1]["text"] == "One two three."
+    output, _, proof = finish(4, receipts)
+    assert output == working.script()
+    assert proof["application"]["edit_calls"] == [0, 1, 2, 3]
+    with pytest.raises(ValueError, match="version_mismatch"):
+        finish(3, receipts)
+    receipts[1]["result"]["word_count"] += 1
+    with pytest.raises(ValueError, match="replay_mismatch"):
+        finish(4, receipts)
+
+
+def test_invalid_edit_can_be_corrected_without_corrupting_the_draft():
+    document = ScriptDocument(SOURCE)
+    assert "error" in document.execute(
+        "insert_text", dict(before_index=None, utterances=[dict(speaker="C", text="New.")])
+    )
+    assert "error" in document.execute("move_text", dict(first_index=0, last_index=1, before_index=1))
+    assert "error" in document.execute("delete_text", dict(index=1, quote="unknown"))
+    assert document.version == 0 and document.script() == SOURCE
+    document.execute("replace_text", dict(index=1, quote=None, replacement="Yes. Yes."))
+    assert "error" in document.execute("replace_text", dict(index=1, quote="Yes.", replacement="No."))
+    assert document.version == 1
+    assert document.execute("delete_text", dict(index=1, quote=None))["deleted"] == 1
+    assert document.execute(
+        "insert_text", dict(before_index=None, utterances=[dict(speaker="B", text="Maybe.")])
+    )["inserted"] == [2]
+    assert "error" in document.execute("delete_text", dict(index=1, quote=None))
+    assert document.script()["utterances"][-1]["text"] == "Maybe."
+
+
+def test_no_new_material_can_leave_a_length_only_request_short():
+    assert finish(0, [], required=False)[0] == SOURCE
+    with pytest.raises(ValueError, match="revision_is_noop"):
+        finish(0, [])

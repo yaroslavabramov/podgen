@@ -6,7 +6,7 @@ from pydantic import ConfigDict, Field
 
 from podgen.writing.prompts.text import text as prompt_text
 
-from ..roles import FullText, RoleOutput, WriteOutput, WriteUtterance
+from ..roles import FullText, RoleOutput, WriteUtterance
 
 VERSION = "addressed-script-revision/1"
 
@@ -52,8 +52,8 @@ class TargetedRevision(RoleOutput):
 
 
 class StructuralRevision(RoleOutput):
-    script: WriteOutput
-    composition: Composition
+    version: int = Field(ge=0, description=prompt_text("revision", "version"))
+    composition_update: Composition | None
 
 
 class SequenceEdit(RoleOutput):

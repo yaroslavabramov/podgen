@@ -876,6 +876,48 @@ signature. Both discussed the discount in the same letter. Restoring the
 criterion did not resolve either miss on this script. One verified request
 cost $0.086876. No manual changes, overrides or downstream stages.
 
+### Editing the Louvre script through tools, 20 December
+
+Run `ca8838a2` repeated only `revise-2` from the comparison with
+`80f299ed`. The first user payload matched exactly, including 3,800
+words, the original plan, six tasks, eight accepted judgments and the
+3,924-word minimum. Same Opus profile, archived corpus and acquisition
+restriction. The changes were five editing tools, a final version
+acknowledgment with an optional composition update, and guidance to
+check the count after repairs and treat the minimum as sufficient.
+No manual changes, new reviews or audio.
+
+| Second revision | Whole text | Editing tools |
+| --- | ---: | ---: |
+| Provider calls | 2 | 7 |
+| First submission to last response | 163 s | 97 s |
+| Input tokens, including cached | 157,418 | 617,966 |
+| Cached input tokens | 75,230 | 522,945 |
+| Output tokens | 20,478 | 7,676 |
+| Ledger cost | $0.835540 | $0.733199 |
+| Final words | 4,087 | 3,928 |
+| Return scene, initially 148 words | 330 | 351 |
+
+The writer made two source searches, two script reads and 17 successful
+changes to 13 paragraphs. It corrected an invalid empty replacement with
+a deletion. All seven requests matched their provider wire captures.
+In a separate offline replay, interruption after the first edit batch
+and resumption produced identical script bytes without repeating a
+submission. The replay used the more specific error code for invalid
+editing arguments. A simulated interruption also covered stable indices
+through insertion, movement and deletion.
+
+The document tools replace whole-text delivery for structural revisions.
+Local and scene edits retain their bounded permissions. This comparison
+supports the transport change only. The writer expanded the return in
+the first edit batch before seeing the revised count. That passage added
+203 words while the rest lost 75. Near the minimum, small substitutions
+even repeated Florence in the arrest paragraph. The estimate of 27:02
+is no assurance of recorded length. The effect of caching, different
+searches and the revised length guidance limits cost comparisons.
+Whether expansion should wait for a separate decision after required
+repairs remains open. This version has no recording clearance.
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.

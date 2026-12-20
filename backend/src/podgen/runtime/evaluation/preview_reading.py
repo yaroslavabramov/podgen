@@ -59,6 +59,7 @@ def compile_reading(context: PreviewContext, inputs, reader_response_transport):
         reader_response_transport=reader_response_transport,
         revision_context_contract=revision_context,
         reading_audit_context=audit_context,
+        revision_tools=snapshot.manifest.get("revision_tools") if snapshot else None,
         fact_navigation_view=snapshot.fact_navigation_view if snapshot else None,
         audience=reading_audience(materials.packet.assignment, snapshot.manifest if snapshot else None),
         script=inputs["draft"],

@@ -30,5 +30,5 @@ The assignment identifies the problem. Check the proposed remedy against the evi
 
 {{include:author.md#gap}}
 
-Return the permitted edits or complete revision in `output_language`. Use exact speaker labels and only spoken words and punctuation in utterance `text`.
+Write all new speech in `output_language`. Use exact speaker labels and only spoken words and punctuation in utterance `text`.
 {{include:author.md#materials}}

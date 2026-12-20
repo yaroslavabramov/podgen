@@ -57,7 +57,10 @@ def test_short_solo_is_saved_and_only_the_approved_version_can_run(
         assert shortfall["current_words"] == sum(len(u["text"].split()) for u in script["utterances"])
         assert shortfall["current_words"] < shortfall["minimum_words"] < shortfall["target_words"]
         revisions = [
-            request_payload(b) for b in models.requests if b["metadata"]["podgen_stage"].startswith("revise-")
+            request_payload(b)
+            for b in models.requests
+            if b["metadata"]["podgen_stage"].startswith("revise-")
+            and b["metadata"]["podgen_source_turn"] == "0"
         ]
         assert len(revisions) == 2
         assert revisions[0]["revision_tasks"][0]["origin"] == "fact"

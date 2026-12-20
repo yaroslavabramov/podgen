@@ -5,7 +5,7 @@ from copy import deepcopy
 
 from podgen.runtime.models.contracts import WireReply
 from tests import FIXTURES
-from tests.author_responses import author_response
+from tests.author_responses import author_response, script_calls
 from tests.independent_planner_provider import IndependentPlannerProvider
 from tests.support.editorial_independence import invoke, payload, prepare
 
@@ -86,7 +86,15 @@ class ReadingProvider:
                                     text=" ".join(text.split()[: min(20, remaining - index)]),
                                 )
                             )
-                    result = dict(script=result, composition=composition)
+                    if body["metadata"]["podgen_source_turn"] == "0":
+                        rows = result["utterances"]
+                        actions = [("replace_text", dict(index=0, quote=None, replacement=rows[0]["text"]))]
+                        if inserted := rows[len(data["script"]["utterances"]) :]:
+                            actions.append(("insert_text", dict(before_index=None, utterances=inserted)))
+                        return script_calls(body, actions)
+                    receipt = json.loads(body["input"][-1]["output"])
+                    assert "error" not in receipt
+                    result = dict(version=receipt["version"], composition_update=composition)
         else:
             index = int(stage.rsplit("-", 1)[1]) if stage[-1].isdigit() else 0
             decision = self.decisions[min(index, len(self.decisions) - 1)]

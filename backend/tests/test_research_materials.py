@@ -111,7 +111,7 @@ def test_report_tool_receipt_replays_without_reading_again(repo, scope, producer
 
     import podgen.runtime.editorial.turns as model_turns
     from podgen.domain.errors import Conflict
-    from podgen.runtime.editorial.invocation.research import execute_tool
+    from podgen.runtime.editorial.invocation.tools import execute_tool
     from tests.source_tool_runtime_support import MemoryJournal
 
     ref, *_ = saved(repo, scope, producer, monkeypatch)

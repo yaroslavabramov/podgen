@@ -100,6 +100,7 @@ def compile_reading_request(
     reference_catalog=None,
     fact_navigation_view=None,
     reading_audit_context=None,
+    revision_tools=None,
     prompt_cache_layout=None,
     source_tool_contract=None,
     source_instruction_variant=None,
@@ -178,13 +179,16 @@ def compile_reading_request(
     from podgen.runtime.models.reader_transport import compile_body
     from podgen.writing.research_materials.fact_source_mode import KEY, request
 
+    body = bind(
+        compile_body(body, stage, profile, reader_response_transport), stage, profile, source_tool_contract
+    )
+    if base_stage(stage) == "revise" and (inputs.get("revision_operation") or {}).get("mode") == "structural":
+        from podgen.writing.revision.tools import definitions
+
+        body["tools"] = [*body.get("tools", []), *(revision_tools or definitions(materials.speaker_labels))]
+        body["tool_choice"] = "auto"
     return request(
-        bind(
-            compile_body(body, stage, profile, reader_response_transport),
-            stage,
-            profile,
-            source_tool_contract,
-        ),
+        body,
         (source_tool_contract or {}).get(KEY),
         source_instruction_variant=source_instruction_variant,
     )

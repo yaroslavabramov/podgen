@@ -13,8 +13,9 @@ from podgen.domain.errors import AccessDenied, ContractError, RunFailure
 from podgen.domain.source_tools import RESEARCH_TOOLS
 from podgen.runtime.editorial.accounting import incoming
 from podgen.runtime.editorial.attempts import continuation
-from podgen.runtime.editorial.invocation import sections
-from podgen.runtime.editorial.invocation.research import execute_tool, invoke, parse_tool_calls
+from podgen.runtime.editorial.invocation import edits, sections
+from podgen.runtime.editorial.invocation.research import invoke, parse_tool_calls
+from podgen.runtime.editorial.invocation.tools import execute_tool
 from podgen.runtime.editorial.invocation.turns import ModelTurns
 from podgen.runtime.models import provider_contracts, reader_transport
 from podgen.runtime.models.contracts import ProviderFault
@@ -405,6 +406,7 @@ def invoke_tools(gateway, root, profile, contract, *, limits, totals, guard, man
         allowed_choices.add("none")
     conversation = deepcopy(original["input"])
     history = model_turns.EventHistory(journal, root, original_record, prefix_receipts)
+    contract, editor = edits.prepare(journal, root, original, contract)
 
     turns = ModelTurns(
         gateway,
@@ -455,7 +457,16 @@ def invoke_tools(gateway, root, profile, contract, *, limits, totals, guard, man
                 raise ContractError("duplicate_provider_tool_call_id")
             call_ids.add(call["call_id"])
             result = execute_tool(
-                journal, root, gateway.source_corpus, contract, call, call_index, turns.last, guard, history
+                journal,
+                root,
+                gateway.source_corpus,
+                contract,
+                call,
+                call_index,
+                turns.last,
+                guard,
+                history,
+                editor=editor,
             )
             conversation.append(
                 dict(

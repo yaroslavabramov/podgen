@@ -1,26 +1,22 @@
 """Research tools inside a writing role: context windows, saved results and structured research requests."""
 
-import hashlib
 import json
 from collections import defaultdict
 from copy import deepcopy
-from functools import partial
 from itertools import count
 from uuid import uuid5
 
-from jsonschema import Draft202012Validator, ValidationError
-
 import podgen.runtime.editorial.accounting as accounting
-from podgen.domain.canonical import digest, load_unique_json
+from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.domain.errors import AccessDenied, Conflict, ContractError, RunFailure
-from podgen.persistence.private_journal.contracts import operation_id
-from podgen.runtime.editorial.attempts import MaterialPending, resume_lineage
-from podgen.runtime.editorial.invocation import sections
+from podgen.domain.errors import ContractError, RunFailure
+from podgen.runtime.editorial.attempts import resume_lineage
+from podgen.runtime.editorial.invocation import edits, sections
+from podgen.runtime.editorial.invocation.tools import execute_tool
 from podgen.runtime.editorial.invocation.turns import ModelTurns
 from podgen.runtime.editorial.journal import from_record, project
-from podgen.runtime.models import reading_view, research_window, web_search
-from podgen.runtime.models.read_navigation import ReadingLinks, unknown_reference
+from podgen.runtime.models import research_window, web_search
+from podgen.runtime.models.read_navigation import ReadingLinks
 from podgen.runtime.models.research_binding import structured_call as structured_call
 from podgen.runtime.models.research_binding import structured_requests as structured_requests
 from podgen.runtime.models.research_cache_layout import mark_turn
@@ -131,7 +127,7 @@ class ResearchContext:
         phase.commit()
         return self.history.read(ref)
 
-    def restart(self, segment, *, commission=None):
+    def restart(self, segment, *, commission=None, editor=None):
         index = segment["data"]["checkpoint_call_index"]
         saved = self.history.for_call("source_tool_result", index)[0]
         args = saved["data"]["arguments"]
@@ -144,6 +140,10 @@ class ResearchContext:
                 archived_conversations=dict(tool="list_work_history", offset=0),
             )
         )
+        if editor is not None and editor.version:
+            payload["current_script"] = dict(
+                version=editor.version, tool="read_script", first_index=None, last_index=None
+            )
         return deepcopy(commission if commission is not None else self.original["input"]) + [
             dict(
                 role="user",
@@ -201,155 +201,6 @@ def parse_tool_calls(response, *, web_search=False):
     if len({call["call_id"] for call in calls}) != len(calls):
         raise ContractError("duplicate_provider_tool_call_id")
     return calls
-
-
-def execute_tool(journal, root, corpus, contract, call, index, step, guard, history):
-    turn = step["turn_index"]
-    page_size = contract.get("default_read_chars", 2400)
-    saved = history.for_call("source_tool_result", index)
-    if saved:
-        data = saved[0]["data"]
-        if (
-            data["call_id"] != call["call_id"]
-            or data["name"] != call["name"]
-            or data["raw_arguments"] != call["arguments"]
-        ):
-            raise Conflict("source_tool_call_changed")
-        projection = getattr(corpus, "model_result", None)
-        visible, _ = reading_view.project(data["name"], data["result"], index, page_size)
-        return projection(data["name"], visible) if projection else visible
-    try:
-        arguments = load_unique_json(call["arguments"])
-    except ValueError:
-        arguments = None
-    data = dict(
-        turn_index=turn,
-        call_index=index,
-        read_id=f"E{index + 1}",
-        call_id=call["call_id"],
-        name=call["name"],
-        raw_arguments=call["arguments"],
-        arguments=arguments,
-    )
-    provider_ref = RuntimeRef(record_kind="tool_execution", record_id=step["response_record_id"])
-    data.update(
-        provider_response_ref=provider_ref.model_dump(mode="json"),
-        arguments_hash=hashlib.sha256(call["arguments"].encode()).hexdigest(),
-    )
-    intents = history.for_call("source_tool_call", index)
-    durable_intent = call["name"] in ("request_source", "request_research", "save_working_state")
-    if not intents and durable_intent:
-        phase = journal.publication(root)
-
-        phase.turn_index = turn
-        phase.kind = "tool_intent"
-        phase.operation_id = operation_id(
-            phase.step_id, "tool", str(provider_ref.record_id), call["call_id"], data["arguments_hash"]
-        )
-        phase.event("source_tool_call", data=data, history=history)
-        phase.commit(guard=guard)
-    elif intents:
-        if intents[0]["data"] != data:
-            raise Conflict("source_tool_call_changed")
-    resolved = None
-    definition = next((tool for tool in contract["definitions"] if tool.get("name") == call["name"]), None)
-    if definition is None:
-        result = dict(error="unknown_source_tool")
-    else:
-        try:
-            Draft202012Validator(definition["parameters"]).validate(arguments)
-        except ValidationError:
-            result = dict(error="invalid_source_tool_arguments")
-        else:
-            execute = corpus.execute
-            if intents or not durable_intent:
-                guarded = getattr(corpus, "execute_guarded", None)
-                if guarded is None:
-                    guard()
-                else:
-                    execute = partial(guarded, guard=guard)
-            from podgen.retrieval import RetrievalUnavailable
-
-            try:
-                resolved = history.reading.resolve(call["name"], arguments, turn)
-                result = (
-                    unknown_reference(call["name"])
-                    if resolved is None
-                    else execute(
-                        "search_sources" if call["name"] == "continue_search" else call["name"],
-                        resolved,
-                        read_id=data["read_id"],
-                        max_read_chars=contract.get("max_read_chars", 2400),
-                        **(
-                            {"default_read_chars": contract["default_read_chars"]}
-                            if "default_read_chars" in contract
-                            else {}
-                        ),
-                    )
-                )
-            except RetrievalUnavailable as error:
-                # Keep the physical response and unfinished tool intent resumable; never re-submit it.
-                journal.event(root, "source_search_unavailable", data=dict(call_index=index, code=str(error)))
-                raise RunFailure(
-                    str(error), run_id=root["run_id"], invocation_id=root["invocation_id"]
-                ) from None
-            except (AccessDenied, Conflict):
-                raise
-            except ContractError as error:
-                # Our own tool code failed, not the model: keep the saved response and the unfinished
-                # call resumable, so a corrected rerun executes only this call again.
-                journal.event(
-                    root, "source_tool_execution_failed", data=dict(call_index=index, code=error.code)
-                )
-                raise RunFailure(
-                    error.code, run_id=root["run_id"], invocation_id=root["invocation_id"]
-                ) from None
-
-    if (
-        isinstance(result, dict)
-        and result.get("status") == "pending"
-        and call["name"] in ("request_source", "request_research")
-    ):
-        from podgen.runtime.models.tool_result_publication import bind_material_result
-
-        # A prepared handoff introduces immutable child refs. Bind them before
-        # its private checkpoint; capture never depends on dispatch permission.
-        bind_material_result(journal, root, call["name"], result)
-        journal.event(root, "source_material_pending", data=dict(data, result=result))
-        raise MaterialPending(root, result)
-    if not isinstance(result, dict):
-        raise ContractError("invalid_source_tool_result")
-    if "passage" in result and (
-        "error" in result
-        or call["name"] != "read_source"
-        or result["passage"].get("read_id") != data["read_id"]
-    ):
-        raise ContractError("source_tool_read_binding_mismatch")
-    if "material_passage" in result and (
-        "error" in result
-        or call["name"] not in ("read_material", "read_research_result")
-        or result["material_passage"].get("read_id") != "R" + data["read_id"].removeprefix("E")
-    ):
-        raise ContractError("material_tool_read_binding_mismatch")
-    diagnostics = getattr(corpus, "last_search_diagnostics", None) if resolved is not None else None
-    json.dumps(result, ensure_ascii=False, allow_nan=False)
-    from podgen.runtime.models.tool_result_publication import prepare_result
-
-    visible, links = reading_view.project(call["name"], result, index, page_size, search=resolved)
-    phase, _ = prepare_result(
-        journal,
-        root,
-        data,
-        result,
-        history=history,
-        diagnostics=diagnostics,
-        reading_links=links,
-        record_call=not durable_intent and not intents,
-        search_delivery=getattr(corpus, "last_search_delivery", None) if resolved is not None else None,
-    )
-    phase.commit()
-    projection = getattr(corpus, "model_result", None)
-    return projection(call["name"], visible) if projection else visible
 
 
 class RecordView:
@@ -618,6 +469,7 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
             original_record=original_record,
             first=first,
         )
+    contract, editor = edits.prepare(journal, root, task, contract, metadata=history.result_metadata)
     execution_contract = dict(
         contract, definitions=role_definitions(contract, root["stage"], profile.provider)
     )
@@ -665,7 +517,7 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
         if sectioned:
             checkpoint = journal.request(turns.saved[segment_start - 1])
             commission = checkpoint["input"][:1]
-        conversation = context.restart(segment, commission=commission)
+        conversation = context.restart(segment, commission=commission, editor=editor)
     policy = window_policy(contract, root["stage"])
     prior_input_items = None
     for index in count(retained.index if retained else segment_start):
@@ -766,7 +618,16 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
             if call["call_id"] in history.call_ids and ("source_tool_call", call_index) not in history.calls:
                 raise ContractError("duplicate_provider_tool_call_id")
             result = execute_tool(
-                journal, root, proxy, execution_contract, call, call_index, turns.last, guard, history
+                journal,
+                root,
+                proxy,
+                execution_contract,
+                call,
+                call_index,
+                turns.last,
+                guard,
+                history,
+                editor=editor,
             )
             conversation.append(
                 dict(
@@ -791,5 +652,7 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
                 continue
             segment = context.publish(conversation, call_index - 1, index)
             context.prefix = None
-            conversation = context.restart(segment, commission=body["input"][:1] if sectioned else None)
+            conversation = context.restart(
+                segment, commission=body["input"][:1] if sectioned else None, editor=editor
+            )
             segment_start = index + 1

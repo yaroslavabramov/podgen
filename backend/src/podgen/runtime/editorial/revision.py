@@ -14,7 +14,7 @@ from podgen.writing.prompts.text import text as prompt_text
 from podgen.writing.reading_audit.scopes import select_mode
 from podgen.writing.revision import terminal_cut
 from podgen.writing.revision.apply import materialize
-from podgen.writing.revision.assignment import required_readings
+from podgen.writing.revision.assignment import required, required_readings
 from podgen.writing.revision.context import DIALOGUE_VERSION
 from podgen.writing.revision.context import from_manifest as revision_context_from_manifest
 from podgen.writing.revision.contracts import VERSION as REVISION_VERSION
@@ -64,8 +64,14 @@ def operation(script, readings, version, *, revision_context_contract=None, fina
                 terminal_cut=terminal_cut.VERSION,
             )
         if shortfall:
+            edits = any(required(f) for review in readings.values() for f in review["findings"])
             return dict(
-                mode="structural", script_version=version, targets=[], sequences=[], shortfall=shortfall
+                mode="structural",
+                script_version=version,
+                targets=[],
+                sequences=[],
+                shortfall=shortfall,
+                timing_only=not edits,
             )
         readings = required_readings(readings)
         mode = select_mode(readings)
@@ -135,7 +141,9 @@ def output_model(selection):
     ]
 
 
-def apply(selection, wire, *, script, composition, speakers, expected_hash, unresolved_questions=None):
+def apply(
+    selection, wire, *, script, composition, speakers, expected_hash, unresolved_questions=None, receipts=()
+):
     payload = wire
     if "terminal_cut" in selection:
         decision = terminal_cut.TerminalCutRevision.model_validate(wire)
@@ -162,6 +170,9 @@ def apply(selection, wire, *, script, composition, speakers, expected_hash, unre
         composition=composition,
         expected_hash=expected_hash,
         sequence_catalog=selection["sequences"],
+        receipts=receipts,
+        shortfall=selection.get("shortfall"),
+        timing_only=selection.get("timing_only", False),
     )
     if state is not None:
         questions = (
@@ -225,7 +236,7 @@ class RevisionInvocation:
     def inputs(self):
         return dict(revision_operation=model_operation(self.selection), composition=self.composition)
 
-    def apply(self, wire):
+    def apply(self, wire, *, receipts=()):
         return apply(
             self.selection,
             wire,
@@ -234,6 +245,7 @@ class RevisionInvocation:
             speakers=self.speakers,
             expected_hash=digest(self.script),
             unresolved_questions=self.unresolved_questions,
+            receipts=receipts,
         )
 
 
