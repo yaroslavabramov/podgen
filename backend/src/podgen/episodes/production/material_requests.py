@@ -29,10 +29,7 @@ def collect(journal, outcome):
     records = journal.read_many(references)
     questions = []
     for reference, record in zip(references, records, strict=True):
-        bound = (
-            record["stage"].startswith("fact-review")
-            and policy(journal.manifest(UUID(record["run_id"]))) == ORDER_VERSION
-        )
+        bound = record["stage"].startswith("fact-review")
         for request in record["output"].get("research_requests", []):
             if bound:
                 if request.get("blocking", True) is False:
@@ -59,10 +56,10 @@ def resolve(parent, writing_runner, progress, question, guard):
     record = journal.read(ref)
     run_id = UUID(progress["writing_run_id"])
     manifest = journal.manifest(run_id)
+    policy(manifest)
     if (
         record["run_id"] != str(run_id)
         or not record["stage"].startswith("fact-review")
-        or policy(manifest) != ORDER_VERSION
         or question["request"] not in record["output"].get("research_requests", [])
         or record["script_ref"] != progress["continuation_script_ref"]
     ):

@@ -3,6 +3,7 @@
 import json
 from types import SimpleNamespace
 
+from podgen.research.materials import orders
 from podgen.runtime.requests.source_tool_contract import create
 from podgen.writing.prompts import research_runtime
 from tests.source_tool_runtime_support import MemoryJournal, install_memory_turns
@@ -52,6 +53,7 @@ def setup(monkeypatch, provider="openai"):
             "behavior_profile": "production/1",
             "source_tool_contract": contract,
             research_runtime.KEY: research_runtime.pin(),
+            orders.KEY: orders.VERSION,
         },
         body,
     )

@@ -45,10 +45,6 @@ def test_each_part_is_deliverable_and_all_source_offsets_are_exact(name, texts, 
     assert offsets == list(map(len, texts))
 
 
-def test_saved_partition_does_not_inherit_new_provider_limits():
-    ref = RuntimeRef(record_kind="tool_execution", record_id=uuid4())
-    script = dict(utterances=[dict(speaker="A", text="x" * 2500)])
-    saved = partition(script, ref, 6000, limits=limits_for("elevenlabs", None))
-    assert len(saved) == 1 and saved[0].selections[0].end_char == 2500
+def test_unknown_partition_version_is_rejected():
     with pytest.raises(ContractError, match="unsupported_audio_partition"):
         limits_for("elevenlabs", "unknown")

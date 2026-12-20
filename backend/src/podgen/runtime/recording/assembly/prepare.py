@@ -54,8 +54,7 @@ def prepare(journal, config, *, samples=None, outcomes=()):
         ),
     )
 
-    if config.join_policy == pauses.VERSION:
-        manifest["pause_targets_ms"] = pauses.targets(p["source"]["source"]["utterances"] for p in parts)
+    manifest["pause_targets_ms"] = pauses.targets(p["source"]["source"]["utterances"] for p in parts)
 
     def attach(blobs):
         return {

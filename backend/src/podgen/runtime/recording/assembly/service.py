@@ -33,7 +33,7 @@ def build(journal, config, *, samples=None, outcomes=()):
         if manifest["tool_versions"] != tools():
             raise Conflict("assembly_tool_versions_changed_create_new_assembly")
         with closing(_inputs(journal, config, manifest)) as inputs:
-            master, proof = concatenate(inputs, pause_targets_ms=manifest.get("pause_targets_ms"))
+            master, proof = concatenate(inputs, pause_targets_ms=manifest["pause_targets_ms"])
         metrics = verify_assembly(master, proof)
         playback, normalization, final_metrics = master_playback(
             master, config.preferred_lufs, config.true_peak_dbtp, config.headroom_db

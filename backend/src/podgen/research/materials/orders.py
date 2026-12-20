@@ -8,7 +8,6 @@ from uuid import UUID, uuid5
 
 from podgen.domain.canonical import digest
 from podgen.domain.errors import ContractError
-from podgen.domain.source_tools import RESEARCH_TOOLS
 from podgen.research.hosted.journal import ResearchJournal
 
 KEY = "research_request_contract"
@@ -16,12 +15,9 @@ VERSION = "bound-research-orders/1"
 
 
 def policy(manifest):
-    value = manifest.get(KEY)
-    if value is not None and (
-        value != VERSION or manifest.get("source_tool_contract", {}).get("version") != RESEARCH_TOOLS
-    ):
+    if manifest.get(KEY) != VERSION:
         raise ContractError("unsupported_research_request_contract")
-    return value
+    return VERSION
 
 
 def commission(resolver, arguments, guard):

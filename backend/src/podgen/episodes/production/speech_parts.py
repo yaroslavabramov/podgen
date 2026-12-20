@@ -15,8 +15,6 @@ _SENTENCE = re.compile(r'[.!?…][»"\)\]]*\s+|\n+')
 
 
 def limits_for(provider, version):
-    if version is None:
-        return UNRESTRICTED  # Saved episodes used only the operator's character limit.
     if version != VERSION:
         raise ContractError("unsupported_audio_partition")
     return adapter(provider).limits

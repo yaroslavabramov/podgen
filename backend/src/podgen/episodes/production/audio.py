@@ -23,7 +23,7 @@ from .speech_parts import limits_for, partition
 from .synthesis import synthesize
 
 
-def configuration(config, outcome, script, *, speech_projection=None, partition_version=None):
+def configuration(config, outcome, script, *, partition_version, speech_projection=None):
     profile = config.settings.audio_profile
     provider = profile.synthesis.provider
     voices = {host.speaker_id: host.voice_id for host in config.hosts.hosts} if config.hosts else None
@@ -68,7 +68,7 @@ def render(
         outcome,
         checked["output"],
         speech_projection=progress.get(speech.KEY),
-        partition_version=progress.get(PARTITION_KEY),
+        partition_version=progress[PARTITION_KEY],
     )
     audio = AudioJournal(parent.repo, parent.project, render_config.run_id)
     with audio.lock():
@@ -80,7 +80,7 @@ def render(
         assembly_id=uuid5(config.run_id, "audio-assembly/1"),
         render_run_id=audio.run_id,
         part_result_refs=refs,
-        join_policy=progress.get("audio_join_policy"),
+        join_policy=progress["audio_join_policy"],
     )
     ref = build(audio, assembly, samples=samples, outcomes=[validated])
     verification = config.settings.audio_verification

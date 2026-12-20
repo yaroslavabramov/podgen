@@ -58,7 +58,7 @@ def complete(journal, run_id, manifest, outcome, terminal_round):
         journal.project,
         lambda tx: append_private_batch(journal.repo, tx, journal.project, records),
     )
-    return ValidatedOutcome(run_id, outcome, manifest.get("output_language", "ru"))
+    return ValidatedOutcome(run_id, outcome, manifest["output_language"])
 
 
 def read_descriptor(journal, run_id, *, outcome=None):
@@ -88,7 +88,7 @@ def read_descriptor(journal, run_id, *, outcome=None):
             settings = journal.repo.get_runtime(journal.project, manifest)
     if outcome.get("contract") != "independent-reading-outcome/1" or outcome.get("run_id") != str(run_id):
         raise Conflict("invalid_independent_outcome")
-    return ValidatedOutcome(run_id, outcome, settings.get("output_language", "ru"))
+    return ValidatedOutcome(run_id, outcome, settings["output_language"])
 
 
 def decide(manifest, index, readings, script):
