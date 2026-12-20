@@ -1228,6 +1228,35 @@ No live calls, prompt overrides, manual script edits or audio. Fixed
 answers reproduced the old stop decision. Whether a new writer preserves
 the cuts and both reviewers accept the result remains untested.
 
+### Louvre from the same first edit, 21 December
+
+Run `64218c0e` on `49590d85` reused the 35 replies through the same
+3,800-word first edit as `e92a830a`. The archived fact review used an
+earlier schema description that also allowed B aliases. The 118 archived
+search rankings were available for matching requests. New searches ran on
+the same documents. External acquisitions remained unavailable. The
+isolated ledger allowed $6 including $2.620946 of simulated prior usage.
+The 32 new writing and review calls cost $1.735242 at the pinned rates.
+No manual edits, prompt overrides or synthesis.
+
+Both reviewers received identical scripts at each check. Expansion saw
+all 14 required changes, then all 21, matching the original requests.
+The old film and return logistics stayed out. The first expansion added
+130 words on authentication and the reaction in Paris. All three listener
+and four fact findings concerned the first edit. The next edit left 3,828
+words. With 96 missing, expansion added 97 to one fingerprint paragraph.
+The listener requested a passage rewrite to cut the repeated count and
+manual comparisons. The fact checker challenged the portrayal of museum
+employees as guards. The other fact finding reversed the previous verdict
+on unchanged wording about departure from Milan. Both checks distinguished
+departure on 30 December from arrival on 31 December.
+
+The run stopped at `revision_limit_exhausted` with 3,925 words (estimated
+27:01). Only local edits were eligible. The new paragraph needed a cut
+with one word to spare. Retaining prior cuts helped in this run but did
+not yield an accepted episode. Whether to aim above the minimum before
+review remains open.
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.
