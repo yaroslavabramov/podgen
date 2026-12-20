@@ -7,7 +7,7 @@ from .. import author_plan
 FIELDS = ("authority", "main_question", "listener_promise", "route_summary", "unresolved_questions")
 
 
-def frame_view(plan, composition, *, scoped, include_plan):
+def frame_view(plan, composition, *, scoped, include_plan, act_guidance=False):
     starting = author_plan.story(plan) if plan else None
     if starting is not None and scoped:
         starting["authority"] = "revisable_authorial_decisions"
@@ -24,4 +24,15 @@ def frame_view(plan, composition, *, scoped, include_plan):
     result["editorial_frame"] = frame
     if include_plan and starting is not None:
         result["accepted_plan"] = starting
+    elif act_guidance and starting is not None:
+        # The approved exclusions live in the act instructions. Keep these
+        # without reintroducing the original timing targets during repairs.
+        frame["act_guidance"] = [
+            {
+                key: act[key]
+                for key in ("title", "intended_change_in_understanding", "limitations_to_voice")
+                if act.get(key)
+            }
+            for act in starting["acts"]
+        ]
     return result

@@ -3,7 +3,7 @@
 from podgen.domain.errors import ContractError
 from podgen.writing import author_plan, plan_editing, prompt_cache, story_planning
 from podgen.writing.author_reply import offered, sectioned, wire_schema
-from podgen.writing.model_policy import base_stage
+from podgen.writing.model_policy import EXPANSIONS, base_stage
 from podgen.writing.model_references import bind_schema, preview_references
 from podgen.writing.plan_editing import contract as plan_contract
 from podgen.writing.projections import role_payload, validate_model_content
@@ -19,6 +19,9 @@ from .source_tool_contract import instructions as with_tools
 
 def stage_prompt(stage, materials, tools, story=None):
     """Compose a new run or preview once. A saved run uses its pinned instructions."""
+    if stage in EXPANSIONS.values():
+        body = expansion.instructions(tools)
+        return RoleInstructions(identity("author-expansion", body), body)
     base = base_stage(stage)
     role = plan_editing.role(base)
     if base == "revise":
@@ -148,7 +151,13 @@ def compile_reading_request(
         if not expansion_instructions:
             raise ContractError("expansion_instructions_required")
         instructions = expansion_instructions
-        payload = expansion.brief(payload, script=payload["script"], operation=dict(operation, version=0))
+        payload = expansion.brief(
+            payload,
+            script=payload["script"],
+            operation=dict(
+                mode="structural", phase="expand", version=0, words_missing=operation["words_missing"]
+            ),
+        )
         # The next review compares the initial commission's required tasks.
         payload["revision_tasks"] = []
     if reading_audit_context is not None:

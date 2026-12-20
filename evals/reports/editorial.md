@@ -1124,6 +1124,75 @@ paragraphs. The estimate passed by four words. Removing just the 93-word
 post-arrest addition would leave 3,835 words (26:24). The fresh brief
 preserved earlier cuts but did not yield a recordable episode.
 
+### Checking length after each ordinary solo revision, 20 December
+
+Previously a draft above the minimum could fall below it during editing
+and reach both reviewers before the writer could develop another passage.
+The resulting length assignment used the next revision. The episode now
+checks the corrected script before either recheck. A new deficit starts
+one editing session in the same ordinary revision, with the corrected
+paragraphs, research catalogue, act guidance and available edit decisions.
+Both reviewers compare the combined changes to the last reviewed script
+and its original assignments. A script already short on entry keeps the
+existing repair and expansion session. The final local pass cannot
+commission more material. Short approved scripts still require consent
+before synthesis.
+
+Run `e92a830a` reused the seven-act Louvre plan and 35 archived responses
+from `ae9f277b` through its first edit (4,133 → 3,800 words). The historical
+first listener and writer responses were reused despite changed instructions
+and the new act guidance in the writer request. This holds the cut fixed
+and leaves prevention of the bird riddle by a fresh first edit untested.
+The comparison kept the source collection fixed, with quick web search
+available to the fact checker. No manual changes to the script or audio.
+
+The first expansion edited three of 68 paragraphs about the parody film,
+the Florence display and access in Milan. It added 125 words against a gap
+of 124. The listener requested six changes, including cuts to the new film
+and exhibition details. The fact checker accepted all five preceding
+corrections and flagged four issues. Both caught the contradiction about
+the painting leaving Italy. The second ordinary revision received all
+ten tasks on the same 3,925 words. It returned one four-paragraph passage
+and eleven local edits. The three previously expanded paragraphs retained
+a net 24 of the 125 extra words.
+
+| Text sent to the writer or reviewers | Words | Return passage (paragraphs 59–62) |
+| --- | ---: | ---: |
+| First edit, archived | 3,800 | 148 |
+| First expansion | 3,925 | 224 |
+| Second edit | 3,647 | 173 |
+| Second expansion | 3,926 | 280 |
+
+In the second expansion the writer searched four times and made fourteen
+replacements in ten paragraphs. The Florence discovery and arrest gained
+176 words, the return gained 107, and the fingerprint explanation lost four.
+Both reviewers received the same 3,926 words, an estimated 27:01 with Puck.
+The listener marked all ten tasks resolved but requested a passage edit
+and three local changes. Three findings involve expansion edits. The fourth,
+a grammatical error in the theft window, was already present.
+
+The original listener task R8 explicitly removed the walnut case, the
+border ceremony and the decorations in Paris. The follow-up concerned
+the velvet and Milan logistics. R8 was still open, so it was absent from
+the five accepted judgments. The seven writer notes reflected the last
+edit. Neither those notes nor the act guidance specified the three earlier
+cuts. All three returned. The expansion also replaced the distinction
+between the two thumbprints with a second account of the manual search.
+
+The fact checker accepted all four tasks with no findings. The listener's
+passage edit exceeded the scope of the final local pass, so the product
+stopped at `revision_limit_exhausted`. Keep the timing check. Earlier
+expansion protected the second ordinary edit but did not secure acceptance.
+Retaining explicit removals across partial resolutions remains open.
+
+The 35 reused responses accounted for $2.620946 in the simulated ledger.
+At $4.209761 the next maximum reservation of $0.807480 exceeded the $5
+default. The isolated run resumed the unsent turn under a $6 total ceiling.
+Product defaults stayed unchanged. All 38 live requests matched provider
+serialization and cost $1.919834, bringing the simulated total to $4.540780.
+Offline replay `d539048d` used the saved answers and rankings. It reproduced
+the 38 requests apart from run metadata, final text and stop decision.
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.

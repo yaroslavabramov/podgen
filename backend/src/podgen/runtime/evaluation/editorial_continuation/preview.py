@@ -3,6 +3,7 @@
 from dataclasses import replace
 
 from podgen.domain.canonical import digest
+from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.runtime.editorial.outcome import KEY, own_plan, seed
 
@@ -12,7 +13,7 @@ def attach(snapshot, journal, run_id, stage):
         return snapshot
     plan = own_plan(journal, snapshot.manifest)
     if stage == "revise-1":
-        from podgen.runtime.editorial.revision import source_state
+        from podgen.runtime.editorial.revision import composition_of
 
         script, ref, readings, _ = seed(journal, snapshot.manifest)
         values = dict(draft=script, reader_feedback=readings["reader"], fact_feedback=readings["fact"])
@@ -21,7 +22,7 @@ def attach(snapshot, journal, run_id, stage):
         return replace(
             snapshot,
             script=script,
-            composition=source_state(journal, ref, script),
+            composition=composition_of(journal, journal.read(RuntimeRef.model_validate(ref))),
             continuation_inputs=values,
         )
     if stage in ("reader-review-1", "fact-review-1"):

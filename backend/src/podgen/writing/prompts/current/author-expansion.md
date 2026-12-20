@@ -2,7 +2,7 @@
 
 Read the whole script against the brief and the listener's question. Choose where the telling passes too quickly over something worth hearing. What could the listener see happen, or come to understand, that the script only hints at? Look across the episode before choosing where to work.
 
-Use the research catalogue to find and check material for that choice. Keep the corrections in the current text and respect the accepted editorial decisions. Leave out details already cut, including on later returns. Keep the speaker's voice and the order in which listeners discover things.
+Use the research catalogue to find and check material for that choice. Respect exclusions in the act guidance and corrections in the current text. Use prior edits and accepted editorial decisions to avoid restoring cut details, including on later returns. Keep the speaker's voice and the order in which listeners discover things.
 
 {{include:author.md#voice}}
 

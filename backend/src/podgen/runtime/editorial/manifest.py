@@ -114,7 +114,11 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
     prompt_versions = {}
     source_variants = {}
     reader_response_transport = None
-    roles = {stage: profile_for(command, stage) for stage in stages_for(command)}
+    budget = (
+        duration_views.solo_budget(materials.packet.assignment) if command.episode_editorial_policy else None
+    )
+    can_expand = bool(budget and source_tool_contract.catalog_view(tools))
+    roles = {stage: profile_for(command, stage) for stage in stages_for(command, expansion=can_expand)}
     profiles = load_profiles(generation, command.project_id, roles)
     for stage, ref in roles.items():
         profile = profiles[ref]
@@ -194,11 +198,10 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
         manifest["initial_script_hash"] = materials_hash(script)
     manifest["review_workflow"] = VERSION
     manifest[cost_budget.KEY] = run_cost_policy(profiles, journal, command)
-    if command.episode_editorial_policy is not None:
-        if budget := duration_views.solo_budget(materials.packet.assignment):
-            manifest["solo_word_budget"] = budget
-            if source_tool_contract.catalog_view(tools):
-                manifest[expansion.KEY] = expansion.instructions(tools)
+    if budget:
+        manifest["solo_word_budget"] = budget
+    if can_expand:
+        manifest[expansion.KEY] = expansion.instructions(tools)
     if context := behavior.revision_context_for(materials.format):
         manifest[REVISION_CONTEXT_KEY] = context
     from podgen.writing.revision.tools import definitions as script_tools

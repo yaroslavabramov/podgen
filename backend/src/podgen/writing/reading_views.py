@@ -115,6 +115,7 @@ def reading_payload(
                 scoped="revision_scope" in readings["reader"],
                 # The full outline carries per-act timing and the original length strategy.
                 include_plan=operation.get("mode") == "structural" and not phase,
+                act_guidance=materials.format == "solo" and research_navigation is not None,
             )
         )
         if not phase:
@@ -124,6 +125,14 @@ def reading_payload(
             if revision_operation["mode"] == "structural":
                 if accepted := accepted_editorial_decisions(readings["reader"]):
                     payload["accepted_editorial_decisions"] = accepted
+        if phase == "expand" and research_navigation is not None:
+            from .research_materials.views import planning_view
+
+            # No original anchors or evidence snippets refer to this new text.
+            payload.update(planning_view(materials, navigation=research_navigation))
+            if composition and composition.get("decisions"):
+                payload["prior_edits"] = composition["decisions"]
+            return payload
         attach_author_support(
             payload,
             packet,

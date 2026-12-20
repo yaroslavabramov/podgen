@@ -11,6 +11,7 @@ from podgen.research.materials.contracts import is_research
 from podgen.writing import plan_editing
 from podgen.writing.author_reply import MaterialRequest, offered
 from podgen.writing.model_policy import BASES as BASES
+from podgen.writing.model_policy import EXPANSIONS
 from podgen.writing.model_policy import base_stage as base_stage
 from podgen.writing.model_references import bind_schema
 from podgen.writing.plan_editing import contract
@@ -25,23 +26,30 @@ from podgen.writing.revision.assignment import required
 from podgen.writing.roles import WriteOutput, WriteSection
 
 VERSION = "independent-readings/1"
+ORDINARY_PASSES = 2
 
 
 def round_stage(base, index):
     return base if index == 0 else f"{base}-{index}"
 
 
-def reading_stages(max_revisions):
+def reading_stages(max_revisions, *, expand_after=0):
     stages = ["draft"]
     for index in range(max_revisions + 1):
         stages.extend(round_stage(base, index) for base in BASES)
         if index < max_revisions:
-            stages.append(round_stage("revise", index + 1))
+            revision = round_stage("revise", index + 1)
+            stages.append(revision)
+            if index < expand_after:
+                stages.append(EXPANSIONS[revision])
     return tuple(stages)
 
 
-ALL_READING_STAGES = reading_stages(3)[1:]
-REVISION_STAGES = tuple(stage for stage in ALL_READING_STAGES if base_stage(stage) == "revise")
+ALL_READING_STAGES = reading_stages(ORDINARY_PASSES + 1, expand_after=ORDINARY_PASSES)[1:]
+SCRIPT_STAGES = ("draft", "revise", *(s for s in ALL_READING_STAGES if base_stage(s) == "revise"))
+# An expansion belongs to the revision that commissioned it. It has its own
+# journal entry, but never spends another revision from the episode allowance.
+REVISION_STAGES = tuple(round_stage("revise", i) for i in range(1, ORDINARY_PASSES + 2))
 
 
 def is_reading(stage):
@@ -77,7 +85,6 @@ def combine(readings, *, shortfall=None):
 POLICY_VERSION = "episode-editorial/1"
 KEY = "episode_editorial_policy"
 INITIAL_COST_KEY = "initial_writing_cost_usd"
-ORDINARY_PASSES = 2
 LOCAL_REPAIR_EXHAUSTED = "episode_final_local_repair_exhausted"
 LOCAL_REPAIR_REQUIRES_MATERIAL = "episode_final_local_repair_requires_material"
 
@@ -166,7 +173,7 @@ def validate_output(stage, raw, *, speaker_labels):
 STAGES = ("revise-1", "reader-review-1", "fact-review-1")
 
 
-def stages_for(command):
+def stages_for(command, *, expansion=True):
     if command.editorial_parent_run_id is not None:
         continuation_stages = STAGES
 
@@ -177,7 +184,8 @@ def stages_for(command):
         else ()
     )
     ceiling = command.max_script_revisions + int(command.episode_editorial_policy is not None)
-    return (*planning, *reading_stages(ceiling))
+    regular = command.max_script_revisions if expansion and command.episode_editorial_policy else 0
+    return (*planning, *reading_stages(ceiling, expand_after=regular))
 
 
 def profile_for(command, stage):

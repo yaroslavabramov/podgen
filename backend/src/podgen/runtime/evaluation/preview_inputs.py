@@ -3,6 +3,7 @@
 from podgen.domain.errors import ContractError
 from podgen.runtime.editorial.workflow import ALL_READING_STAGES, BASES, REVISION_STAGES, base_stage
 from podgen.writing import plan_editing
+from podgen.writing.model_policy import EXPANSIONS
 from podgen.writing.plan_views import candidate_view
 from podgen.writing.planning_roles import PlanReviewOutput
 from podgen.writing.planning_versions import planning_snapshot
@@ -31,6 +32,7 @@ REQUIRED.update(
 READINGS = {stage for stage in ALL_READING_STAGES if base_stage(stage) in BASES}
 REQUIRED.update({stage: {"draft"} for stage in READINGS})
 REQUIRED.update({stage: {"draft", "reader_feedback", "fact_feedback"} for stage in REVISION_STAGES})
+REQUIRED.update({stage: {"draft"} for stage in EXPANSIONS.values()})
 WRITING = {"draft"}
 
 
@@ -42,9 +44,9 @@ def validate_preview_inputs(stage, *, fixed, inputs):
     allowed = required | ({"approved_plan"} if stage in WRITING else set())
     if base_stage(stage) == "fact-review" and not fixed:
         allowed.add("approved_plan")
-    if stage in REVISION_STAGES:
+    if base_stage(stage) == "revise":
         allowed |= {"approved_plan", "composition"}
-    if supplied - allowed or fixed and stage not in (WRITING | READINGS | set(REVISION_STAGES)):
+    if supplied - allowed or fixed and stage not in (WRITING | set(ALL_READING_STAGES)):
         raise ContractError("preview_incompatible_inputs")
     if required - supplied:
         raise ContractError("preview_required_input_missing", ",".join(sorted(required - supplied)))

@@ -169,7 +169,7 @@ class WritingService:
                     checkpoint.mark(journal, "paused", datetime.now(timezone.utc))
                     journal.status(command.run_id, "plan_ready")
                     return run_admission.FinishedRun(plan_ready_result(command, own_plan, totals))
-            from podgen.runtime.editorial.reading import execute_reading_cycle
+            from podgen.runtime.editorial.reading_cycle import execute_reading_cycle
 
             validated = execute_reading_cycle(
                 journal=journal,

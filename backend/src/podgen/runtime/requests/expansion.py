@@ -23,6 +23,7 @@ def brief(payload, *, script, operation):
         "assignment",
         "editorial_frame",
         "accepted_editorial_decisions",
+        "prior_edits",
         "research_contents",
         "source_catalog",
         "research_results",

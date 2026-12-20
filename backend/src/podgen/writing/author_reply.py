@@ -6,6 +6,7 @@ from podgen.domain.canonical import digest
 from podgen.domain.errors import Conflict
 from podgen.writing.prompts.text import text as prompt_text
 
+from .model_policy import base_stage
 from .revision.contracts import OpenResearchQuestion
 from .roles import RoleOutput, WriteSection
 
@@ -15,7 +16,7 @@ class MaterialRequest(RoleOutput):
 
 
 def offered(stage):
-    return stage in {"draft", "revise", "revise-1", "revise-2", "revise-3"}
+    return base_stage(stage) in {"draft", "revise"}
 
 
 def sectioned(schema):

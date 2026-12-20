@@ -2,6 +2,7 @@
 
 from podgen.domain.errors import ContractError
 from podgen.writing import duration_views
+from podgen.writing.model_policy import EXPANSIONS
 from podgen.writing.reading_views import reading_audience
 from podgen.writing.research_materials.fact_source_mode import (
     for_request as source_variant_for_request,
@@ -33,12 +34,17 @@ def compile_reading(context: PreviewContext, inputs, reader_response_transport):
     revision = None
     gap = None
     if base == "revise":
-        readings = dict(reader=inputs["reader_feedback"], fact=inputs["fact_feedback"])
         from .revision_preview import prepare as prepare_revision
 
         # A standalone edit has no episode contract. Episode previews use its pinned minimum.
         if snapshot:
             gap = duration_views.shortfall(snapshot.manifest.get("solo_word_budget"), inputs["draft"])
+        if stage in EXPANSIONS.values():
+            if not gap or not snapshot.expansion_readings:
+                raise ContractError("preview_expansion_missing")
+            readings = snapshot.expansion_readings
+        else:
+            readings = dict(reader=inputs["reader_feedback"], fact=inputs["fact_feedback"])
         revision = prepare_revision(
             stage,
             snapshot,

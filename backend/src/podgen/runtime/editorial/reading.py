@@ -6,28 +6,18 @@ from functools import cached_property
 import podgen.runtime.editorial.drafting as author_material
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
+from podgen.domain.errors import Conflict
 from podgen.runtime.editorial.attempts import REVIEW_REPAIRS
-from podgen.runtime.editorial.continuation import split_usage
-from podgen.runtime.editorial.contracts import RunFailure, run_manifest_ref
+from podgen.runtime.editorial.contracts import run_manifest_ref
 from podgen.runtime.editorial.drafting import (
     ReviewedScript,
     Revision,
     StageResult,
-    execute_stage,
-    script_content,
     script_view,
 )
 from podgen.runtime.editorial.invocation.edits import changes
-from podgen.runtime.editorial.outcome import (
-    KEY,
-    complete,
-    decide,
-    offset,
-    seed,
-)
 from podgen.runtime.editorial.reading_audit.lifecycle import finalize
 from podgen.runtime.editorial.reading_audit.source import prepare as prepare_audit
-from podgen.runtime.editorial.recording import execute_recording
 from podgen.runtime.editorial.repairs import apply_review_repair, eligible, prepare_review_repair
 from podgen.runtime.editorial.revision import prepare as prepare_revision
 from podgen.runtime.editorial.workflow import (
@@ -36,9 +26,6 @@ from podgen.runtime.editorial.workflow import (
     load_unique_json,
     output_model,
     profile_for,
-    repair_round,
-    round_ref,
-    round_stage,
 )
 from podgen.runtime.models import reader_transport
 from podgen.runtime.models.provider_contracts import tool_policy
@@ -100,18 +87,32 @@ class Commission:
         return audit
 
     @cached_property
+    def revision_source(self):
+        source = self.source
+        if source.active:
+            if source.active.result.ref.model_dump(mode="json") != source.script_ref:
+                raise Conflict("revision_expansion_source_mismatch")
+            return source.active.result.record
+        if source.reviewed:
+            if source.reviewed.ref != source.script_ref:
+                raise Conflict("revision_source_mismatch")
+            return source.reviewed.script
+        return self.journal.read(RuntimeRef.model_validate(source.script_ref))
+
+    @cached_property
     def revision(self):
         source, materials = self.source, self.materials
+        if source.base != "revise":
+            return None
         return prepare_revision(
             self.journal,
             source.stage,
             self.manifest,
             script=source.script,
-            script_ref=source.script_ref,
+            source=self.revision_source,
             readings=source.readings,
             reading_refs=source.reading_refs,
             speakers=materials.speaker_labels,
-            reviewed=source.reviewed,
             shortfall=(source.decision or {}).get("shortfall"),
             approved_plan=source.approved_plan
             or (materials.fixed.plan.model_dump(mode="json") if materials.fixed else None),
@@ -228,7 +229,6 @@ class Commission:
             elif {row.speaker for row in parsed.utterances} != set(self.materials.speaker_labels):
                 raise ValueError("speaker_labels_mismatch")
             output = parsed.model_dump(mode="json")
-        reviewed = source.reviewed
         record = dict(
             contract="independent-reading-output/1",
             run_id=str(self.command.run_id),
@@ -241,14 +241,8 @@ class Commission:
             script_hash=digest(source.script),
             reading_refs=self.reading_refs,
             output=output,
-            spoken_view=script_view(
-                invocation["invocation_id"],
-                output,
-                reviewed.script
-                if reviewed
-                else self.journal.read(RuntimeRef.model_validate(source.script_ref)),
-            )
-            if source.base == "revise"
+            spoken_view=script_view(invocation["invocation_id"], output, self.revision_source)
+            if revision
             else [],
             repair_choices=repair_choices,
             semantic_acceptance=False,
@@ -334,10 +328,10 @@ def execute_reading_stage(
     )
     record = result.record
     handoff = None
-    if reviewed is not None:
-        from podgen.runtime.editorial.turns import request_payload
-
-        handoff = Revision(reviewed, result, request_payload(journal.request(invocation)))
+    if source.base == "revise" and active is not None:
+        handoff = Revision(active.source, result, active.writer)
+    elif reviewed is not None:
+        handoff = Revision(reviewed, result, author_material.revision_assignment(journal, invocation))
     return ReadingResult(
         record,
         result.ref,
@@ -349,145 +343,3 @@ def execute_reading_stage(
         ),
         handoff,
     )
-
-
-def execute_reading_cycle(
-    *,
-    journal,
-    gateway,
-    generation,
-    command,
-    manifest,
-    materials,
-    outputs,
-    records,
-    totals,
-    guard,
-    own_plan,
-):
-    common = dict(
-        journal=journal,
-        gateway=gateway,
-        generation=generation,
-        command=command,
-        manifest=manifest,
-        materials=materials,
-        totals=totals,
-        guard=guard,
-    )
-
-    continuing = KEY in manifest
-
-    def rewrite(index, script, script_ref, readings, refs, decision, reviewed=None):
-        stage = round_stage("revise", index)
-        guard.checkpoint()
-        result = execute_reading_stage(
-            stage,
-            **common,
-            script=script,
-            script_ref=script_ref,
-            readings=readings,
-            reading_refs=refs,
-            reviewed=reviewed,
-            decision=decision,
-            approved_plan=own_plan["accepted_plan"] if own_plan else None,
-        )
-        if result.declined:
-            raise RunFailure("terminal_editorial_cut_declined", run_id=command.run_id)
-        outputs[stage], records[stage] = result.output, result.ref.model_dump(mode="json")
-        totals["input"] += result.input_tokens
-        totals["output"] += result.output_tokens_or_reservation
-        return result.record, records[stage], result.revision
-
-    active = None
-    if continuing:
-        totals.update(manifest[KEY]["inherited_usage"])
-        script, script_ref, readings, refs = seed(journal, manifest)
-        outputs["draft"], records["draft"] = script, script_ref
-        decision, _ = decide(manifest, 0, readings, script)
-        script_record, script_ref, active = rewrite(1, script, script_ref, readings, refs, decision)
-        script = script_record["output"]
-    elif command.initial_script_ref is not None:
-        script_record = journal.repo.get_runtime(command.project_id, command.initial_script_ref)
-        script = script_content(script_record, materials.speaker_labels)
-        script_ref = command.initial_script_ref.model_dump(mode="json")
-        if digest(script) != manifest["initial_script_hash"]:
-            raise RunFailure("initial_script_changed", run_id=command.run_id)
-        outputs["draft"], records["draft"] = script, script_ref
-    else:
-        if command.recording is not None:
-            initial = execute_recording(**common, own_plan=own_plan)
-        else:
-            initial = execute_stage("draft", **common, outputs=outputs, records=records, own_plan=own_plan)
-        script_record = initial.record
-        script, script_ref = initial.output, initial.ref.model_dump(mode="json")
-        outputs["draft"], records["draft"] = script, script_ref
-        totals["input"] += initial.input_tokens
-        totals["output"] += initial.output_tokens_or_reservation
-    rounds = []
-    repair = repair_round(manifest["command"])
-    for index in range(1 if continuing else 0, (repair or command.max_script_revisions) + 1):
-        readings, refs, reports = {}, {}, {}
-        for origin, base in (("reader", "reader-review"), ("fact", "fact-review")):
-            guard.checkpoint()
-            stage = round_stage(base, index)
-            result = execute_reading_stage(
-                stage,
-                **common,
-                script=script,
-                script_ref=script_ref,
-                approved_plan=own_plan["accepted_plan"] if origin == "fact" and own_plan else None,
-                active=active,
-            )
-            reports[origin] = result
-            readings[origin], refs[origin] = result.output, result.ref.model_dump(mode="json")
-            outputs[stage], records[stage] = result.output, refs[origin]
-            totals["input"] += result.input_tokens
-            totals["output"] += result.output_tokens_or_reservation
-        decision, status = decide(manifest, index, readings, script)
-        round_record = dict(
-            contract="independent-reading-round/1",
-            review_workflow=VERSION,
-            run_id=str(command.run_id),
-            index=index,
-            script_ref=script_ref,
-            script_hash=digest(script),
-            reading_refs=refs,
-            decision=decision,
-        )
-        if continuing:
-            round_record["global_revision_index"] = offset(manifest) + index
-        ref = round_ref(command.run_id, index)
-        rounds.append(ref.model_dump(mode="json"))
-        if status is not None:
-            outcome = dict(
-                contract="independent-reading-outcome/1",
-                review_workflow=VERSION,
-                run_id=str(command.run_id),
-                status=status,
-                script_ref=script_ref,
-                script_hash=digest(script),
-                reading_refs=refs,
-                rounds=rounds,
-                output_refs=dict(records),
-                token_usage_or_reservation=dict(totals),
-                output=script,
-                semantic_acceptance=False,
-                production_ready=False,
-            )
-            if gap := decision.get("shortfall"):
-                outcome["shortfall"] = gap
-            if continuing:
-                outcome.update(
-                    revisions_completed=offset(manifest) + index,
-                    max_total_revisions=manifest[KEY]["max_total_revisions"],
-                    usage_ledger=split_usage(manifest, totals),
-                )
-
-            return complete(journal, command.run_id, manifest, outcome, round_record)
-        journal.record(round_record, record_id=ref.record_id)
-        reviewed = ReviewedScript(script_ref, script_record, reports)
-        script_record, script_ref, active = rewrite(
-            index + 1, script, script_ref, readings, refs, decision, reviewed
-        )
-        script = script_record["output"]

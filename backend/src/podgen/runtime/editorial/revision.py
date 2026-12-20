@@ -6,10 +6,9 @@ from dataclasses import dataclass
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict, ContractError
-from podgen.runtime.editorial.continuation import (
-    offset,
-)
+from podgen.runtime.editorial.continuation import offset
 from podgen.writing import prompt_cache
+from podgen.writing.model_policy import EXPANSIONS
 from podgen.writing.prompts.text import text as prompt_text
 from podgen.writing.reading_audit.scopes import select_mode
 from podgen.writing.revision import terminal_cut
@@ -53,7 +52,16 @@ def schemas(*, prompt_cache_layout=None):
     return result
 
 
-def operation(script, readings, version, *, revision_context_contract=None, final_cut=False, shortfall=None):
+def operation(
+    script,
+    readings,
+    version,
+    *,
+    revision_context_contract=None,
+    final_cut=False,
+    shortfall=None,
+    edits_applied=False,
+):
     try:
         if final_cut:
             return dict(
@@ -64,7 +72,9 @@ def operation(script, readings, version, *, revision_context_contract=None, fina
                 terminal_cut=terminal_cut.VERSION,
             )
         if shortfall:
-            edits = any(required(f) for review in readings.values() for f in review["findings"])
+            edits = not edits_applied and any(
+                required(f) for review in readings.values() for f in review["findings"]
+            )
             return dict(
                 mode="structural",
                 script_version=version,
@@ -193,11 +203,7 @@ def apply(
     return output, state, record
 
 
-def source_state(journal, ref, script):
-    return _composition(journal, journal.read(RuntimeRef.model_validate(ref)), script)
-
-
-def _composition(journal, record, script):
+def composition_of(journal, record):
     visited = set()
     while True:
         if "composition" in record:
@@ -258,25 +264,24 @@ def prepare(
     manifest,
     *,
     script,
-    script_ref,
+    source,
     readings,
     reading_refs,
     speakers,
     approved_plan,
-    reviewed=None,
     shortfall=None,
 ):
-    if not stage.startswith("revise-"):
-        return None
     if set(readings or {}) != {"reader", "fact"} or set(reading_refs or {}) != {"reader", "fact"}:
         raise Conflict("revision_readings_missing")
-    if reviewed is None:
-        source, *reports = journal.read_many(
-            [RuntimeRef.model_validate(ref) for ref in (script_ref, *reading_refs.values())]
-        )
-    else:
-        source, reports = reviewed.records(script_ref, reading_refs)
-    composition = _composition(journal, source, script)
+    expanding = stage in EXPANSIONS.values()
+    if expanding and (
+        not shortfall
+        or EXPANSIONS.get(source.get("stage")) != stage
+        or source["reading_refs"] != reading_refs
+        or source["output"] != script
+    ):
+        raise Conflict("revision_expansion_source_mismatch")
+    composition = composition_of(journal, source)
     questions = (composition or {}).get("unresolved_questions")
     if questions is None:
         questions = editorial_frame(approved_plan)["unresolved_questions"] if approved_plan else []
@@ -287,6 +292,7 @@ def prepare(
         int(stage.rsplit("-", 1)[1]) - 1 + offset(manifest),
         revision_context_contract=revision_context_from_manifest(manifest),
         shortfall=shortfall,
+        edits_applied=expanding,
         final_cut=manifest["command"].get("editorial_terminal_cut", False),
     )
     return RevisionInvocation(

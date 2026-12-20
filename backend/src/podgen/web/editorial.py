@@ -7,7 +7,7 @@ from podgen.persistence.database import query
 from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.editorial.outcome import read_descriptor
 from podgen.runtime.editorial.plans import clearance_ref
-from podgen.runtime.editorial.workflow import REVISION_STAGES
+from podgen.runtime.editorial.workflow import SCRIPT_STAGES
 
 
 def plan(repo, project, row):
@@ -53,9 +53,8 @@ def script(repo, project, row):
     descriptor = read_descriptor(journal, UUID(run_id))
     if descriptor:
         return _script_view(row, descriptor.outcome["output"], descriptor.outcome["status"] == "keep")
-    stages = ("draft", "revise", *REVISION_STAGES)
-    grouped = journal.attempts_many(UUID(run_id), stages)
-    for stage in reversed(stages):
+    grouped = journal.attempts_many(UUID(run_id), SCRIPT_STAGES)
+    for stage in reversed(SCRIPT_STAGES):
         attempt = next((attempt for attempt in reversed(grouped[stage]) if attempt["output_record_id"]), None)
         if attempt:
             record = repo.get_runtime(

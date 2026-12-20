@@ -5,6 +5,7 @@ from dataclasses import dataclass
 import podgen.runtime.editorial.revision as script_revision
 from podgen.domain.errors import Conflict, ContractError
 from podgen.writing import prompt_cache
+from podgen.writing.model_policy import EXPANSIONS
 from podgen.writing.revision.context import from_manifest as revision_context_from_manifest
 
 
@@ -52,6 +53,7 @@ def prepare(
         int(stage.rsplit("-", 1)[1]) - 1 + offset(manifest),
         revision_context_contract=context,
         shortfall=shortfall,
+        edits_applied=stage in EXPANSIONS.values(),
         final_cut=manifest.get("command", {}).get("editorial_terminal_cut", False),
     )
     return RevisionPreview(
