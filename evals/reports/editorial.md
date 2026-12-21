@@ -1681,6 +1681,44 @@ planning and drafting. The listener request was unchanged. Whether live
 reviews classify inconclusive evidence better or order fewer investigations
 remains open.
 
+### Live first fact check after the fixes, 21 December
+
+Run `4938606a` at `10867a53` used the same 4,133-word draft, corpus and
+Terra settings as `ae9f277b` and `3547ac4a`. The first wire request matched
+the verified 1,051-word product preview apart from IDs. Web search was
+available. As before, extra document acquisition and supplemental research
+were disabled. No other stages or manual edits.
+
+The capture script assumed every request had a source turn number. It
+stopped before sending the automatic anchor repair. Replayed all 14 saved
+answers against matching requests and sent only the pending repair.
+It matched a lowercased sentence opening in paragraph 43 to the original
+sentence. The service accepted the review with all seven required findings
+unchanged. Total across both executions was $0.448268 for 15 paid calls
+including $0.001397 for repair, versus $0.424521 for the prior short review.
+
+All 33 document reads succeeded. Ten reopened passages matched exactly,
+leaving 23 distinct passages, the same as the prior short review. There
+were two web searches, two unavailable URL fetches and zero requests for
+supplemental research (previously three). The 26 decisions included 19
+supported, five unsupported with citations and two contradictions.
+
+The hotel and Sarajevo findings correctly identified incompatible facts.
+The half-hour exit and time in the crate were correctly left unproven.
+The review also challenged the painting's rank, the door reconstruction
+and a reproduction record. The last demand is debatable. S23 explicitly
+asserts the record, but the reviewer wanted comparative circulation data.
+The arrival year and telegram receipt went unchallenged. The hotel and
+Sarajevo shared one finding in the prior short review, so counts alone
+overstate the gain.
+
+All three missed the inference in paragraph 25. D10 checked the existence
+of a police file and the failed identification. It omitted the claim that
+police already had everything needed for a match, despite opposite-hand
+accounts in S18, S43 and S42. Keep the fixes. This run demonstrates working
+navigation and clearer verdicts. Consistent coverage of causal conclusions,
+lower cost and repeat-reading performance remain unproven.
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.
