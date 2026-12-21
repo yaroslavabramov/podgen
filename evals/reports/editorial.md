@@ -1479,6 +1479,45 @@ evidence that showing the 4,360-word target causes new material to be
 added. The estimate falls four words below the current lower bound.
 Acceptance and actual running time remain unmeasured.
 
+### Which Louvre cuts and additions were possible, 21 December
+
+Offline replay reproduced `bfe1d9da` exactly. Five listener tasks took
+4,133 to 3,905 words. Two recaps lost 46 and 68, the table and its
+callback 36, the return journey 46 and the ending 32. Other edits added
+15 net. No new calls, saved hybrid script, prompt changes or manual fixes.
+
+In `9702f089` a fact dispute led to a second escape account (+187).
+In `5246ec6d` the writer added press coverage and the director (+92).
+The seven-act draft already tells the director's story. None of the five
+first edits had an explicit shortfall assignment.
+
+These three runs shared the draft, fact tasks, research sections,
+supplement and ten source passages. Editable words count overlapping
+spans and sequences once. A closed paragraph has no editable text or
+adjacent insertion point.
+
+| Run | Editable words | Offered insertion points | Words in new paragraphs | Closed paragraphs of 66 |
+| --- | ---: | ---: | ---: | ---: |
+| `ae9f277b` | 1,947 | 40 | 253 | 14 |
+| `3ae52a5f` | 846 | 43 | 0 | 12 |
+| `bfe1d9da` | 778 | 31 | 0 | 30 |
+
+Only the first asked for a duration check after cuts and development
+elsewhere if needed. `6ffafabf` separated that work. `7d62095e` restored
+the earlier timing estimate and brief, retaining act directions from
+`655a259e` against two of the four insertions (116 words). All four
+operations still passed individually alongside the latest edits. Their
+omission cannot be attributed to permissions alone.
+
+In `3ae52a5f` development rewrote seven paragraphs. Four had no editable
+text in the latest first assignment. Paragraphs 38 and 44 had identical
+starting text. Kafka's diary (+26) and letters to the father (+75)
+survived the last edit of that run, which failed overall. Offline probes
+at both ends of each paragraph returned `revision_target_not_offered`.
+The live author never attempted these edits. The letters could still go
+elsewhere, as at B58 in `ae9f277b`. Review locations alone miss viable
+places to develop the story.
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.
