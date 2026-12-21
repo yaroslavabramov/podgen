@@ -1404,6 +1404,48 @@ tells the director's story. The comparisons give no basis for relying on
 prompt restoration alone to preserve duration. Keep this observation
 separate from the untested response of a new writer to the nine tasks.
 
+### What the solo writer changed in the first edit, 21 December
+
+Offline audit of archived requests, tool lists, replies and applied edits.
+Each first edit below used one Opus 5.5 turn at medium effort, without
+calling research tools. Separate insertions count new paragraphs. The
+other columns give net changes within existing passages. Rewritten
+passages can also contain new information.
+
+| Louvre run | Draft | Local edits | Rewritten sequences | Separate insertions | After edit |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `9702f089` | 4,145 | −42 | — | +187 | 4,290 |
+| `5246ec6d` | 4,101 | −186 | — | +92 | 4,007 |
+| `ae9f277b` | 4,133 | −165 | −421 | +253 | 3,800 |
+| `3ae52a5f` | 4,133 | −293 | −139 | 0 | 3,701 |
+
+Only the last two rows share a draft. Their five fact tasks, report
+sections and source passages match. The first of these already had
+shortened instructions. It lost 143 words in the statuette story, 149
+in Florence and 131 on the return journey, gaining two in the hiding
+scene. The new paragraphs covered fingerprints, letters to the father,
+a psychiatrist and Geri's reward. The later act guidance excluded the
+fingerprint explanation and the psychiatrist's bird riddle.
+
+By `cf5dd844` the ordinary solo edit no longer included the requested
+duration or word estimate. The writer could add material only to solve
+an assigned problem or repair a connection. Length belonged to a
+separate step. In `3ae52a5f` four replacements still grew by 29 words
+combined. The second edit removed 249 words, including a 185-word aside
+from the separate step that the listener explicitly rejected. Changed
+listener tasks and act guidance prevent isolating one instruction.
+
+At `7d62095e` the product compiler matched offline previews using each
+archived review pair and the new `cb1ea978` reading with the same fact
+report. All offered the four earlier insertion positions, and the target
+of 4,360 was visible again. Both archived first responses reproduced
+their saved scripts. As a permissions check only, the four earlier
+insert operations also passed validation alongside the later edits in
+memory. No combined script was saved or reviewed. The explicit whole-script
+length assignment still requires an incoming text below 3,924 words.
+Neither the new brief nor a selected insertion position guarantees
+compensation for cuts. No new model calls, manual script fixes or audio.
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.
