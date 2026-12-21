@@ -194,28 +194,31 @@ def test_native_search_and_final_message_are_read_and_recovered(monkeypatch):
     assert successful_read_passages(journal, journal.root) == []
 
 
-def test_search_window_rejects_oversized_request_before_generation(monkeypatch):
+def test_native_search_keeps_full_output_even_when_local_estimate_exceeds_window(monkeypatch):
     journal, profile, limits, corpus = research_setup(monkeypatch)
-    profile = SimpleNamespace(**(vars(profile) | dict(context_limit=200000, output_limit=1000)))
+    profile.context_limit = 200000
     journal.root["stage"] = "fact-review"
     body = bind(
         journal.request(journal.root), "fact-review", profile, journal.snapshot["source_tool_contract"]
     )
     journal.root["request_record_id"] = journal.store_request(body)
-    monkeypatch.setattr("podgen.runtime.editorial.accounting.estimate_input", lambda _: 128001)
-    submitted = []
+    sent = []
 
     def handler(request):
-        submitted.append(request)
-        raise AssertionError("Search context exceeded before generation")
+        value = json.loads(request.content)
+        sent.append(value)
+        if len(sent) == 1:
+            return answer(value, 0, [call(1)], input_tokens=106908)
+        if len(sent) == 2:
+            return answer(value, 1, [call(2)], input_tokens=127990)
+        return answer(value, 2, [dict(type="compaction", encrypted_content="opaque"), final()])
 
     with httpx2.Client(transport=httpx2.MockTransport(handler)) as client:
         gateway = ModelGateway(
             journal, lambda _: OpenAIProvider("local", http_client=client), source_corpus=corpus
         )
-        with pytest.raises(RunFailure, match="context_capacity_exceeded"):
-            invoke(gateway, journal.root, profile, limits)
-    assert submitted == []
+        assert invoke(gateway, journal.root, profile, limits) == '{"answer":"done"}'
+    assert [item["max_output_tokens"] for item in sent] == [24576] * 3
 
 
 @pytest.mark.parametrize("mode", ["credit", "unknown"])

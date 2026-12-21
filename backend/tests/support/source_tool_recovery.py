@@ -45,10 +45,9 @@ def prepare(monkeypatch, mode):
     from podgen.runtime.editorial import accounting
 
     def size(body, prefix=None):
-        tokens = 350 if len(body["input"]) == 3 else 100
-        return accounting.InputSize(tokens, tokens)
+        return 350 if len(body["input"]) == 3 else 100
 
-    monkeypatch.setattr(accounting, "input_size", size)
+    monkeypatch.setattr(accounting, "estimate_input", size)
     return journal, profile, limits, corpus, server, server
 
 

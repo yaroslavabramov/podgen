@@ -148,7 +148,8 @@ class ModelGateway:
         prepared_phase=None,
         request_snapshot=None,
         manifest_snapshot=None,
-        estimated_input=None,
+        role_record=None,
+        prefix=None,
     ):
 
         status = invocation["status"]
@@ -161,7 +162,7 @@ class ModelGateway:
                 invocation_id=invocation["invocation_id"],
             )
         with self.journal.read_operation():
-            request = (
+            body, record = (
                 request_snapshot
                 if request_snapshot is not None
                 else self.journal.request_snapshot(invocation)
@@ -176,22 +177,23 @@ class ModelGateway:
                 self,
                 prepared_phase or self.journal.publication(invocation),
                 profile,
-                request,
+                body,
                 manifest,
                 limits=limits,
                 totals=totals,
                 guard=guard,
-                estimated_input=estimated_input,
+                role_record=role_record if role_record is not None else record,
+                prefix=prefix,
             )
-            receipt = self._archive_reply(invocation, reply, request[0], manifest_snapshot=manifest)
+            receipt = self._archive_reply(invocation, reply, body, manifest_snapshot=manifest)
         else:
             provider = None
             raw = self.journal.last_response(invocation)
             if raw is None:
                 self._fail(invocation, "submission_acknowledgement_unknown", status="outcome_unknown")
-            receipt = (invocation, *decode_response(raw, request[0], invocation.get("provider_response_id")))
+            receipt = (invocation, *decode_response(raw, body, invocation.get("provider_response_id")))
         response, completed = self._receive(
-            receipt, profile, request[0], provider, guard, manifest_snapshot=manifest
+            receipt, profile, body, provider, guard, manifest_snapshot=manifest
         )
         return (response, completed) if full_response else self._output_text(completed, response)
 
@@ -298,19 +300,17 @@ class ModelGateway:
             self._fail(invocation, error.code)
 
 
-def _prepare(phase, profile, manifest, request, estimated_input):
-    row = phase.invocation
-    body, record = request
+def _prepare(row, profile, manifest, body, role_record, prefix):
     stage = body["metadata"].get("podgen_stage", row.get("stage"))
     provider_contracts.validate(manifest, stage, profile)
     reader_transport.validate(body, manifest, row.get("stage"), profile, role=row["operation_kind"] == "role")
-    size = estimated_input if estimated_input is not None else accounting.input_size(body)
+    size = accounting.reservation_input(body, role_record, turn_index=row.get("turn_index"), prefix=prefix)
     output = body.get("max_output_tokens", profile.output_limit)
     if type(output) is not int or not 0 < output <= profile.output_limit:
         raise ContractError("invalid_output_limit")
-    if size.window + output > context_limit(body, profile):
+    if not body.get("context_management") and size + output > context_limit(body, profile):
         raise ContractError("context_capacity_exceeded")
-    return size.reservation, stage, output
+    return size, stage, output
 
 
 def _reserve(gateway, body, manifest, stage, limits, totals, size, output):
@@ -329,11 +329,11 @@ def _reserve(gateway, body, manifest, stage, limits, totals, size, output):
     return cost, ceiling - cost
 
 
-def submit(gateway, phase, profile, request, manifest, *, limits, totals, guard, estimated_input):
-    row, body = phase.invocation, request[0]
+def submit(gateway, phase, profile, body, manifest, *, limits, totals, guard, role_record, prefix):
+    row = phase.invocation
     size = None
     try:
-        size, stage, output = _prepare(phase, profile, manifest, request, estimated_input)
+        size, stage, output = _prepare(row, profile, manifest, body, role_record, prefix)
         cost, remaining = _reserve(gateway, body, manifest, stage, limits, totals, size, output)
         provider = gateway.provider_factory(profile)
     except AccessDenied:

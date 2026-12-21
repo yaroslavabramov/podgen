@@ -39,7 +39,7 @@ class LocalRepairProvider(UnresolvedProvider):
         self.refusal = refusal
         self.counts = []
 
-    def estimate(self, body):
+    def estimate(self, body, prefix=None):
         marker = body["model"] == "claude-opus-5-5" and any(
             row.get("text") == "впервые"
             for row in payload(body).get("revision_operation", {}).get("targets", [])
@@ -189,7 +189,7 @@ def test_local_repair_refusal_resumes_without_repeating_writing(repo, scope, pro
 
 
 class ExpensiveMaterialProvider(MaterialProvider):
-    def estimate(self, body):
+    def estimate(self, body, prefix=None):
         # Only the writing child has this larger request, after research was requested.
         if self.requested and body["model"] == "claude-opus-5-5":
             return 120000

@@ -7,7 +7,7 @@ def fixed_input_size(monkeypatch):
     """Match the test provider's 100 tokens on both initial and continued tool turns."""
     from podgen.runtime.editorial import accounting
 
-    monkeypatch.setattr(accounting, "input_size", lambda body, prefix=None: accounting.InputSize(100, 100))
+    monkeypatch.setattr(accounting, "estimate_input", lambda body, prefix=None: 100)
 
 
 def expected_cost(provider):

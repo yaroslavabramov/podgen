@@ -170,17 +170,6 @@ def _serialized_tokens(value):
     return len(tiktoken.get_encoding("o200k_base").encode_ordinary(payload))
 
 
-def estimate_input(body):
-    """Estimate the full request for a reservation. Only the response reports usage."""
-    return _serialized_tokens(body)
-
-
-@dataclass(frozen=True)
-class InputSize:
-    window: int
-    reservation: int
-
-
 @dataclass(frozen=True)
 class MeasuredPrefix:
     items: int
@@ -198,21 +187,22 @@ def continuation(body, response, provider):
     return MeasuredPrefix(len(body["input"]) + len(response["output"]), incoming + outgoing)
 
 
-def input_size(body, prefix=None):
-    # After the first continuation the receipt prices the entire reused
-    # prefix, including encrypted items. Count only newly appended results.
+def reservation_input(body, record, *, turn_index=None, prefix=None):
+    """Reuse the estimate only for the exact refused or interrupted request."""
+    authorization = record.get("authorization") or {}
+    resume = authorization.get("source_tool_resume") or {}
+    reserved = authorization.get("reserved_input_tokens")
+    if reserved is not None and resume.get("turn_index") == turn_index:
+        return reserved
+    return estimate_input(body, prefix)
+
+
+def estimate_input(body, prefix=None):
+    """Reserve the measured prefix plus new results, or the whole active request."""
     if prefix is not None:
-        tokens = prefix.tokens + _serialized_tokens({"input": body["input"][prefix.items :]})
-        return InputSize(tokens, tokens)
-    inputs = compaction.active_input(body["input"])
-    request = dict(body, input=inputs)
-    wire = estimate_input(request)
-    if not any("encrypted_content" in item for item in inputs):
-        return InputSize(wire, wire)
-    # No receipt yet for the compacted prefix. Use a conservative one-turn
-    # spend reservation, never a ciphertext length as a window rejection.
-    visible = [{k: v for k, v in item.items() if k != "encrypted_content"} for item in inputs]
-    return InputSize(estimate_input(dict(request, input=visible)), wire)
+        return prefix.tokens + _serialized_tokens({"input": body["input"][prefix.items :]})
+    # Immediately after compaction there is no receipt for the new prefix yet.
+    return _serialized_tokens(dict(body, input=compaction.active_input(body["input"])))
 
 
 def visible_sizes(body):

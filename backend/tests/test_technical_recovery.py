@@ -93,6 +93,7 @@ def test_linked_replacement_retains_unknown_original_exact_inputs_and_budget():
     assert parent["status"] == "outcome_unknown" and journal.root == parent
     assert journal.events(parent) == original_events and journal.request(parent) == saved
     assert paid == dict(input=estimate_input(journal.request(journal.root)), output=1000)
+    limits.max_total_input_tokens = 2 * paid["input"]
     assert invoke(gateway, child, profile, limits, paid) == '{"answer":"done"}'
     assert len(provider.sent) == 2 and not provider.reads
     assert {k: v for k, v in provider.sent[0].items() if k != "metadata"} == {

@@ -22,7 +22,6 @@ from podgen.runtime.models.research_binding import structured_requests as struct
 from podgen.runtime.models.research_cache_layout import mark_turn
 from podgen.runtime.models.research_resume import retained_turn
 from podgen.runtime.models.research_tools import ResearchTools
-from podgen.runtime.models.web_search import context_limit
 from podgen.runtime.requests.source_tool_contract import (
     anchored_research,
     batched,
@@ -325,16 +324,10 @@ def invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest_
             body = turn_request(original, conversation, root, index)
         else:
             body = normal_request(original, conversation, root, index, contract, profile.provider)
-            body["max_output_tokens"] = profile.output_limit
-        estimate = None if restoring else accounting.input_size(body, prefix)
-        if not restoring and not retry_first and prefix is not None:
-            remaining = context_limit(body, profile) - estimate.window
-            if remaining > 0:
-                body["max_output_tokens"] = min(profile.output_limit, remaining)
         response = turns.invoke(
             index,
             body,
-            estimated_input=estimate,
+            prefix=prefix,
             retained=(retained.body, retained.record) if restoring else None,
         )
         failed_searches = web_search.record(journal, root, history, response, index) if search_enabled else []

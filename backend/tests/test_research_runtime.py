@@ -7,7 +7,7 @@ import httpx2
 import pytest
 
 from podgen.runtime.editorial.accounting import attempt_usage
-from podgen.runtime.editorial.attempts import successful_read_passages
+from podgen.runtime.editorial.attempts import failed_request, successful_read_passages
 from podgen.runtime.editorial.contracts import RunFailure
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
 from podgen.runtime.models.openai_provider import OpenAIProvider
@@ -123,22 +123,27 @@ def test_missing_compaction_content_stops_before_next_paid_call(monkeypatch):
     assert not corpus.calls
 
 
-@pytest.mark.parametrize("compacted", [True, False])
-def test_credit_retry_after_two_reads_preserves_exact_failed_request_and_receipts(monkeypatch, compacted):
+@pytest.mark.parametrize("compact_at", [None, 0, 1])
+def test_credit_retry_after_two_reads_preserves_exact_failed_request_and_receipts(monkeypatch, compact_at):
     journal, profile, limits, corpus = research_setup(monkeypatch)
     sent = []
     refused = False
+    reservations = []
 
     def handler(request):
         nonlocal refused
         body = json.loads(request.content)
         sent.append(body)
         turn = int(body["metadata"]["podgen_source_turn"])
+        if turn == 2:
+            reservations.append(journal.turns[-1]["input_tokens"])
         if turn == 2 and not refused:
             refused = True
             return httpx2.Response(429, json={"error": {"code": "credit_balance_exhausted"}})
-        if compacted and turn == 1:
-            return answer(body, len(sent), [dict(type="compaction", encrypted_content="opaque"), call(2)])
+        if turn == compact_at:
+            return answer(
+                body, len(sent), [dict(type="compaction", encrypted_content="opaque"), call(turn + 1)]
+            )
         return answer(body, len(sent), [call(turn + 1)] if turn < 3 else [final()])
 
     with httpx2.Client(transport=httpx2.MockTransport(handler)) as client:
@@ -153,7 +158,8 @@ def test_credit_retry_after_two_reads_preserves_exact_failed_request_and_receipt
         child = retry_refused(journal, parent)
         assert invoke(gateway, child, profile, limits, totals=paid) == '{"answer":"done"}'
     assert [int(body["metadata"]["podgen_source_turn"]) for body in sent] == [0, 1, 2, 2, 3]
-    if compacted:
+    assert reservations[0] == reservations[1] > 0
+    if compact_at is not None:
         assert sent[2]["input"][0]["type"] == "compaction"
     assert {k: v for k, v in sent[2].items() if k != "metadata"} == {
         k: v for k, v in sent[3].items() if k != "metadata"
@@ -295,13 +301,20 @@ def test_real_database_operational_retry_keeps_parent_receipts_and_exact_request
             invoke(gateway, root, profile, limits)
         parent = journal.invocation(command.run_id, "draft")
         paid = attempt_usage(journal, parent, profile.output_limit)
+        reserved = failed_request(journal, parent)["input_tokens"]
+        limits.max_total_input_tokens = paid["input"] + reserved
         child = retry_refused(journal, parent)
+        # Lose all in-process state. Only the exact original reservation fits.
+        journal = WritingJournal(repo, scope[0])
+        gateway = ModelGateway(
+            journal, lambda _: OpenAIProvider("local", http_client=client), source_corpus=corpus
+        )
         from podgen.runtime.models.responses_wire import responses_request
 
-        failed_request = responses_request(journal.request(child))
+        retried_request = responses_request(journal.request(child))
         assert invoke(gateway, child, profile, limits, totals=paid) == '{"answer":"done"}'
         assert {k: v for k, v in sent[-1].items() if k != "metadata"} == {
-            k: v for k, v in failed_request.items() if k != "metadata"
+            k: v for k, v in retried_request.items() if k != "metadata"
         }
         completed = journal.invocation(command.run_id, "draft")
         before = len(sent)

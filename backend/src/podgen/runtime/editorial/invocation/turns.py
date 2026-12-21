@@ -30,7 +30,7 @@ class ModelTurns:
         )
         self.usage = None
 
-    def invoke(self, index, body, *, estimated_input=None, retained=None):
+    def invoke(self, index, body, *, prefix=None, retained=None):
         # A replay may start at any saved turn. Include its predecessors once.
         if self.usage is None:
             self.usage = accounting.summarize(
@@ -53,7 +53,8 @@ class ModelTurns:
                 prepared_phase=phase,
                 request_snapshot=snapshot,
                 manifest_snapshot=self.manifest,
-                estimated_input=estimated_input,
+                role_record=self.original_record,
+                prefix=prefix,
             )
         except RunFailure as error:
             raise RunFailure(

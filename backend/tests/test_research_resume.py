@@ -24,7 +24,7 @@ def scenario(monkeypatch, *, structured, pause, compacted=False, prefix=4):
     profile.context_limit = 200000
     corpus._materials = SimpleNamespace(runtime_admissions=[])
     corpus.refresh = lambda: None
-    sent, resolutions = [], []
+    sent, resolutions, reservations = [], [], []
     pending = pause
 
     class Resolver:
@@ -42,6 +42,7 @@ def scenario(monkeypatch, *, structured, pause, compacted=False, prefix=4):
     def handler(request):
         body = json.loads(request.content)
         sent.append(deepcopy(body))
+        reservations.append(journal.turns[-1]["input_tokens"])
         turn = int(body["metadata"]["podgen_source_turn"])
         if turn < prefix:
             output = [call(turn + 1)]
@@ -116,17 +117,20 @@ def scenario(monkeypatch, *, structured, pause, compacted=False, prefix=4):
         previous = len(sent)
         assert invoke(ModelGateway(journal, factory, source_corpus=corpus), journal.root, profile, limits)
         assert len(sent) == previous
-    return sent, corpus.calls, resolutions
+    return sent, corpus.calls, resolutions, reservations
 
 
 @pytest.mark.parametrize("structured", [False, True])
 @pytest.mark.parametrize("compacted", [False, True])
 def test_native_wire_after_pending_turn_matches_continuous(monkeypatch, structured, compacted):
-    continuous, reads, _ = scenario(monkeypatch, structured=structured, pause=False, compacted=compacted)
-    restarted, restored_reads, operations = scenario(
+    continuous, reads, _, original_budget = scenario(
+        monkeypatch, structured=structured, pause=False, compacted=compacted
+    )
+    restarted, restored_reads, operations, resumed_budget = scenario(
         monkeypatch, structured=structured, pause=True, compacted=compacted
     )
     assert restarted == continuous
+    assert resumed_budget == original_budget
     assert restored_reads == reads
     assert len({operation for question, operation in operations if question == "waiting question"}) == 1
     if structured:

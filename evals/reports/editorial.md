@@ -1858,6 +1858,16 @@ Local transport tests cover repeated compaction, interruption, retry,
 section assembly, native search and Messages iteration accounting.
 Only the earlier OpenAI trial used a live provider.
 
+Offline replay `06592b5a` reused those inputs and responses with simulated
+credit refusals on turns 5 and 7, either side of compaction. Managed requests
+now keep the configured output limit. Local estimates govern spend only.
+Retry uses the failed turn's recorded estimate, then resumes normal pricing.
+Turn 5 kept 24,576 output tokens instead of 21,092 and reserved $0.440150
+on both attempts. Turn 7 reserved $0.307283 both times. Both retries matched
+the original requests apart from metadata. The seven findings and receipt
+total ($0.427558) were unchanged. No live calls or manual edits. Provider
+acceptance of the full output allowance remains untested on this input.
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.

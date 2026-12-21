@@ -51,7 +51,7 @@ def test_document_contract_rejects_unknown_format_and_invalid_read_size():
 
 
 def test_budget_blocks_later_turn_before_submission_and_excludes_unsent_usage(monkeypatch):
-    monkeypatch.setattr("podgen.runtime.editorial.accounting.estimate_input", lambda _: 100)
+    monkeypatch.setattr("podgen.runtime.editorial.accounting.estimate_input", lambda _, prefix=None: 100)
     journal, profile, limits, corpus = setup(monkeypatch)
     limits.max_total_input_tokens = 199
     sent = []

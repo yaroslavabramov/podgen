@@ -199,6 +199,9 @@ def prepare_retry(journal, parent, request, attempt_kind, *, metadata=None, **de
         podgen_parent_invocation_id=str(parent["invocation_id"]),
         **(metadata or {}),
     )
+    # Before a successful receipt, input_tokens holds the submission estimate.
+    # A retry has the same input but no longer has the preceding turn in memory.
+    details["reserved_input_tokens"] = request["input_tokens"]
     if "turn_index" in request:
         details["source_tool_resume"] = dict(
             source_root_invocation_id=str(parent["invocation_id"]),
