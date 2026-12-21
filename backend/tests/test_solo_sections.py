@@ -76,7 +76,7 @@ def test_one_draft_across_sections_and_restart(monkeypatch, solo, checkpoint):
             return answer(body, turn, [call(1)])
         assert any(i.get("type") == "function_call_output" for i in body["input"]) == (turn == 2)
         if checkpoint and turn == 2:
-            assert [tool.get("name") for tool in body["tools"]] == ["save_working_state"]
+            assert body["tool_choice"]["tools"] == [{"type": "function", "name": "save_working_state"}]
             save = dict(
                 call(2),
                 name="save_working_state",

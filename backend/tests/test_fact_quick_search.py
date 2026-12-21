@@ -12,6 +12,7 @@ from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.runtime.editorial.attempts import successful_read_passages
+from podgen.runtime.editorial.contracts import RunFailure
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
 from podgen.runtime.editorial.invocation.research import parse_tool_calls, structured_call
 from podgen.runtime.models.openai_provider import OpenAIProvider
@@ -93,6 +94,62 @@ def test_undeclared_native_search_is_rejected():
         parse_tool_calls(dict(output=[search()]))
 
 
+@pytest.mark.parametrize("extra_read", [False, True])
+def test_fact_checkpoint_reuses_the_previous_request_and_only_saves(monkeypatch, extra_read):
+    journal, profile, limits, corpus = research_setup(monkeypatch)
+    profile.context_limit = 200000
+    journal.root["stage"] = "fact-review"
+    body = bind(
+        journal.request(journal.root), "fact-review", profile, journal.snapshot["source_tool_contract"]
+    )
+    journal.root["request_record_id"] = journal.store_request(body)
+    sent = []
+
+    def estimate(body):
+        # The latest exchange still fits, but one more full answer plus a save would not.
+        reads = sum(i.get("type") == "function_call_output" for i in body["input"])
+        return 90000 if reads >= 2 else 10000
+
+    monkeypatch.setattr("podgen.runtime.editorial.accounting.estimate_input", estimate)
+
+    def handler(request):
+        value = json.loads(request.content)
+        turn = len(sent)
+        sent.append(value)
+        assert value["tools"] == body["tools"]
+        if turn < 2:
+            return answer(value, turn, [call(turn + 1)])
+        if turn == 2:
+            previous = sent[1]["input"]
+            assert value["input"][: len(previous)] == previous
+            assert value["input"][-2]["call_id"] == "call_2"
+            assert "prompt_cache_breakpoint" not in value["input"][-2]["output"][0]
+            assert value["tool_choice"] == {
+                "type": "allowed_tools",
+                "mode": "required",
+                "tools": [{"type": "function", "name": "save_working_state"}],
+            }
+            save = dict(
+                call(4),
+                name="save_working_state",
+                arguments=json.dumps(dict(state="Notes", resume_state="Finish", receipt_ids=["E1", "E2"])),
+            )
+            return answer(value, turn, [call(3), save] if extra_read else [save])
+        assert value["tool_choice"] == "auto" and value["parallel_tool_calls"]
+        return answer(value, turn, [final()])
+
+    with httpx2.Client(transport=httpx2.MockTransport(handler)) as client:
+        gateway = ModelGateway(
+            journal, lambda _: OpenAIProvider("local", http_client=client), source_corpus=corpus
+        )
+        if extra_read:
+            with pytest.raises(RunFailure, match="research_checkpoint_requires_one_state_call"):
+                invoke(gateway, journal.root, profile, limits)
+        else:
+            assert invoke(gateway, journal.root, profile, limits) == '{"answer":"done"}'
+    assert len(corpus.calls) == 2
+
+
 def test_both_research_paths_keep_exact_words_and_original_neighbors():
     script = dict(
         utterances=[
@@ -151,8 +208,6 @@ def test_native_search_and_final_message_are_read_and_recovered(monkeypatch):
 
 
 def test_search_window_rejects_oversized_request_before_generation(monkeypatch):
-    from podgen.runtime.editorial.contracts import RunFailure
-
     journal, profile, limits, corpus = research_setup(monkeypatch)
     profile = SimpleNamespace(**(vars(profile) | dict(context_limit=200000, output_limit=1000)))
     journal.root["stage"] = "fact-review"
@@ -178,7 +233,6 @@ def test_search_window_rejects_oversized_request_before_generation(monkeypatch):
 
 @pytest.mark.parametrize("mode", ["credit", "unknown"])
 def test_search_accounting_and_recovery_preserve_paid_search(monkeypatch, tmp_path, mode):
-    from podgen.runtime.editorial.contracts import RunFailure
     from tests.support.export_source_turn_usage import export_saved
     from tests.support.source_tool_recovery import retry_refused
 
@@ -232,7 +286,6 @@ def test_search_accounting_and_recovery_preserve_paid_search(monkeypatch, tmp_pa
 
 
 def test_completed_search_is_accounted_even_when_other_output_is_invalid(monkeypatch, tmp_path):
-    from podgen.runtime.editorial.contracts import RunFailure
     from tests.support.export_source_turn_usage import export_saved
 
     journal, profile, limits, corpus = research_setup(monkeypatch)

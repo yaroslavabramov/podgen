@@ -1719,6 +1719,36 @@ accounts in S18, S43 and S42. Keep the fixes. This run demonstrates working
 navigation and clearer verdicts. Consistent coverage of causal conclusions,
 lower cost and repeat-reading performance remain unproven.
 
+### Keeping OpenAI tools stable during context saves, 21 December
+
+The three Louvre fact checks above replaced 14 tools with one at the
+forced save. All three reported zero cached input tokens for that call.
+In `4938606a`, the next call reused 20,710 tokens when the 14 tools
+returned. The provider still had the original prefix.
+
+OpenAI turns now keep the tool list, restrict the save to one required
+function via `allowed_tools` and retain cache markers on the previous
+history. Web search is unavailable for that call and carries no spend
+reservation. Its presence in the catalog still limits the request to
+128,000 tokens. The runtime reserves room for a working answer and a save.
+The Anthropic transport is unchanged.
+
+Rebuilt each first forced save from the archived requests up to that
+point using the product window calculation, 24,576 output limit and
+OpenAI SDK with a local transport. No new model answers, manual text
+edits or acquisition. All three preserved the previous tools, instructions
+and complete input prefix, with no exchange deferred.
+
+| Run | First save, old → new turn | Estimated input plus maximum output |
+| --- | ---: | ---: |
+| `3547ac4a` | 5 → 4 | 118,316 |
+| `ae9f277b` | 6 → 5 | 118,934 |
+| `4938606a` | 7 → 4 | 103,807 |
+
+The earlier save changes subsequent model decisions. Measure cache reads,
+total rotations and end-to-end cost on the next ordinary run. The offline
+comparison cannot establish savings.
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.

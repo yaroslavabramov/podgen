@@ -67,7 +67,8 @@ def test_opaque_items_travel_intact_and_reserve_spend_without_filling_context(mo
             # This receipt still fits. The next tool result uses the last few tokens.
             return answer(body, turn, [call(2)], input_tokens=112430)
         if turn == 2:
-            assert opaque in body["input"] and tools == ["save_working_state"]
+            assert opaque in body["input"] and "read_source" in tools
+            assert body["tool_choice"]["tools"] == [{"type": "function", "name": "save_working_state"}]
             save = dict(
                 type="function_call",
                 name="save_working_state",
@@ -111,7 +112,8 @@ def test_full_window_rotates_full_transcript_and_compact_state_then_resumes(monk
                 input_tokens=20000,
             )
         if turn == 1:
-            assert [tool["name"] for tool in body["tools"]] == ["save_working_state"]
+            assert body["tools"] == sent[0]["tools"]
+            assert body["tool_choice"]["mode"] == "required"
             return answer(
                 body,
                 turn,

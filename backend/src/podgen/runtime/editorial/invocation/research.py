@@ -64,10 +64,14 @@ class ResearchContext:
         checkpoint = index > segment_start and research_window.needs_checkpoint(
             body, self.profile, size.window, policy
         )
-        result = (
-            research_window.checkpoint_request(body, instructions=self.runtime_texts) if checkpoint else body
-        )
+        result = body
         if checkpoint:
+            result = research_window.checkpoint_request(
+                body,
+                provider=self.profile.provider,
+                instructions=self.runtime_texts,
+                prior_input_items=prior_input_items,
+            )
             size = accounting.input_size(result)
         required = size.window + self.profile.output_limit
         if (
@@ -79,7 +83,11 @@ class ResearchContext:
             # An unexpectedly large result arrived after the previous request fit.
             # Its full exchange stays in the archived segment and remains readable.
             result = research_window.checkpoint_request(
-                body, prior_input_items=prior_input_items, instructions=self.runtime_texts
+                body,
+                provider=self.profile.provider,
+                instructions=self.runtime_texts,
+                prior_input_items=prior_input_items,
+                defer_latest=True,
             )
             research_window.preserve_deferred(self, index, result, body["input"][prior_input_items:])
             size = accounting.input_size(result)
@@ -324,6 +332,7 @@ def normal_request(original, conversation, root, index, contract, provider):
     body = turn_request(original, conversation, root, index)
     body["tools"] = role_definitions(contract, root["stage"], provider)
     body["tool_choice"] = "auto"
+    body["parallel_tool_calls"] = batched(contract)
     mark_turn(body)
     return body
 
@@ -523,12 +532,12 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
             # The paid turn's complete request, including a checkpoint directive
             # or deferred exchange, is immutable. Do not choose its context again.
             body = deepcopy(retained.body)
-            checkpoint_requested = [tool.get("name") for tool in body["tools"]] == ["save_working_state"]
+            checkpoint_requested = research_window.is_checkpoint(body)
         elif retry_first:
             body = turn_request(original, conversation, root, index)
             # Authorization binds this exact unsent/refused physical request.
             # Do not reinterpret its already selected context/checkpoint mode.
-            checkpoint_requested = [tool.get("name") for tool in body["tools"]] == ["save_working_state"]
+            checkpoint_requested = research_window.is_checkpoint(body)
         else:
             body = normal_request(original, conversation, root, index, contract, profile.provider)
             full_input = body["input"]
@@ -543,7 +552,7 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
             retained=(retained.body, retained.record) if restoring else None,
         )
         failed_searches = web_search.record(journal, root, history, response, index) if search_enabled else []
-        calls = parse_tool_calls(response, web_search=search_enabled)
+        calls = parse_tool_calls(response, web_search=search_enabled and not checkpoint_requested)
         continuation_response = web_search.continuation_response(response, failed_searches)
         # Only ordinary Responses turns append the exact output under unchanged
         # tools. A checkpoint replaces the conversation, even on cold resume.
@@ -596,7 +605,9 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
             return text, turns.finish()
         checkpoints = [call for call in calls if call["name"] == "save_working_state"]
         # A batch may close with one state save after its reads; otherwise the save stands alone.
-        alone = len(calls) == 1 or batched(execution_contract) and calls[-1] in checkpoints
+        alone = len(calls) == 1 or (
+            not checkpoint_requested and batched(execution_contract) and calls[-1] in checkpoints
+        )
         if checkpoints and (len(checkpoints) != 1 or not alone) or checkpoint_requested and not checkpoints:
             raise ContractError("research_checkpoint_requires_one_state_call")
         if checkpoint_requested:

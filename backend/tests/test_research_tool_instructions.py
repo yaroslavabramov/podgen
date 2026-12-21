@@ -115,9 +115,20 @@ def test_full_provider_request_and_next_turn(materials, current, stage):
             assert schema["additionalProperties"] is False
         assert "last after reads" in tools["save_working_state"]["description"]
     saved = checkpoint_request(
-        again, instructions=research_runtime.from_manifest({research_runtime.KEY: research_runtime.pin()})
+        again,
+        provider=profile.provider,
+        instructions=research_runtime.from_manifest({research_runtime.KEY: research_runtime.pin()}),
     )
-    assert saved["tools"] == [by_name(body["tools"])["save_working_state"]]
+    if profile.provider == "anthropic":
+        assert list(by_name(messages_request(saved)["tools"])) == ["save_working_state"]
+    else:
+        assert saved["tools"] == body["tools"]
+        assert saved["parallel_tool_calls"] is False
+        assert saved["tool_choice"] == {
+            "type": "allowed_tools",
+            "mode": "required",
+            "tools": [{"type": "function", "name": "save_working_state"}],
+        }
 
 
 def test_each_role_has_only_its_tools_across_concurrent_turns(current, materials):

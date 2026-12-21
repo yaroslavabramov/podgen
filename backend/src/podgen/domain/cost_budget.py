@@ -189,12 +189,16 @@ def reservation(value, model, input_tokens, output_limit, *, web_search=False):
 
 
 def request_reservation(value, body, input_tokens, output_limit):
+    tools = body.get("tools") or ()
+    choice = body.get("tool_choice")
+    if isinstance(choice, dict) and choice.get("type") == "allowed_tools":
+        tools = choice["tools"]
     return reservation(
         value,
         body["model"],
         input_tokens,
         output_limit,
-        web_search=any(tool.get("type") == "web_search" for tool in body.get("tools") or ()),
+        web_search=any(tool.get("type") == "web_search" for tool in tools),
     )
 
 

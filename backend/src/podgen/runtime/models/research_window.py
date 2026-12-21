@@ -8,10 +8,13 @@ from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import BlobRef
 from podgen.domain.errors import Conflict, ContractError
 
+from .research_cache_layout import mark_turn
 from .web_search import context_limit
 
 FACT_KEY = "fact_context_policy"
 MEASURED = "measured-fact-window/1"
+SAVE = "save_working_state"
+SAVE_ONLY = dict(type="allowed_tools", mode="required", tools=[dict(type="function", name=SAVE)])
 
 
 @dataclass(frozen=True)
@@ -34,24 +37,32 @@ def needs_checkpoint(body, profile, measured_input, policy):
     window = context_limit(body, profile)
     output = profile.output_limit
     if policy == MEASURED:
-        # A working answer must fit its actual tools' window. The following
-        # state-saving call has only a local tool, so uses the model's window.
-        # Incoming tool results are counted when they exist.
-        return measured_input > min(window - output, profile.context_limit - 2 * output)
+        # Both the working answer and the following save use the same tool
+        # window. An oversized exchange can still be deferred on arrival.
+        return measured_input + 2 * output > window
     return measured_input + 2 * output + 4 * 9600 >= window
 
 
-def checkpoint_request(body, *, prior_input_items=None, instructions=None):
+def is_checkpoint(body):
+    return body.get("tool_choice") == SAVE_ONLY or [t.get("name") for t in body["tools"]] == [SAVE]
+
+
+def checkpoint_request(body, *, provider, instructions, prior_input_items=None, defer_latest=False):
     if instructions is None:
         raise ContractError("research_runtime_instructions_required")
     inputs = body["input"]
     instruction = instructions["checkpoint"]
-    if prior_input_items is not None:
+    if defer_latest:
         inputs = inputs[:prior_input_items]
         instruction += instructions["deferred"]
-    result = deepcopy(
-        dict(body, input=inputs, tools=[t for t in body["tools"] if t.get("name") == "save_working_state"])
-    )
+    result = deepcopy(dict(body, input=inputs))
+    if provider == "openai":
+        # Tool definitions precede the conversation in the cached prefix.
+        result.update(tool_choice=deepcopy(SAVE_ONLY), parallel_tool_calls=False)
+        # The final tool results won't be sent again after rotation.
+        mark_turn(result, reuse_items=prior_input_items)
+    else:
+        result["tools"] = [t for t in result["tools"] if t.get("name") == SAVE]
     result["input"].append(
         dict(
             role="user",

@@ -78,7 +78,7 @@ def scenario(monkeypatch, *, structured, pause, checkpoint=False, prefix=4):
                 ),
                 call(1003),
             ]
-        elif [tool.get("name") for tool in body["tools"]] == ["save_working_state"]:
+        elif body["tool_choice"] != "auto":
             output = [
                 dict(
                     type="function_call",
@@ -143,7 +143,8 @@ def test_native_wire_after_pending_turn_matches_continuous(monkeypatch, structur
         assert [options["read_id"] for _, _, options in reads] == ["E1", "E2", "E3", "E4", "E5", "E7"]
     assert [int(body["metadata"]["podgen_source_turn"]) for body in restarted] == list(range(len(restarted)))
     if checkpoint:
-        assert [t.get("name") for t in restarted[5]["tools"]] == ["save_working_state"]
+        assert restarted[5]["tools"] == restarted[4]["tools"]
+        assert restarted[5]["tool_choice"]["tools"] == [{"type": "function", "name": "save_working_state"}]
 
 
 @pytest.mark.parametrize("credit", [False, True])
@@ -184,6 +185,8 @@ def test_retained_short_checkpoint_and_credit_retry_keep_continuous_wire(monkeyp
                 output = [call(1)]
             elif turn == 1:
                 assert not any(i.get("type") == "function_call_output" for i in body["input"])
+                assert body["tools"] == sent[0]["tools"]
+                assert body["tool_choice"]["mode"] == "required"
                 if credit and not failed:
                     failed = True
                     return httpx2.Response(429, json=dict(error=dict(code="credit_balance_exhausted")))
@@ -199,6 +202,7 @@ def test_retained_short_checkpoint_and_credit_retry_keep_continuous_wire(monkeyp
                     )
                 ]
             else:
+                assert body["tool_choice"] == "auto" and body["parallel_tool_calls"]
                 output = [final()]
             return answer(body, turn, output)
 
