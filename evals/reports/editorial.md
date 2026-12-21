@@ -1446,6 +1446,39 @@ length assignment still requires an incoming text below 3,924 words.
 Neither the new brief nor a selected insertion position guarantees
 compensation for cuts. No new model calls, manual script fixes or audio.
 
+### First Louvre edit with the restored solo instructions, 21 December
+
+Run `bfe1d9da` at `5121add5` reused the 4,133-word draft and five fact
+tasks from `ae9f277b`, the saved nine-task listener response from
+`cb1ea978` and the original plan and source archive. The serialized
+author request matched the product preview, including ten source
+passages. One live Opus 5.5 call at medium effort cost $0.566326
+(85,206 input and 7,015 output tokens). The journal also counts the
+locally replayed listener response. No tool calls, new research, prompt
+overrides, manual edits, second reading or audio.
+
+Fourteen replacements and three deletions removed 167 words net. The
+return journey went from 279 to 233 (140 in `3ae52a5f`). No separate
+paragraphs were added. The result was 3,920 words. Of the 219 gained
+over `3ae52a5f`, 93 came from the journey, 34 from retaining a second
+explanation of the thief's motives and 24 from keeping dates and a
+callback in Florence. Both listener and author instructions differ.
+
+The two deleted recaps account for 114 words. The author clarified
+the fingerprint comparison and corrected the chronology of the release.
+The ending still explains how the theft widened the painting's fame.
+The listener wanted both Napoleon references cut, but only the first
+was editable in paragraph 58. The writer added Napoleon to the explanation
+in paragraph 57, making the rebuttal intelligible but keeping the
+250-year aside. The dimensions, repeated signature and double opening
+of the door had no edit targets. The superlative was fixed in paragraph
+7 and survives in paragraph 14.
+
+This pass preserved more detail, including some clutter. It gives no
+evidence that showing the 4,360-word target causes new material to be
+added. The estimate falls four words below the current lower bound.
+Acceptance and actual running time remain unmeasured.
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.
