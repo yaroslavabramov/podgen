@@ -1593,6 +1593,28 @@ targeted edit was prepared but not sent. Offline replay reproduced both
 reviews and the pending writer request. No new writing, audio or final
 approval.
 
+### Louvre approval after the second solo edit, 21 December
+
+Run `c149d46d` at `a5216ac9` replayed 50 saved responses through
+`65c8f49c`. The live writer received the four pending tasks on the
+same 4,194 words. Six replacements in five paragraphs left 4,189 words
+(28:50 estimated for Puck). Both reviewers returned `keep` with zero
+findings on that exact text. No third edit or duration hold. This
+seven-act draft reached approval in two ordinary edits, 4,133 → 4,194
+→ 4,189 words.
+
+The writer corrected the agreement and dropped the courtyard sequence,
+reward amount and medal. The exit explanation still repeats the idea
+that police knew how the thief left. The dimensions and the spoken
+gloss of the signature remain. Fact decision D25 accepted the explanation
+for the court ruling from S3 alone and noted the missing primary check.
+
+The writer cost $0.324941, the listener $0.070313 and four fact turns
+$0.114287. Six new calls cost $0.509541. Same frozen corpus, no extra
+acquisitions, prompt overrides, manual edits or audio. Offline replay
+reproduced the script and both reviews. Reopening required no further
+model turns.
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.
