@@ -1518,6 +1518,29 @@ The live author never attempted these edits. The letters could still go
 elsewhere, as at B58 in `ae9f277b`. Review locations alone miss viable
 places to develop the story.
 
+### First solo revision can develop another scene, 21 December
+
+New solo runs ask the first writer to account for cuts against the
+duration target and develop an underexplained moment in the same reply.
+Outside assigned sequences the writer can replace a paragraph or insert
+at a boundary. Direct deletion stays limited to reviewed quotes.
+Dialogue, subsequent passes and existing run permissions are unchanged.
+
+Offline check against `bfe1d9da` at `808f751f`. The prior provider
+request matched the archive. The new production request matched its
+preview. Only the instructions, edit permissions and replacement ID
+pattern changed. Same 4,133 words, 14 tasks, sources, tools and model.
+The old reply reproduced 3,920 words. All 59 additional paragraph
+replacements and 64 boundaries passed individual checks. Three full
+paragraphs already had text targets and four belonged to one sequence.
+
+For a permissions check in memory, combined that reply with the two
+saved replacements from `3ae52a5f` for Kafka and the letters. Both
+passed the provider schema and product validation, adding 101 words
+without other changes. No prompt overrides, new model calls, manual
+prose edits, saved combined episode or audio. Whether the writer
+independently develops useful material remains open.
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.

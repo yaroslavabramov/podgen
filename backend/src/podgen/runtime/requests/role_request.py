@@ -7,7 +7,7 @@ from podgen.writing.model_references import bind_schema, preview_references
 from podgen.writing.plan_editing import contract as plan_contract
 from podgen.writing.projections import role_payload, validate_model_content
 from podgen.writing.prompts import RoleInstructions
-from podgen.writing.prompts.composition import identity
+from podgen.writing.prompts.composition import identity, render
 from podgen.writing.research_materials.pinning import role_instructions
 
 from .compiler import response_request
@@ -28,6 +28,8 @@ def stage_prompt(stage, materials, tools, story=None):
     if stage not in plan_editing.DEDICATED:
         format = story_planning.format_for(stage, materials.format, story)
         body = role_instructions(materials, role, format=format).body
+        if stage == "revise-1" and format == "solo":
+            body = body.rstrip() + "\n\n" + render("solo/author-revision.md#development").strip()
     body = plan_contract.instructions(stage, body)
     body = with_tools(body, stage, tools)
     return RoleInstructions(identity(role, body), body)

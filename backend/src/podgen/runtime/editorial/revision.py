@@ -10,13 +10,13 @@ from podgen.writing.prompts.text import text as prompt_text
 from podgen.writing.reading_audit.scopes import select_mode
 from podgen.writing.revision.apply import materialize
 from podgen.writing.revision.assignment import required, required_readings
-from podgen.writing.revision.context import DIALOGUE_VERSION
+from podgen.writing.revision.context import DIALOGUE_VERSION, SOLO_VERSION
 from podgen.writing.revision.context import from_manifest as revision_context_from_manifest
 from podgen.writing.revision.contracts import VERSION as REVISION_VERSION
 from podgen.writing.revision.contracts import SequenceRevision, StructuralRevision, TargetedRevision
 from podgen.writing.revision.replies import offer_replies
 from podgen.writing.revision.sequences import sequence_catalog
-from podgen.writing.revision.targets import model_targets, target_catalog
+from podgen.writing.revision.targets import development_targets, model_targets, target_catalog
 from podgen.writing.story_views import editorial_frame
 
 
@@ -66,12 +66,16 @@ def operation(
         readings = required_readings(readings)
         mode = select_mode(readings)
         sequences = sequence_catalog(script, readings) if mode == "sequence" else []
-        targets = []
+        selection = dict(mode=mode, script_version=version, targets=[], sequences=sequences)
         if mode != "structural":
             targets = target_catalog(script, readings, require_targets=mode == "targeted", required_only=True)
             if revision_context_contract == DIALOGUE_VERSION:
                 offer_replies(script, targets, sequences)
-        return dict(mode=mode, script_version=version, targets=targets, sequences=sequences)
+            elif revision_context_contract == SOLO_VERSION and version == 0:
+                targets = development_targets(script, targets, sequences)
+                selection["development"] = True
+            selection["targets"] = targets
+        return selection
     except (ValueError, KeyError) as error:
         raise ContractError(str(error)) from None
 
@@ -80,6 +84,9 @@ def bound_schema(manifest, selection):
     result = deepcopy(manifest["revision_response_schemas"][selection["mode"]])
     if not any("reply_to" in target for target in selection["targets"]):
         result.pop("description", None)
+    if selection.get("development"):
+        target_id = result["$defs"]["ReplaceText"]["properties"]["target_id"]
+        target_id["pattern"] = r"^(T[1-9][0-9]*|U[0-9]+)$"
     return result
 
 
@@ -87,7 +94,7 @@ def model_operation(selection):
     view = dict(
         mode=selection["mode"],
         script_version=selection["script_version"],
-        targets=model_targets(selection["targets"]),
+        **model_targets(selection["targets"], development=selection.get("development", False)),
         sequences=[
             dict(
                 range_id=row["range_id"],

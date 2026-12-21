@@ -82,15 +82,48 @@ def target_catalog(script, readings, *, require_targets=True, required_only=Fals
     return catalog
 
 
-def model_targets(catalog):
-    return [
-        dict(
-            target_id=row["target_id"],
-            utterance_index=row["utterance_index"],
-            text=row["quote"],
-            **({"reply_to": row["reply_to"]} if "reply_to" in row else {}),
-        )
-        if row["kind"] == "text"
-        else dict(target_id=row["target_id"], before_utterance_index=row["before_utterance_index"])
-        for row in catalog
-    ]
+def development_targets(script, catalog, sequences):
+    """Offer the rest of the episode for development without widening deletion rights."""
+    rows = script["utterances"]
+    covered = {i for r in sequences for i in range(r["start"], r["end"])}
+    interior = {i for r in sequences for i in range(r["start"] + 1, r["end"])}
+    result = [t for t in catalog if t["kind"] == "text" and t["utterance_index"] not in covered]
+    for target in result:
+        i = target["utterance_index"]
+        if target["quote"] == rows[i]["text"].strip():
+            covered.add(i)
+
+    # U and B refer to the indexed script. Neither needs another copy of the text.
+    for i in range(len(rows)):
+        if i not in covered:
+            result.append(dict(target_id=f"U{i}", kind="development", utterance_index=i))
+
+    result.extend(
+        dict(target_id=f"B{i}", kind="boundary", before_utterance_index=i)
+        for i in range(len(rows) + 1)
+        if i not in interior
+    )
+    return result
+
+
+def model_targets(catalog, *, development=False):
+    view = dict(targets=[])
+    if development:
+        view.update(replace_whole=[], insert_before=[])
+    for row in catalog:
+        if row["kind"] == "development":
+            view["replace_whole"].append(row["target_id"])
+        elif development and row["kind"] == "boundary":
+            view["insert_before"].append(row["target_id"])
+        elif row["kind"] == "boundary":
+            view["targets"].append(
+                dict(target_id=row["target_id"], before_utterance_index=row["before_utterance_index"])
+            )
+        else:
+            target = dict(
+                target_id=row["target_id"], utterance_index=row["utterance_index"], text=row["quote"]
+            )
+            if "reply_to" in row:
+                target["reply_to"] = row["reply_to"]
+            view["targets"].append(target)
+    return view

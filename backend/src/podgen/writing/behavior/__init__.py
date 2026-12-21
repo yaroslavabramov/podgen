@@ -25,6 +25,6 @@ def validate_model(stage, profile):
 
 
 def revision_context_for(format):
-    from podgen.writing.revision.context import COMPACT_VERSION, DIALOGUE_VERSION
+    from podgen.writing.revision.context import DIALOGUE_VERSION, SOLO_VERSION
 
-    return DIALOGUE_VERSION if format == "dialogue" else COMPACT_VERSION
+    return {"dialogue": DIALOGUE_VERSION, "solo": SOLO_VERSION}[format]

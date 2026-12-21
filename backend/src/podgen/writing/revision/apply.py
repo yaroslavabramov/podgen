@@ -20,6 +20,15 @@ def _validate_script(script, speakers):
     return result
 
 
+def _text_target(script, target, operation):
+    if target["kind"] == "text":
+        return target
+    if target["kind"] != "development" or operation != "replace":
+        raise ValueError("revision_target_kind_mismatch")
+    row = script["utterances"][target["utterance_index"]]
+    return dict(target, speaker=row["speaker"], start=0, end=len(row["text"]), quote=row["text"])
+
+
 def apply_targeted(script, revision, catalog, speakers, *, expected_hash, sequences=(), sequence_catalog=()):
     if digest(script) != expected_hash:
         raise ValueError("revision_source_version_mismatch")
@@ -43,8 +52,7 @@ def apply_targeted(script, revision, catalog, speakers, *, expected_hash, sequen
             insertions[boundary] = [row.model_dump(mode="json") for row in edit.utterances]
             effect = dict(before_utterance_index=boundary)
         else:
-            if target["kind"] != "text":
-                raise ValueError("revision_target_kind_mismatch")
+            target = _text_target(script, target, edit.operation)
             original = script["utterances"][target["utterance_index"]]
             if any(start <= target["utterance_index"] < end for start, (end, _) in spans.items()):
                 raise ValueError("revision_edits_overlap_sequence")
