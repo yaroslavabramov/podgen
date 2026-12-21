@@ -44,7 +44,6 @@ def add_commands(sub):
             "reader-review-3",
             "fact-review-3",
             "revise-1",
-            "revise-expand-1",
             "revise-2",
             "revise-3",
             "draft",

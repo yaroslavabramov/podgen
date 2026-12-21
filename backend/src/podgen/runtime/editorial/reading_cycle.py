@@ -3,12 +3,10 @@
 from podgen.domain.canonical import digest
 from podgen.runtime.editorial.contracts import RunFailure
 from podgen.runtime.editorial.drafting import ReviewedScript, execute_stage, script_content
-from podgen.runtime.editorial.outcome import complete, decide, expansion_decision
+from podgen.runtime.editorial.outcome import complete, decide
 from podgen.runtime.editorial.reading import execute_reading_stage
 from podgen.runtime.editorial.recording import execute_recording
 from podgen.runtime.editorial.workflow import VERSION, repair_round, round_ref, round_stage
-from podgen.writing.duration_views import shortfall
-from podgen.writing.model_policy import EXPANSIONS
 
 
 def execute_reading_cycle(
@@ -46,29 +44,16 @@ def execute_reading_cycle(
 
     def rewrite(index, script, script_ref, readings, refs, decision, reviewed=None):
         stage = round_stage("revise", index)
-        assignment = dict(
+        result = run_stage(
+            stage,
+            script=script,
+            script_ref=script_ref,
+            reviewed=reviewed,
+            decision=decision,
             readings=readings,
             reading_refs=refs,
             approved_plan=own_plan["accepted_plan"] if own_plan else None,
         )
-        result = run_stage(
-            stage, script=script, script_ref=script_ref, reviewed=reviewed, decision=decision, **assignment
-        )
-        # Always judge length on the corrected text. Both readers see the combined result.
-        followup = EXPANSIONS.get(stage)
-        if (
-            followup in manifest["stages"]
-            and not decision.get("shortfall")
-            and (gap := shortfall(manifest["solo_word_budget"], result.output))
-        ):
-            result = run_stage(
-                followup,
-                script=result.output,
-                script_ref=records[stage],
-                active=result.revision,
-                decision=expansion_decision(gap),
-                **assignment,
-            )
         return result.record, result.ref.model_dump(mode="json"), result.revision
 
     active = None

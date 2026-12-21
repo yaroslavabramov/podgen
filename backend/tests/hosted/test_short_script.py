@@ -66,24 +66,21 @@ def test_short_solo_is_saved_and_only_the_approved_version_can_run(
         assert revisions[0]["revision_tasks"][0]["origin"] == "fact"
         assert revisions[1]["revision_tasks"] == []
         repair, brief = revisions
-        assert repair["revision_operation"]["mode"] == "targeted"
-        assert "duration_context" not in repair and "duration" not in repair["assignment"]
         assert brief["script"] != repair["script"]
-        assert brief["revision_operation"] == dict(
-            mode="structural",
-            phase="expand",
-            version=0,
-            current_words=shortfall["current_words"],
-            target_words=shortfall["target_words"],
-        )
+        for revision in revisions:
+            operation = revision["revision_operation"]
+            assert operation["mode"] == "structural"
+            assert operation["shortfall"] == dict(
+                shortfall, current_words=sum(len(u["text"].split()) for u in revision["script"]["utterances"])
+            )
+            assert revision["duration_context"]["estimated_word_target"] == shortfall["target_words"]
+            assert revision["accepted_plan"]["acts"]
         assert brief["research_contents"] == repair["research_contents"]
-        assert {"review_source_passages", "support", "supplemental_research"}.isdisjoint(brief)
-        assert "act_guidance" not in brief["editorial_frame"]
-        fact_task = repair["revision_tasks"][0]
-        assert brief["edit_history"] == [{key: fact_task[key] for key in ("origin", "problem", "action")}]
-        # The writer may finish short. Do not buy another pass just to pad the result.
+        assert brief["support"] and "review_source_passages" not in brief
         attempts = [b for b in models.writer.requests if b["metadata"]["podgen_stage"].startswith("revise-")]
-        assert [b["metadata"]["podgen_stage"] for b in attempts] == ["revise-1", "revise-expand-1"]
+        assert [
+            b["metadata"]["podgen_stage"] for b in attempts if b["metadata"]["podgen_source_turn"] == "0"
+        ] == ["revise-1", "revise-2"]
         tools = {t["name"] for t in attempts[-1]["tools"]}
         assert {
             "search_sources",

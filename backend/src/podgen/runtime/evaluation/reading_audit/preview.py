@@ -6,7 +6,6 @@ from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict
 from podgen.runtime.editorial.reading_audit.source import prepare
 from podgen.runtime.editorial.workflow import base_stage
-from podgen.writing.model_policy import EXPANSIONS
 
 
 def script_after(journal, run_id, manifest, number):
@@ -14,10 +13,8 @@ def script_after(journal, run_id, manifest, number):
     if not number and (initial := manifest["command"].get("initial_script_ref")):
         return initial
     revision = f"revise-{number}" if number else "draft"
-    for stage in (EXPANSIONS.get(revision), revision):
-        if not stage or stage not in manifest["stages"]:
-            continue
-        source = journal.invocation(run_id, stage)
+    if revision in manifest["stages"]:
+        source = journal.invocation(run_id, revision)
         if source and source["status"] == "completed":
             return RuntimeRef(record_kind="tool_execution", record_id=source["output_record_id"]).model_dump(
                 mode="json"

@@ -3,7 +3,6 @@
 from podgen.domain.errors import ContractError
 from podgen.runtime.editorial.workflow import ALL_READING_STAGES, BASES, REVISION_STAGES, base_stage
 from podgen.writing import plan_editing
-from podgen.writing.model_policy import EXPANSIONS
 from podgen.writing.planning_roles import PlanReviewOutput
 from podgen.writing.planning_versions import planning_snapshot
 from podgen.writing.roles import WriteOutput
@@ -31,7 +30,6 @@ REQUIRED.update(
 READINGS = {stage for stage in ALL_READING_STAGES if base_stage(stage) in BASES}
 REQUIRED.update({stage: {"draft"} for stage in READINGS})
 REQUIRED.update({stage: {"draft", "reader_feedback", "fact_feedback"} for stage in REVISION_STAGES})
-REQUIRED.update({stage: {"draft"} for stage in EXPANSIONS.values()})
 WRITING = {"draft"}
 
 

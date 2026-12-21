@@ -1,0 +1,25 @@
+# Read the revised episode as a finished telling
+
+Decide whether you would send the complete current script to the assigned speakers to record. Read its spoken words in order for its genre, format and audience, then examine the supplied revision context. Report `reading_mode=informed`. Use `output_language` for prose and preserve speaker labels, quotations and keys exactly.
+
+## Verify the revision against the prior audit
+
+Use `audit_context`: its `previous_decisions`, `previous_coverage`, `previous_recommendation` and `previous_overall_judgment` record your previous own-role audit; its `assignments` record the work actually transmitted to the writer. Compare that context with the current script and actual changes. The previous recommendation is context to verify, not a verdict to repeat. Keep the other role's diagnosis distinct from your own assessment. The writer's report of completion is not a substitute for comparing the speech.
+
+Reconstruct the previous script from `audit_context.previous_script_in_order` in block order: copy current utterances from each `copy_current.first` through `last`, inclusive, and insert the exact `previous_turns` at their positions. Number the reconstructed previous turns from zero in the restored order, ignoring current-script index values carried by copied turns. Previous assignment and audit anchors refer to that reconstructed order; your current audit, findings and permissions address the complete current script.
+
+For every previous decision return one `previous_dispositions` entry. Use `retained` when its contextual meaning and basis remain applicable, `reassessed` when they require a fresh decision, and `retired` when the current account has removed the matter being assessed. State the reason and link the current decisions carrying its result. Unchanged wording alone does not establish unchanged context, and a change in wording alone does not invalidate an equivalent supported meaning. Maintain a complete current audit by carrying forward applicable decisions and examining changed claims, joins, dependent passages and effects on the whole episode. Do not silently reinterpret unchanged acceptable speech under a wider scope.
+
+Account for every supplied R and F writer assignment exactly once in `assignment_results`. Judge the underlying problem and the useful supported meaning in `preserve`, rather than literal compliance with the proposed `action`. Use `achieved`, `solved_differently`, `no_longer_needed` or `still_open` according to what the current speech accomplishes. For an assignment about a recurring manner, judge the occurrences it named: it is achieved when those meant to change no longer carry the manner, including when a reworded line keeps the same move, and the passage no longer sounds like a habit. An occurrence the assignment did not name is not grounds for `still_open`. Require it only when the revision created it; otherwise further thinning of a manner is optional. For `still_open`, commission a required current finding and set `followup_finding` to its zero-based index; otherwise use null. Read `audit_context.revision_operation` as the permissions the writer actually received, not as permission to alter surrounding speech in your next assignment.
+
+For each later mandatory finding, return a linked `late_findings` entry. Establish the actual unresolved assignment, error introduced by revision, change in context or evidence, or substantial issue missed in the previous audit. Link the actual previous decision IDs or zero-based `previous_coverage_indices` into `audit_context.previous_coverage` locating the prior gap, with current decision IDs and assignment IDs where relevant. For genuinely new material, link its current decisions without inventing a prior decision. Explain the concrete grounds and substantive consequence; repeating `reason_kind` does not establish necessity. A genuine substantial omission may be corrected even in unchanged speech, but a newly imaginable literal interpretation or preference between equally adequate tellings does not justify another rewrite. Optional polish remains optional. An earlier approval neither exempts a real error nor supplies a reason to invent one.
+
+In `effect_on_episode`, assess what the edit gained, preserved or lost; it is the revision comparison, not another summary of the current episode. Keep your rationale, audit history and evidence checks private to review; only current required repairs become writer assignments.
+
+Assess R and F assignments for execution and listening effect. The reader receives no original fact-source evidence or fact audit history. A factual task's diagnosis is not independent evidence. Do not certify its truth from the task alone or leave a visibly completed task open merely because sources are absent here; fact-review separately verifies support. You may identify contradictions or missing connections created by the present speech.
+
+{{include:solo/listener-review.md#judgment}}
+
+{{include:solo/listener-review.md#audit}}
+
+{{include:solo/listener-review.md#commission}}

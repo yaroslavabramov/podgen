@@ -1257,7 +1257,7 @@ with one word to spare. Retaining prior cuts helped in this run but did
 not yield an accepted episode. Whether to aim above the minimum before
 review remains open.
 
-### Solo corrections and one earlier development pass, 21 December
+### Solo corrections and one earlier development pass, 21 December (superseded)
 
 Keep the sectioned draft. Commission only required corrections first,
 even when the script starts short. The listener should locate the smallest
@@ -1329,6 +1329,46 @@ and cost $2.339933 at the pinned rates. Offline replay `0998649b`
 matched those requests apart from run metadata and reproduced the
 final text and stop decision.
 
+### Restore the 19 December solo editorial cycle, 21 December
+
+Run `3ae52a5f` ended short with unresolved findings. Retire the separate
+development assignment. Give the author the timing estimate during ordinary
+repairs. Below the minimum, commission one structural revision against the
+plan, current script and required findings. Have both reviewers check every
+revision. After two ordinary passes, a short script needs both approvals
+and user consent for synthesis. The final local repair remains available
+only at adequate length.
+
+Offline checks used archived replies, with no model requests, manual script
+edits or synthesis. The production compiler and preview agreed on all
+compared requests.
+
+- **Louvre `5246ec6d` at `8f4aaf97`.** The first listener instruction and
+  both rechecks match the actual requests byte for byte. Current forms
+  and compact input views remain in use. Both writer requests preserved
+  the original tasks (9 and 2), edit permissions, seven report sections
+  and the text of all 8 and 2 source passages. The writer uses the current
+  research tools and commits structural edits by version. Dialogue-only
+  guidance was omitted. For comparison the archived plan was loaded without
+  its retired `host_functions` field and the writer used the current adapter
+  with the same model, parameters and limits. All three listener responses
+  and both author responses produced the saved outputs. With the recorded
+  fact reviews the decisions were revise, revise, keep (4,101 → 4,007 →
+  4,047 words).
+- **Louvre `ae9f277b`.** The archived first edit still produced 3,800
+  words from 4,133. The next request included six required changes, the
+  4,360-word target, the full plan and document tools. The archived second
+  edit used a different response format and was not replayed.
+- **Louvre `3ae52a5f`.** Reusing the same draft, corpus and 17 assignments,
+  the first writer payload changed only in the duration fields. Replaying
+  its saved response still produced 3,701 words. Both reviewers received
+  that cut directly, with 17 assignments for listening and 5 for facts.
+  The historical rechecks addressed 4,098 words and cannot judge this cut.
+
+The dialogue, planning, draft and fact-check instructions compared equal
+to the previous build. These checks establish what is commissioned. Whether
+fresh writing preserves length and earns approval remains open.
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.
@@ -1351,7 +1391,7 @@ The recording stage still supplies selected text. The earlier request to retain 
 
 ### Cutting incidental detail, 19 December
 
-In Pisa the ordinary edit kept eight numbers in the result. A shorter version lost the engineers' faxes. The third instruction kept the signed instructions and cut the result to four numbers. The [reader](../../backend/src/podgen/writing/prompts/current/listener-review.md) now assesses the whole scene on both readings, specifies the cut and protects the action that explains a decision or reply. The [writer](../../backend/src/podgen/writing/prompts/current/author-revision.md) leaves out replacement lists. The Louvre guidance on precision, attribution and callbacks remains active.
+In Pisa the ordinary edit kept eight numbers in the result. A shorter version lost the engineers' faxes. The third instruction kept the signed instructions and cut the result to four numbers. The [reader](../../backend/src/podgen/writing/prompts/current/dialogue/listener-review.md) now assesses the whole scene on both readings, specifies the cut and protects the action that explains a decision or reply. The [writer](../../backend/src/podgen/writing/prompts/current/dialogue/author-revision.md) leaves out replacement lists. The Louvre guidance on precision, attribution and callbacks remains active.
 
 Replaying the saved Pisa findings preserved all four listening assignments. The recorded author response produced the exact 46 utterances used for synthesis. On the cable control the writer could edit the reply about six months together with its setup. These offline checks cover the handoff. The live reading below tested the combined instruction.
 

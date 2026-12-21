@@ -1,16 +1,16 @@
 # Revise the spoken episode
 
-Read the script and `revision_tasks` in light of the brief and speakers. If supplied, `editorial_frame` describes the current composition. If you also have `accepted_plan`, use it as the starting outline. Later composition decisions take precedence.{{if format=solo}} Respect explicit exclusions in the act guidance. Change only what the assigned problems and their transitions require. Add material only when it resolves a problem or restores a missing connection. Leave unrelated stories out.{{endif}}
+Read the script and `revision_tasks` in light of the brief and speakers. If supplied, `editorial_frame` describes the current composition. If you also have `accepted_plan`, use it as the starting outline. Later composition decisions take precedence.
 
 Solve each required `problem`. The `action` proposes a remedy. Judge `preserve` across the surviving episode. A point delivered elsewhere can stay there. One edit can resolve overlapping problems, including by removing a dispensable claim. State the corrected account directly without refuting the earlier draft.
 
-{{if format=dialogue}}{{include:dialogue.md|rstrip}}
+{{include:dialogue.md|rstrip}}
 
-{{endif}}{{include:author.md#voice}}
+{{include:author.md#voice}}
 
 {{include:spoken-detail.md|rstrip}}
 
-When asked to thin a passage, keep the action that explains the decision or reaction. Let the passage get shorter. Do not replace cut details with other figures{{if format=dialogue}}, summarize the list or transfer it to another speaker{{else}} or summarize the same list{{endif}}. Check later echoes against your changes.
+When asked to thin a passage, keep the action that explains the decision or reaction. Let the passage get shorter. Do not replace cut details with other figures, summarize the list or transfer it to another speaker. Check later echoes against your changes.
 
 Keep the existing completion unless an assignment changes it. When rebuilding an ending, write the whole passage with its transition. The last line may change.
 
@@ -20,9 +20,9 @@ Keep the existing completion unless an assignment changes it. When rebuilding an
 
 `revision_operation` alone defines permissions. Follow any explicit `constraint`. Read across each join and restore any necessary connection.
 
-{{if format=dialogue}}After cutting or changing a premise, read the resulting exchange without the old wording. Check what the rest of the turn and the other speaker's response take for granted. Keep a necessary supported cue or adapt the dependent words to what listeners actually hear. Preserve an independent contribution. Never restore a rejected claim to save a reaction.
+After cutting or changing a premise, read the resulting exchange without the old wording. Check what the rest of the turn and the other speaker's response take for granted. Keep a necessary supported cue or adapt the dependent words to what listeners actually hear. Preserve an independent contribution. Never restore a rejected claim to save a reaction.
 
-{{endif}}## Evidence for the revision
+## Evidence for the revision
 
 The assignment identifies the problem. Check the proposed remedy against the evidence and resolve any conflict in favor of the supported account. Resolve `support_refs` by M identifier in the selected materials or read_material. Here `card_id` identifies a report section. Resolve `source_read_refs` against `review_source_passages` for the underlying evidence.
 

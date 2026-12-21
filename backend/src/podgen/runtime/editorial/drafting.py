@@ -28,7 +28,6 @@ from podgen.runtime.requests.role_request import compile_role_request
 from podgen.writing import prompt_cache, story_planning
 from podgen.writing.author_reply import MaterialRequest
 from podgen.writing.craft_reference import pinned_reference
-from podgen.writing.model_policy import EXPANSIONS
 from podgen.writing.model_references import CATALOG_KEY, run_references
 from podgen.writing.roles import WriteOutput
 
@@ -169,15 +168,7 @@ def previous_reading(journal, run_id, stage, script, script_ref, manifest, activ
         previous, prior = journal.read_many([RuntimeRef.model_validate(record["script_ref"]), prior_ref])
         writer = revision_assignment(journal, revision)
         if revision["output_record_id"] != RuntimeRef.model_validate(script_ref).record_id:
-            # A second writer step may have filled a shortfall, without a new review.
-            record = journal.read(RuntimeRef.model_validate(script_ref))
-            if (
-                record.get("stage") != EXPANSIONS.get(rewrite_stage)
-                or record.get("run_id") != str(run_id)
-                or RuntimeRef.model_validate(record["script_ref"]).record_id != revision["output_record_id"]
-                or record["output"] != script
-            ):
-                raise Conflict("audit_native_revision_mismatch")
+            raise Conflict("audit_native_revision_mismatch")
         prior_run = UUID(prior["run_id"])
         prior_manifest = manifest if prior_run == run_id else journal.manifest(prior_run)
     else:
@@ -185,11 +176,6 @@ def previous_reading(journal, run_id, stage, script, script_ref, manifest, activ
         previous, writer, prior_manifest = active.source.script, active.writer, manifest
         report = active.source.reports[role]
         prior, prior_ref = report.record, report.ref
-    if record["stage"] in EXPANSIONS.values():
-        operation = dict(
-            writer["revision_operation"], subsequent_expansion=dict(mode="structural", phase="expand")
-        )
-        writer = dict(writer, revision_operation=operation)
     return PreviousReading(record, previous["output"], writer, prior, prior_ref, prior_manifest)
 
 

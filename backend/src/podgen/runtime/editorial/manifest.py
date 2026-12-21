@@ -20,13 +20,12 @@ from podgen.runtime.editorial.recording import prompt_roles
 from podgen.runtime.editorial.revision import schemas as revision_schemas
 from podgen.runtime.editorial.workflow import (
     VERSION,
-    can_expand,
     profile_for,
     stage_schema,
     stages_for,
 )
 from podgen.runtime.models import reader_transport
-from podgen.runtime.requests import expansion, source_tool_contract
+from podgen.runtime.requests import source_tool_contract
 from podgen.runtime.requests.compiler import COMPILER_VERSION, materials_hash
 from podgen.runtime.requests.role_request import stage_prompt
 from podgen.writing import (
@@ -107,8 +106,7 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
     budget = (
         duration_views.solo_budget(materials.packet.assignment) if command.episode_editorial_policy else None
     )
-    expand = bool(budget and can_expand(command) and source_tool_contract.catalog_view(tools))
-    roles = {stage: profile_for(command, stage) for stage in stages_for(command, expansion=expand)}
+    roles = {stage: profile_for(command, stage) for stage in stages_for(command)}
     profiles = load_profiles(generation, command.project_id, roles)
     for stage, ref in roles.items():
         profile = profiles[ref]
@@ -180,8 +178,6 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
     manifest[cost_budget.KEY] = run_cost_policy(profiles, journal, command)
     if budget:
         manifest["solo_word_budget"] = budget
-    if expand:
-        manifest[expansion.KEY] = expansion.instructions(tools)
     if context := behavior.revision_context_for(materials.format):
         manifest[REVISION_CONTEXT_KEY] = context
     from podgen.writing.revision.tools import definitions as script_tools

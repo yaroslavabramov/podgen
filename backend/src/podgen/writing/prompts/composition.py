@@ -11,10 +11,10 @@ ROLES = {
     "plan": "planner",
     "plan-review": "plan-editor",
     "plan-revise": "plan-revision",
-    "reader-review": "listener-review",
+    "reader-review": "{format}/listener-review",
     "fact-review": "fact-review",
-    "dual-revise": "author-revision",
-    "revision-verification": "revision-verification",
+    "dual-revise": "{format}/author-revision",
+    "revision-verification": "{format}/revision-verification",
     "fact-verification": "fact-verification",
     "anchor-repair": "anchor-repair",
     "reader-link-repair": "reader-link-repair",
@@ -55,4 +55,4 @@ def identity(role, body):
 def body(role, format="solo"):
     if role not in ROLES:
         raise ValueError("unknown_writing_prompt_role")
-    return render(ROLES[role] + ".md", format=format)
+    return render(ROLES[role].format(format=format) + ".md", format=format)

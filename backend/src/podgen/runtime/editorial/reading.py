@@ -29,7 +29,7 @@ from podgen.runtime.editorial.workflow import (
 )
 from podgen.runtime.models import reader_transport
 from podgen.runtime.models.provider_contracts import tool_policy
-from podgen.runtime.requests import expansion, source_tool_contract
+from podgen.runtime.requests import source_tool_contract
 from podgen.runtime.requests.role_request import compile_reading_request
 from podgen.writing import prompt_cache
 from podgen.writing.model_references import CATALOG_KEY, run_references
@@ -86,10 +86,6 @@ class Commission:
     @cached_property
     def revision_source(self):
         source = self.source
-        if source.active:
-            if source.active.result.ref.model_dump(mode="json") != source.script_ref:
-                raise Conflict("revision_expansion_source_mismatch")
-            return source.active.result.record
         if source.reviewed:
             if source.reviewed.ref != source.script_ref:
                 raise Conflict("revision_source_mismatch")
@@ -175,7 +171,6 @@ class Commission:
             revision_context_contract=revision_context_from_manifest(manifest),
             reading_audit_context=self.audit.view if self.audit is not None else None,
             revision_tools=manifest.get("revision_tools"),
-            expansion_instructions=manifest.get(expansion.KEY),
             **revision.inputs if revision else {},
         )
 
@@ -248,8 +243,6 @@ class Commission:
             record["reading_audit"] = audit_report
         if revision:
             record.update(revision=revised, composition=composition, wire_output=wire_output)
-            if expansion.KEY in self.manifest and (history := revision.history_after(source.readings)):
-                record["edit_history"] = history
         return record
 
 
@@ -323,9 +316,7 @@ def execute_reading_stage(
     )
     record = result.record
     handoff = None
-    if source.base == "revise" and active is not None:
-        handoff = Revision(active.source, result, active.writer)
-    elif reviewed is not None:
+    if reviewed is not None:
         handoff = Revision(reviewed, result, author_material.revision_assignment(journal, invocation))
     return ReadingResult(
         record,

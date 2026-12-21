@@ -16,7 +16,6 @@ from podgen.runtime.editorial.workflow import (
     round_ref,
 )
 from podgen.writing.duration_views import shortfall
-from podgen.writing.model_policy import EXPANSIONS
 
 
 def read_outcome(journal, run_id):
@@ -97,16 +96,13 @@ def decide(manifest, index, readings, script):
     gap = shortfall(manifest.get("solo_word_budget"), script)
     decision = combine(readings)
     status = decision["recommendation"]
+    # A short script gets one commission covering timing and corrections.
+    # A material request still takes precedence over any rewrite.
+    if gap and index < command["max_script_revisions"] and status != "needs_material":
+        return dict(recommendation="revise", reason="solo_script_too_short", shortfall=gap), None
     if status == "revise":
-        # A timing exception must never block an otherwise eligible correction.
-        status = None if may_rewrite(command, index, readings) else "revision_limit_exhausted"
+        allowed = may_rewrite(command, index, readings, short=bool(gap))
+        status = None if allowed else "revision_limit_exhausted"
     elif gap and status == "keep":
-        if index == 0 and EXPANSIONS["revise-1"] in manifest["stages"]:
-            # When there are no repairs, the first revision can develop the draft directly.
-            return expansion_decision(gap), None
         decision["shortfall"] = gap
     return decision, status
-
-
-def expansion_decision(gap):
-    return dict(recommendation="revise", reason="solo_script_too_short", shortfall=gap)

@@ -10,7 +10,7 @@ SOURCE = dict(utterances=[dict(speaker="A", text="First words."), dict(speaker="
 GAP = dict(minimum_words=7, target_words=9, current_words=5)
 
 
-def finish(version, receipts, *, required=True):
+def finish(version, receipts, *, required=True, shortfall=None):
     readings = dict(
         reader=dict(
             findings=[dict(priority="important")] if required else [],
@@ -19,7 +19,7 @@ def finish(version, receipts, *, required=True):
         fact=dict(findings=[], revision_scope=dict(scale="none")),
     )
     return apply(
-        operation(SOURCE, readings, 1, shortfall=None if required else GAP),
+        operation(SOURCE, readings, 1, shortfall=shortfall),
         dict(version=version, composition_update=None),
         script=SOURCE,
         speakers=("A", "B"),
@@ -80,12 +80,14 @@ def test_invalid_edit_can_be_corrected_without_corrupting_the_draft():
 
 
 def test_short_script_can_still_be_saved_after_ending_the_length_only_turn():
-    assert finish(0, [], required=False)[0] == SOURCE
+    assert finish(0, [], required=False, shortfall=GAP)[0] == SOURCE
     with pytest.raises(ValueError, match="revision_is_noop"):
         finish(0, [])
+    with pytest.raises(ValueError, match="revision_is_noop"):
+        finish(0, [], shortfall=GAP)
 
 
-def test_expansion_can_edit_joins_and_resume_without_counting_down_to_a_quota():
+def test_shortfall_revision_can_edit_joins_and_resume_without_counting_down_to_a_quota():
     session = ScriptDocument(SOURCE)
     receipts = []
 
@@ -105,7 +107,7 @@ def test_expansion_can_edit_joins_and_resume_without_counting_down_to_a_quota():
     edit("replace_text", index=index, quote="One more.", replacement="Next.")
     edit("move_text", first_index=index, last_index=index, before_index=1)
     page = edit("read_script", first_index=0, last_index=1)
-    output, _, proof = finish(session.version, receipts, required=False)
+    output, _, proof = finish(session.version, receipts, required=False, shortfall=GAP)
     expected = ["First words from home.", "Next.", "One three."]
     assert [row["text"] for row in page["utterances"]] == expected
     assert [row["text"] for row in output["utterances"]] == expected

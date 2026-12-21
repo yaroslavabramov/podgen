@@ -6,11 +6,10 @@ from dataclasses import dataclass
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict, ContractError
-from podgen.writing.model_policy import EXPANSIONS
 from podgen.writing.prompts.text import text as prompt_text
 from podgen.writing.reading_audit.scopes import select_mode
 from podgen.writing.revision.apply import materialize
-from podgen.writing.revision.assignment import history_entry, required_readings
+from podgen.writing.revision.assignment import required, required_readings
 from podgen.writing.revision.context import DIALOGUE_VERSION
 from podgen.writing.revision.context import from_manifest as revision_context_from_manifest
 from podgen.writing.revision.contracts import VERSION as REVISION_VERSION
@@ -62,6 +61,7 @@ def operation(
                 targets=[],
                 sequences=[],
                 shortfall=shortfall,
+                timing_only=not any(required(f) for review in readings.values() for f in review["findings"]),
             )
         readings = required_readings(readings)
         mode = select_mode(readings)
@@ -84,15 +84,7 @@ def bound_schema(manifest, selection):
 
 
 def model_operation(selection):
-    if gap := selection.get("shortfall"):
-        return dict(
-            mode="structural",
-            phase="expand",
-            version=0,
-            current_words=gap["current_words"],
-            target_words=gap["target_words"],
-        )
-    return dict(
+    view = dict(
         mode=selection["mode"],
         script_version=selection["script_version"],
         targets=model_targets(selection["targets"]),
@@ -105,6 +97,9 @@ def model_operation(selection):
             for row in selection["sequences"]
         ],
     )
+    if gap := selection.get("shortfall"):
+        view["shortfall"] = deepcopy(gap)
+    return view
 
 
 def output_model(selection):
@@ -126,7 +121,7 @@ def apply(
         expected_hash=expected_hash,
         sequence_catalog=selection["sequences"],
         receipts=receipts,
-        timing_only="shortfall" in selection,
+        timing_only=selection.get("timing_only", False),
     )
     if state is not None:
         questions = (
@@ -144,20 +139,11 @@ def apply(
     return output, state, record
 
 
-@dataclass(frozen=True)
-class RevisionState:
-    composition: dict | None
-    edit_history: list
-
-    def inputs(self, selection):
-        return dict(
-            revision_operation=model_operation(selection),
-            composition=self.composition,
-            edit_history=self.edit_history,
-        )
+def revision_inputs(selection, composition):
+    return dict(revision_operation=model_operation(selection), composition=composition)
 
 
-def revision_state(journal, record):
+def revision_composition(journal, record):
     """Follow an outcome to the actual script once, including across a continuation."""
     visited = set()
     while record.get("contract") == "independent-reading-outcome/1":
@@ -166,7 +152,7 @@ def revision_state(journal, record):
             raise Conflict("revision_source_cycle")
         visited.add(target.record_id)
         record = journal.read(target)
-    return RevisionState(record.get("composition"), record.get("edit_history", []))
+    return record.get("composition")
 
 
 @dataclass(frozen=True)
@@ -174,7 +160,7 @@ class RevisionInvocation:
     selection: dict
     schema: dict
     script: dict
-    state: RevisionState
+    composition: dict | None
     speakers: tuple
     unresolved_questions: list
 
@@ -189,25 +175,20 @@ class RevisionInvocation:
             revision_operation_hash=digest(self.selection),
             revision_operation=deepcopy(self.selection),
             revision_schema_hash=digest(self.schema),
-            composition_hash=digest(self.state.composition),
+            composition_hash=digest(self.composition),
             unresolved_questions=deepcopy(self.unresolved_questions),
         )
 
     @property
     def inputs(self):
-        return self.state.inputs(self.selection)
-
-    def history_after(self, readings):
-        if "shortfall" in self.selection:
-            return self.state.edit_history
-        return [*self.state.edit_history, *history_entry(readings)]
+        return revision_inputs(self.selection, self.composition)
 
     def apply(self, wire, *, receipts=()):
         return apply(
             self.selection,
             wire,
             script=self.script,
-            composition=self.state.composition,
+            composition=self.composition,
             speakers=self.speakers,
             expected_hash=digest(self.script),
             unresolved_questions=self.unresolved_questions,
@@ -230,16 +211,8 @@ def prepare(
 ):
     if set(readings or {}) != {"reader", "fact"} or set(reading_refs or {}) != {"reader", "fact"}:
         raise Conflict("revision_readings_missing")
-    expanding = stage in EXPANSIONS.values()
-    if expanding and (
-        not shortfall
-        or EXPANSIONS.get(source.get("stage")) != stage
-        or source["reading_refs"] != reading_refs
-        or source["output"] != script
-    ):
-        raise Conflict("revision_expansion_source_mismatch")
-    state = revision_state(journal, source)
-    questions = (state.composition or {}).get("unresolved_questions")
+    composition = revision_composition(journal, source)
+    questions = (composition or {}).get("unresolved_questions")
     if questions is None:
         questions = editorial_frame(approved_plan)["unresolved_questions"] if approved_plan else []
 
@@ -254,7 +227,7 @@ def prepare(
         selection,
         bound_schema(manifest, selection),
         script,
-        state,
+        composition,
         tuple(speakers),
         questions,
     )

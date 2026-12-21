@@ -213,21 +213,17 @@ def test_real_production_compilers_expose_only_the_derived_duration_context(stag
             **inputs,
         )
     payload = request_payload(body)
-    if stage == "revise":
-        assert "duration_context" not in payload
-        assert "duration" not in payload["assignment"]
+    timing = payload["duration_context"]
+    assert timing["estimated_word_target"] == 4066
+    assert "audio_measured" not in timing
+    if stage in ("reader-review", "revise"):
+        words = sum(len(row["text"].split()) for row in script["utterances"])
+        assert timing["current_text"] == {"word_count": words}
+        assert timing[
+            "estimated_current_seconds"
+        ] == materials.packet.assignment.duration_estimate.seconds_for(words)
     else:
-        timing = payload["duration_context"]
-        assert timing["estimated_word_target"] == 4066
-        assert "audio_measured" not in timing
-        if stage == "reader-review":
-            words = sum(len(row["text"].split()) for row in script["utterances"])
-            assert timing["current_text"] == {"word_count": words}
-            assert timing[
-                "estimated_current_seconds"
-            ] == materials.packet.assignment.duration_estimate.seconds_for(words)
-        else:
-            assert "current_text" not in timing
+        assert "current_text" not in timing
     if stage == "draft":
         assert sum(act["suggested_words"] for act in payload["story"]["acts"]) == 4066
         assert all("suggested_words" not in act for act in plan["plan"]["acts"])
@@ -248,7 +244,7 @@ def test_target_is_flexible_but_shortfall_cannot_waive_editorial_work():
     version = dict(utterances=[dict(speaker="Narrator", text="One two three.")])
     manifest = dict(
         command=dict(max_script_revisions=2, episode_editorial_policy="episode-editorial/1"),
-        stages=["revise-1", "revise-expand-1", "revise-2", "revise-3"],
+        stages=["revise-1", "revise-2", "revise-3"],
         solo_word_budget=dict(minimum_words=3, target_words=4),
     )
     reviews = {
@@ -268,6 +264,8 @@ def test_target_is_flexible_but_shortfall_cannot_waive_editorial_work():
     decision, status = decide(manifest, 0, reviews, version)
     assert status is None and decision["shortfall"]["current_words"] == 2
     decision, status = decide(manifest, 1, reviews, version)
+    assert status is None and decision["shortfall"]["target_words"] == 4
+    decision, status = decide(manifest, 2, reviews, version)
     assert status == "keep" and decision["shortfall"]["current_words"] == 2
     reviews["fact"]["recommendation"] = "needs_material"
     assert decide(manifest, 1, reviews, version)[1] == "needs_material"
@@ -277,10 +275,14 @@ def test_target_is_flexible_but_shortfall_cannot_waive_editorial_work():
         findings=[dict(priority="important", anchors=[dict(utterance_index=0, quote="two")])],
         finding_links=[dict(finding_index=0, decision_ids=[])],
     )
-    # Even a short script can receive the final factual correction.
-    for index in (0, 1, 2):
+    for index in (0, 1):
         decision, status = decide(manifest, index, reviews, version)
-        assert status is None and "shortfall" not in decision
+        assert status is None and decision["shortfall"] == dict(
+            current_words=2, minimum_words=3, target_words=4
+        )
+    assert decide(manifest, 2, reviews, version)[1] == "revision_limit_exhausted"
+    version["utterances"][0]["text"] = "One two three."
+    assert decide(manifest, 2, reviews, version)[1] is None
     assert decide(manifest, 3, reviews, version)[1] == "revision_limit_exhausted"
     reviews["fact"]["revision_scope"]["scale"] = "sequence"
     assert decide(manifest, 2, reviews, version)[1] == "revision_limit_exhausted"

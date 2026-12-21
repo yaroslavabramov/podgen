@@ -7,7 +7,6 @@ from podgen.domain.contracts.configuration import ModelProfile
 from podgen.domain.errors import Conflict
 from podgen.domain.source_tools import RESEARCH_TOOLS
 from podgen.runtime.requests.compiler import materials_hash
-from podgen.writing.model_policy import EXPANSIONS
 
 from .reading_audit.preview import attach as attach_audit
 from .reading_audit.preview import script_after
@@ -19,8 +18,6 @@ class PreviewSnapshot:
     instructions: str | None
     script: dict | None = None
     composition: dict | None = None
-    edit_history: list | None = None
-    expansion_readings: dict | None = None
     reading_audit_context: dict | None = None
     fact_navigation_view: dict | None = None
     plan_editorial_request: dict | None = None
@@ -54,7 +51,7 @@ def load_preview_snapshot(journal, generation, run_id, stage, materials):
         return plan
     from podgen.runtime.editorial.workflow import base_stage
 
-    script, composition, history, readings = None, None, None, None
+    script, composition = None, None
     if base_stage(stage) == "revise":
         invocation = journal.invocation(run_id, stage)
         if invocation:
@@ -62,27 +59,16 @@ def load_preview_snapshot(journal, generation, run_id, stage, materials):
                 RuntimeRef(record_kind="tool_execution", record_id=invocation["request_record_id"])
             )
             source = record["context"]["script_ref"]
-        elif stage in EXPANSIONS.values():
-            # Expansion requires a completed ordinary revision in this run.
-            raise Conflict("preview_expansion_missing")
         else:
             number = int(stage.rsplit("-", 1)[1])
             source = script_after(journal, run_id, manifest, number - 1)
         if source is not None:
-            from podgen.runtime.editorial.revision import revision_state
+            from podgen.runtime.editorial.revision import revision_composition
 
-            corrected = journal.read(RuntimeRef.model_validate(source))
-            script = corrected["output"]
-            if stage in EXPANSIONS.values():
-                readings = {
-                    role: journal.read(RuntimeRef.model_validate(ref))["output"]
-                    for role, ref in corrected["reading_refs"].items()
-                }
-            state = revision_state(journal, corrected)
-            composition, history = state.composition, state.edit_history
-    snapshot = PreviewSnapshot(
-        manifest, instructions, script, composition, edit_history=history, expansion_readings=readings
-    )
+            record = journal.read(RuntimeRef.model_validate(source))
+            script = record["output"]
+            composition = revision_composition(journal, record)
+    snapshot = PreviewSnapshot(manifest, instructions, script, composition)
     from podgen.writing.research_materials.fact_navigation import enabled
 
     if enabled(manifest.get("source_tool_contract"), stage):

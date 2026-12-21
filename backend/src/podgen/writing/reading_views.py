@@ -33,7 +33,6 @@ def reading_payload(
     approved_plan=None,
     revision_operation=None,
     composition=None,
-    edit_history=None,
     revision_context_contract=None,
     prompt_cache_layout=None,
     research_navigation=None,
@@ -48,10 +47,7 @@ def reading_payload(
         output_language=materials.output_language,
     )
     operation = revision_operation or {}
-    phase = operation.get("phase")
-    # Corrections have their own scope. Only the development brief sets a length goal.
-    solo_edit = stage == "revise" and materials.format == "solo"
-    if stage == "reader-review" or (stage == "revise" and not solo_edit):
+    if stage in ("reader-review", "revise"):
         payload["duration_context"] = duration_context(
             packet.assignment, script, include_requested=stage == "reader-review"
         )
@@ -91,8 +87,6 @@ def reading_payload(
         }
         selected.update(needed_labels)
         payload["assignment"] = assignment_view(packet)
-        if solo_edit:
-            payload["assignment"].pop("duration", None)
         for field in ("format", "genre", "audience", "listener_profile"):
             outer = "audience" if field == "listener_profile" else field
             if payload["assignment"].get(field) == payload[outer]:
@@ -103,26 +97,16 @@ def reading_payload(
                 composition,
                 scoped="revision_scope" in readings["reader"],
                 # The full outline carries per-act timing and the original length strategy.
-                include_plan=operation.get("mode") == "structural" and not phase,
+                include_plan=operation.get("mode") == "structural",
                 act_guidance=materials.format == "solo" and research_navigation is not None,
             )
         )
-        if not solo_edit:
-            pace_acts(payload.get("accepted_plan"), payload["duration_context"])
+        pace_acts(payload.get("accepted_plan"), payload["duration_context"])
         if revision_operation is not None:
             payload["revision_operation"] = deepcopy(revision_operation)
-            if phase and research_navigation is not None:
-                if edit_history:
-                    payload["edit_history"] = edit_history
-            elif revision_operation["mode"] == "structural":
+            if revision_operation["mode"] == "structural":
                 if accepted := accepted_editorial_decisions(readings["reader"]):
                     payload["accepted_editorial_decisions"] = accepted
-        if phase == "expand" and research_navigation is not None:
-            from .research_materials.views import planning_view
-
-            # No original anchors or evidence snippets refer to this new text.
-            payload.update(planning_view(materials, navigation=research_navigation))
-            return payload
         attach_author_support(
             payload,
             research_materials=materials,
@@ -134,7 +118,7 @@ def reading_payload(
         payload["revision_tasks"] = edit_assignment.tasks(
             readings,
             payload["support"],
-            timing_repair=phase == "expand",
+            timing_repair=bool(operation.get("shortfall")),
         )
         attach_task_passages(payload, materials)
     return payload

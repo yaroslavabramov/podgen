@@ -45,5 +45,7 @@ def prepare(
         revision_context_contract=context,
         shortfall=shortfall,
     )
-    state = script_revision.RevisionState(composition, (snapshot.edit_history if snapshot else None) or [])
-    return RevisionPreview(script_revision.bound_schema(manifest, selection), state.inputs(selection))
+    return RevisionPreview(
+        script_revision.bound_schema(manifest, selection),
+        script_revision.revision_inputs(selection, composition),
+    )

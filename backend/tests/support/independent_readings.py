@@ -74,16 +74,16 @@ class ReadingProvider:
                         composition=composition,
                     )
                 else:
-                    phase = operation.get("phase")
+                    gap = operation.get("shortfall")
                     first = len(body["input"]) == 1
                     rows = result["utterances"]
-                    if first and phase != "expand":
+                    if first and not (gap and self.fill_shortfall) and data["revision_tasks"]:
                         change = dict(index=0, quote=None, replacement=rows[0]["text"])
                         return script_calls(body, [("replace_text", change)])
-                    receipt = operation if first else json.loads(body["input"][-1]["output"])
+                    receipt = {"version": 0} if first else json.loads(body["input"][-1]["output"])
                     assert "error" not in receipt
-                    if first and self.fill_shortfall:
-                        remaining = operation["target_words"] - operation["current_words"]
+                    if first and gap and self.fill_shortfall:
+                        remaining = gap["target_words"] - gap["current_words"]
                         inserted = []
                         for index in range(0, remaining, 20):
                             text = f"Observation {index} in the chronology of the investigation. " * 3

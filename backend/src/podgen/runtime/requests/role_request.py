@@ -1,9 +1,8 @@
 """One compiler boundary for all modern semantic projections and offline previews."""
 
-from podgen.domain.errors import ContractError
 from podgen.writing import author_plan, plan_editing, prompt_cache, story_planning
 from podgen.writing.author_reply import offered, sectioned, wire_schema
-from podgen.writing.model_policy import EXPANSIONS, base_stage
+from podgen.writing.model_policy import base_stage
 from podgen.writing.model_references import bind_schema, preview_references
 from podgen.writing.plan_editing import contract as plan_contract
 from podgen.writing.projections import role_payload, validate_model_content
@@ -11,7 +10,6 @@ from podgen.writing.prompts import RoleInstructions
 from podgen.writing.prompts.composition import identity
 from podgen.writing.research_materials.pinning import role_instructions
 
-from . import expansion
 from .compiler import response_request
 from .source_tool_contract import bind, catalog_view
 from .source_tool_contract import instructions as with_tools
@@ -19,9 +17,6 @@ from .source_tool_contract import instructions as with_tools
 
 def stage_prompt(stage, materials, tools, story=None):
     """Compose a new run or preview once. A saved run uses its pinned instructions."""
-    if stage in EXPANSIONS.values():
-        body = expansion.instructions(tools)
-        return RoleInstructions(identity("author-expansion", body), body)
     base = base_stage(stage)
     role = plan_editing.role(base)
     if base == "revise":
@@ -106,7 +101,6 @@ def compile_reading_request(
     fact_navigation_view=None,
     reading_audit_context=None,
     revision_tools=None,
-    expansion_instructions=None,
     prompt_cache_layout=None,
     source_tool_contract=None,
     messages_tool_policy=None,
@@ -123,9 +117,7 @@ def compile_reading_request(
         research_navigation=navigation,
         **inputs,
     )
-    operation = inputs.get("revision_operation") or {}
-    expanding = navigation is not None and operation.get("phase") == "expand"
-    if navigation and base_stage(stage) == "revise" and not expanding:
+    if navigation and base_stage(stage) == "revise":
         from .research_annex import attach as attach_annex
 
         attach_annex(
@@ -146,13 +138,6 @@ def compile_reading_request(
             )
     from podgen.writing.revision.context import DIALOGUE_VERSION
 
-    if expanding:
-        if not expansion_instructions:
-            raise ContractError("expansion_instructions_required")
-        instructions = expansion_instructions
-        payload = expansion.brief(payload)
-        # The next review compares the initial commission's required tasks.
-        payload["revision_tasks"] = []
     if reading_audit_context is not None:
         from podgen.writing.reading_audit.input import attach
         from podgen.writing.revision.verification import bind_assignments

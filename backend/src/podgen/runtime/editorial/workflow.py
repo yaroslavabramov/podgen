@@ -10,7 +10,6 @@ from podgen.domain.contracts.common import RuntimeRef
 from podgen.writing import plan_editing
 from podgen.writing.author_reply import MaterialRequest, offered
 from podgen.writing.model_policy import BASES as BASES
-from podgen.writing.model_policy import EXPANSIONS
 from podgen.writing.model_policy import base_stage as base_stage
 from podgen.writing.model_references import bind_schema
 from podgen.writing.plan_editing import contract
@@ -31,22 +30,17 @@ def round_stage(base, index):
     return base if index == 0 else f"{base}-{index}"
 
 
-def reading_stages(max_revisions, *, expansion=False):
+def reading_stages(max_revisions):
     stages = ["draft"]
     for index in range(max_revisions + 1):
         stages.extend(round_stage(base, index) for base in BASES)
         if index < max_revisions:
-            revision = round_stage("revise", index + 1)
-            stages.append(revision)
-            if expansion and revision in EXPANSIONS:
-                stages.append(EXPANSIONS[revision])
+            stages.append(round_stage("revise", index + 1))
     return tuple(stages)
 
 
-ALL_READING_STAGES = reading_stages(ORDINARY_PASSES + 1, expansion=True)[1:]
+ALL_READING_STAGES = reading_stages(ORDINARY_PASSES + 1)[1:]
 SCRIPT_STAGES = ("draft", "revise", *(s for s in ALL_READING_STAGES if base_stage(s) == "revise"))
-# An expansion belongs to the revision that commissioned it. It has its own
-# journal entry, but never spends another revision from the episode allowance.
 REVISION_STAGES = tuple(round_stage("revise", i) for i in range(1, ORDINARY_PASSES + 2))
 
 
@@ -91,15 +85,9 @@ def repair_round(command):
     return None
 
 
-def can_expand(command):
-    # New material needs another ordinary revision, even if both readers
-    # previously accepted the shorter script.
-    return command.episode_editorial_policy is not None and command.max_script_revisions > 1
-
-
-def may_rewrite(command, index, readings):
+def may_rewrite(command, index, readings, *, short):
     return index < command["max_script_revisions"] or (
-        repair_round(command) == index + 1 and _has_local_work(readings)
+        not short and repair_round(command) == index + 1 and _has_local_work(readings)
     )
 
 
@@ -175,10 +163,10 @@ def validate_output(stage, raw, *, speaker_labels):
 STAGES = ("revise-1", "reader-review-1", "fact-review-1")
 
 
-def stages_for(command, *, expansion=True):
+def stages_for(command):
     planning = plan_editing.stages() if command.plan_mode == "own-plan" else ()
     ceiling = command.max_script_revisions + int(command.episode_editorial_policy is not None)
-    return (*planning, *reading_stages(ceiling, expansion=expansion and can_expand(command)))
+    return (*planning, *reading_stages(ceiling))
 
 
 def profile_for(command, stage):

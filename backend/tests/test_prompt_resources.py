@@ -32,6 +32,7 @@ from podgen.writing.prompts import composition
 
 profile = current_behavior
 detail = composition.read("spoken-detail.md").strip()
+solo_detail = composition.render("solo/spoken-detail.md").strip()
 attribution = composition.render("author.md#attribution").strip()
 disagreement = composition.render("author.md#disagreement").strip()
 conversation = composition.read("listener-dialogue.md").strip()
@@ -42,21 +43,25 @@ roles = ("draft", "dual-revise", "reader-review", "revision-verification",
 results = []
 for fmt in ("solo", "dialogue"):
     bodies = {role: profile.instructions(role, fmt).body for role in roles}
-    judgment = composition.render("listener-review.md#judgment", format=fmt).strip()
-    assert "preserve" in judgment and "requested_change" in judgment
+    judgment = composition.render(f"{fmt}/listener-review.md#judgment", format=fmt).strip()
+    assert judgment and solo_detail
     for role, text in bodies.items():
         listener = role in ("reader-review", "revision-verification")
         assert text.count(disagreement) == int(listener or role in ("draft", "dual-revise"))
         assert text.count(judgment) == int(listener)
+        assert text.count(solo_detail) == int(fmt == "solo" and (listener or role == "dual-revise"))
         assert text.count(conversation) == int(role == "reader-review" and fmt == "dialogue")
         assert text.count(claim_test) == int(role in ("fact-review", "fact-verification"))
     results.append([[role for role, text in bodies.items() if guidance in text]
                     for guidance in (detail, attribution)])
 print(json.dumps(results))
 """
-    for detail_roles, attribution_roles in deployed_python(installed_package, script):
-        assert detail_roles == ["draft", "dual-revise", "reader-review", "revision-verification"]
-        assert attribution_roles == ["draft", "dual-revise"]
+    solo, dialogue = deployed_python(installed_package, script)
+    assert solo == [["draft"], ["draft"]]
+    assert dialogue == [
+        ["draft", "dual-revise", "reader-review", "revision-verification"],
+        ["draft", "dual-revise"],
+    ]
 
 
 SNAPSHOT = """
