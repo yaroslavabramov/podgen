@@ -1615,6 +1615,47 @@ acquisitions, prompt overrides, manual edits or audio. Offline replay
 reproduced the script and both reviews. Reopening required no further
 model turns.
 
+### Same-draft comparison of the first factual reading, 21 December
+
+Compared the saved first review in `ae9f277b` (1,022 instruction words)
+with one live review in `3547ac4a` at `12f7a68a`. Both saw the same 4,133
+words, 66 paragraphs, evidence catalog, tools, Terra settings and response
+form. The long variant reused `5246ec6d`'s 2,875 words minus the last 16
+about obsolete history pagination. Both used the archived alias field
+description. The first requests matched apart from instructions and run
+IDs. Web search was available, acquisition was disabled, and each review
+chose its own searches. No other live stages, manual script edits or audio.
+Offline replay reproduced the long review.
+
+| First reading | Long | Short |
+| --- | ---: | ---: |
+| Required findings | 5 | 5 |
+| Recorded claim decisions | 31 | 20 |
+| Successful original reads / attempts | 24 / 32 | 24 / 25 |
+| Supplemental research requests | 0 | 3 |
+| Model turns | 10 | 15 |
+| Input tokens including cache | 470,181 | 737,009 |
+| Cost | $0.392212 | $0.424521 (reused) |
+
+Both challenged the half-hour escape, the Sarajevo chronology and the
+impression that the hotel ultimately refused entry. Only the short reading
+challenged the painting's rank, the arrival year and the door reconstruction.
+Only the long one distinguished time in the crate from total possession
+and the telegram's date from its receipt. Neither detail was established
+by the cited passages, yet both were labeled contradicted.
+
+Both read the same S18 passage about opposite hands. Neither challenged
+the claim that police had all the pieces to identify the thief. The separate
+listener in `cb1ea978` caught it. After a context checkpoint both tried to
+reopen prior passages with E citation IDs, which the reader rejected.
+This accounts for all nine failed reads.
+
+Keep the current instructions pending broader evidence. One pair does
+not establish a quality or cost advantage. Open issues are reopening cited
+passages, distinguishing missing support from contradiction, and checking
+the need for additional research before ordering it. Rechecks were outside
+this comparison.
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.
