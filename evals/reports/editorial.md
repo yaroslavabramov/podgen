@@ -1780,6 +1780,52 @@ deferred one exchange, whose complete contents were recoverable on retry.
 The next ordinary call gets the full verdict allowance, including after
 a retry. Actual cache reuse, total saves and cost still need live receipts.
 
+### OpenAI automatic compaction on the Louvre fact check, 21 December
+
+At `14be0dad`, replayed the first four responses of `4938606a` on the
+same 4,133-word solo draft. The first live request matched the saved
+wire request apart from IDs and a 90,000-token automatic compaction
+threshold. Same Terra instructions and 14 tools. A temporary adapter
+disabled forced local saves, limited output to estimated room within
+128,000 tokens, accepted the encrypted item and continued from that
+item with subsequent calls and results. No manual script or review edits.
+New acquisition was enabled. All three Florence archive fetches timed out.
+The reviewer used one web search and requested no supplemental research.
+
+The compaction turn used 109,309 input tokens (88,779 cached), returned
+five tool calls and cost $0.044674 including those calls' generation.
+Its output allowance was 17,471. The next request used 32,229 input
+tokens, zero cached. The following one reused 32,226. Counting the opaque
+item as text estimated 74,113 for that first continuation. The next
+reservation exceeded the test budget. Raised the local run allowance
+from $0.85 to $1.30 and replayed matching receipts, with no duplicate
+submissions. The final run `0c81d36d` includes $0.107586 of old receipts.
+
+| After the four shared responses | Archived local notes | Native trial |
+| --- | ---: | ---: |
+| Paid calls including anchor repair | 11 | 8 |
+| Cost of continuation | $0.340682 | $0.319972 |
+| Exact passage reopens | 10 | 6 |
+| Calls to read saved work history | 2 | 0 |
+
+Both reviews read 33 passages overall. The trial cited six passage IDs
+from before compaction, five without reopening the passage. Automatic
+repair matched two script anchors. The service accepted 22 decisions and
+seven required changes. Five issues overlapped with the archive. The
+trial caught the fingerprint inference (E59 distinguishes the hands) and
+the limited first showing at the Uffizi (E73). Calling the latter a
+contradiction is debatable since the archive itself first gives the full
+14–18 December range. The trial missed the ranking before the theft and
+did not challenge the reproduction record, which E32 explicitly asserts.
+Neither review challenged the arrival year or telegram receipt date.
+
+Native continuation is viable. Keep the adapter out of production pending
+correct sizing of opaque items and verification of recovery from a stored
+compaction. The archived comparison predates both local save changes,
+had 77,094 cached tokens at the fork versus zero in the trial and blocked
+extra acquisition. This comparison cannot establish a cost advantage
+over the current implementation.
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.
