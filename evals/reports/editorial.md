@@ -1570,6 +1570,29 @@ Honour. The Florence archive (S75) gives him 25,000 lire and a public
 instruction decoration. That later finding was outside the 14 tasks.
 The new script has not passed a second reading.
 
+### Second reading of the 4,194-word Louvre revision, 21 December
+
+Run `65c8f49c` at `ed00d07f` restored 37 saved responses through the
+writing service, including the first edit from `afe5ed84`. Both live
+reviewers received that exact script. The listener closed all 14 tasks
+and the fact reviewer closed all five assigned facts. Four required
+local findings covered three issues. Both flagged the inconsistent
+exit route. The listener also caught a missed agreement error and
+asked to revisit the repeated route conclusion. The fact reviewer
+asked to remove disputed details of Geri's reward.
+
+The fact reviewer opened both S75 and S3. The finding about the reward
+did not settle the explanation for the court ruling. D25 accepted the
+failed claim using S3 alone and explicitly left the ruling unverified.
+Native web search ran. As in the control, the frozen corpus declined
+one document acquisition and one supplemental research request.
+
+No prompt overrides or manual edits. The listener cost $0.093038 and
+the 12 fact turns cost $0.388370 including a context reset. The next
+targeted edit was prepared but not sent. Offline replay reproduced both
+reviews and the pending writer request. No new writing, audio or final
+approval.
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.
