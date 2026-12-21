@@ -49,7 +49,9 @@ def reading_payload(
     )
     operation = revision_operation or {}
     phase = operation.get("phase")
-    if stage == "reader-review" or (stage == "revise" and not phase):
+    # Corrections have their own scope. Only the development brief sets a length goal.
+    solo_edit = stage == "revise" and materials.format == "solo"
+    if stage == "reader-review" or (stage == "revise" and not solo_edit):
         payload["duration_context"] = duration_context(
             packet.assignment, script, include_requested=stage == "reader-review"
         )
@@ -89,7 +91,7 @@ def reading_payload(
         }
         selected.update(needed_labels)
         payload["assignment"] = assignment_view(packet)
-        if phase:
+        if solo_edit:
             payload["assignment"].pop("duration", None)
         for field in ("format", "genre", "audience", "listener_profile"):
             outer = "audience" if field == "listener_profile" else field
@@ -105,7 +107,7 @@ def reading_payload(
                 act_guidance=materials.format == "solo" and research_navigation is not None,
             )
         )
-        if not phase:
+        if not solo_edit:
             pace_acts(payload.get("accepted_plan"), payload["duration_context"])
         if revision_operation is not None:
             payload["revision_operation"] = deepcopy(revision_operation)

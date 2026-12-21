@@ -150,13 +150,7 @@ def compile_reading_request(
         if not expansion_instructions:
             raise ContractError("expansion_instructions_required")
         instructions = expansion_instructions
-        payload = expansion.brief(
-            payload,
-            script=payload["script"],
-            operation=dict(
-                mode="structural", phase="expand", version=0, words_missing=operation["words_missing"]
-            ),
-        )
+        payload = expansion.brief(payload)
         # The next review compares the initial commission's required tasks.
         payload["revision_tasks"] = []
     if reading_audit_context is not None:
@@ -202,11 +196,9 @@ def compile_reading_request(
         compile_body(body, stage, profile, reader_response_transport), stage, profile, source_tool_contract
     )
     if base_stage(stage) == "revise" and (inputs.get("revision_operation") or {}).get("mode") == "structural":
-        from podgen.writing.revision.session import offered_tools
         from podgen.writing.revision.tools import definitions
 
-        allowed = offered_tools(inputs["revision_operation"])
         tools = revision_tools or definitions(materials.speaker_labels)
-        body["tools"] = [*body.get("tools", []), *(tool for tool in tools if tool["name"] in allowed)]
+        body["tools"] = [*body.get("tools", []), *tools]
         body["tool_choice"] = "auto"
     return body

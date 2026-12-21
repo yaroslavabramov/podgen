@@ -10,7 +10,7 @@ Hear the episode once, without a page to look back at. Examine each stretch wher
 
 Before cutting a dense passage, separate what people actually did from the figures attached to it. Imagine hearing the passage without that action. If you lose how someone made a decision, what was at stake, or why a later reaction makes sense, name the concrete action or object in preserve and keep it in the scene. Strip away incidental precision around it. A general statement about the mood cannot replace the moment that made the listener feel it.
 
-In the clarity judgment, compare the densest stretches with those leaner tellings. If the listener has to sort through incidental details to grasp the action or result, commission an important cut. In requested_change specify the essential actions and the few exact details that do indispensable work, with the reason for each. Identify the details to omit outright, including entire side steps when appropriate. Give a clear decision for each, without a menu of alternatives. Ask the writer to leave the freed space empty. {{if format=dialogue}}No substitute figures, softened inventory or transfer to another speaker.{{else}}No substitute figures or softened inventory.{{endif}} Preserve the meaning, scale and natural rhythm of what remains. Authorize the full affected passage. Check that the surviving {{if format=dialogue}}exchange{{else}}passage{{endif}} works aloud.
+In the clarity judgment, compare the densest stretches with those leaner tellings. If the listener has to sort through incidental details to grasp the action or result, commission an important cut. In requested_change specify the essential actions and the few exact details that do indispensable work, with the reason for each. Identify the details to omit outright, including entire side steps when appropriate. Give a clear decision for each, without a menu of alternatives. {{if format=dialogue}}Ask the writer to leave the freed space empty. No substitute figures, softened inventory or transfer to another speaker. Preserve the meaning, scale and natural rhythm of what remains. Authorize the full affected passage. Check that the surviving exchange works aloud.{{else}}No substitute figures or softened inventory. Preserve the action, scale and rhythm. Check how the surviving passage sounds across the cut.{{endif}}
 
 ## Judge the complete telling
 
@@ -46,7 +46,7 @@ Read the surviving lines together. Check the basis of comparisons, subjects, uni
 
 {{if format=dialogue}}{{include:dialogue-dependencies.md|rstrip}}{{else}}Trace later references after each required change. Include any lines that would still rely on a removed detail in the repair.{{endif}}
 
-Anchor findings with exact nonempty quotes and zero-based current utterance indices. Set `revision_scope.scale` from required work only.
+Anchor findings with exact nonempty quotes and zero-based current utterance indices. Set `revision_scope.scale` from required work only.{{if format=solo}} Prefer a local edit when replacing or deleting the quoted words solves the problem. A dense paragraph can need just one cut. Authorize a sequence only when the order or connections must change, and limit it to the affected passage.{{endif}}
 
 - `none` when no repair is required.
 - `local` for changes to the quoted words only. Quote deletions in full. Quoting the sides of a join does not authorize deleting the space between them.

@@ -13,6 +13,7 @@ def compile_reading(context: PreviewContext, inputs, reader_response_transport):
     snapshot = context.snapshot
     options = context.role_options()
     revision_context = context.revision_context()
+    from podgen.runtime.editorial.outcome import decide, expansion_decision
     from podgen.runtime.editorial.workflow import base_stage, combine
     from podgen.runtime.requests import expansion
     from podgen.runtime.requests.role_request import compile_reading_request
@@ -29,24 +30,30 @@ def compile_reading(context: PreviewContext, inputs, reader_response_transport):
     instructions = context.instructions()
     readings = None
     revision = None
-    gap = None
+    decision = None
     if base == "revise":
         from .revision_preview import prepare as prepare_revision
 
-        # A standalone edit has no episode contract. Episode previews use its pinned minimum.
-        if snapshot:
-            gap = duration_views.shortfall(snapshot.manifest.get("solo_word_budget"), inputs["draft"])
         if stage in EXPANSIONS.values():
-            if not gap or not snapshot.expansion_readings:
+            if not snapshot or not snapshot.expansion_readings:
+                raise ContractError("preview_expansion_missing")
+            gap = duration_views.shortfall(snapshot.manifest.get("solo_word_budget"), inputs["draft"])
+            if not gap:
                 raise ContractError("preview_expansion_missing")
             readings = snapshot.expansion_readings
+            decision = expansion_decision(gap)
         else:
             readings = dict(reader=inputs["reader_feedback"], fact=inputs["fact_feedback"])
+            if snapshot:
+                index = int(stage.rsplit("-", 1)[1]) - 1
+                decision, _ = decide(snapshot.manifest, index, readings, inputs["draft"])
+            else:
+                decision = combine(readings)
         revision = prepare_revision(
             stage,
             snapshot,
             script=inputs["draft"],
-            shortfall=gap,
+            shortfall=decision.get("shortfall"),
             readings=readings,
             composition=inputs.get("composition"),
             revision_context_contract=revision_context,
@@ -67,12 +74,7 @@ def compile_reading(context: PreviewContext, inputs, reader_response_transport):
         audience=reading_audience(materials.packet.assignment, snapshot.manifest if snapshot else None),
         script=inputs["draft"],
         readings=readings,
-        decision=combine(
-            readings,
-            shortfall=gap,
-        )
-        if readings
-        else None,
+        decision=decision,
         approved_plan=inputs.get("approved_plan"),
         **options,
         **(revision.inputs if revision else {}),

@@ -19,6 +19,13 @@ class ScriptDocument:
     def script(self):
         return dict(utterances=[dict(self.rows[i]) for i in self.order])
 
+    def replay(self, receipts):
+        """Reconstruct only committed changes, checking each saved result."""
+        for data in receipts:
+            if data["name"] in CHANGES and "error" not in data["result"]:
+                if self.execute(data["name"], data["arguments"]) != data["result"]:
+                    raise ValueError("script_edit_replay_mismatch")
+
     def _position(self, index):
         if index not in self.rows:
             raise ValueError("unknown_utterance_index")

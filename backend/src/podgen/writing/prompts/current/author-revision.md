@@ -1,6 +1,6 @@
 # Revise the spoken episode
 
-Read the script and `revision_tasks` in light of the brief and speakers. If supplied, `editorial_frame` describes the current composition. If you also have `accepted_plan`, use it as the starting outline. Later composition decisions take precedence.{{if format=solo}} Respect explicit exclusions in the act guidance when adding or replacing material.{{endif}}
+Read the script and `revision_tasks` in light of the brief and speakers. If supplied, `editorial_frame` describes the current composition. If you also have `accepted_plan`, use it as the starting outline. Later composition decisions take precedence.{{if format=solo}} Respect explicit exclusions in the act guidance. Change only what the assigned problems and their transitions require. Add material only when it resolves a problem or restores a missing connection. Leave unrelated stories out.{{endif}}
 
 Solve each required `problem`. The `action` proposes a remedy. Judge `preserve` across the surviving episode. A point delivered elsewhere can stay there. One edit can resolve overlapping problems, including by removing a dispensable claim. State the corrected account directly without refuting the earlier draft.
 

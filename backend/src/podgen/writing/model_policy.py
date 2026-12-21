@@ -82,7 +82,7 @@ def validate_profile(profile: ModelProfile, stage):
 
 
 BASES = ("reader-review", "fact-review")
-EXPANSIONS = {"revise-1": "revise-expand-1", "revise-2": "revise-expand-2"}
+EXPANSIONS = {"revise-1": "revise-expand-1"}
 
 
 def base_stage(stage):

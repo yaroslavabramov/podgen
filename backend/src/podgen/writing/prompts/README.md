@@ -48,8 +48,9 @@ Keep editorial criteria in the role and field requirements in the form.
 Only rechecks describe previous decisions and assignment outcomes. Plan and
 script rechecks share the assignment fields. For the author, `text/revision.md`
 supplies the instructions pinned with each edit form. The request includes the
-reply rule only for an offered reply opening and the length assignment only
-for a measured word shortfall.
+reply rule only for an offered reply opening. A short solo script can
+receive one development brief before the last ordinary revision. The brief
+gives the current and target word counts once. The minimum is a release check.
 
 A section that its own file also uses is defined in place and included right
 after its definition.

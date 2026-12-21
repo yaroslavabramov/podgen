@@ -1,6 +1,5 @@
 """The host can listen to a shorter cut only after a revision-bound decision."""
 
-import json
 from uuid import UUID, uuid4
 
 from podgen.episodes.production import providers
@@ -66,63 +65,37 @@ def test_short_solo_is_saved_and_only_the_approved_version_can_run(
         assert len(revisions) == 2
         assert revisions[0]["revision_tasks"][0]["origin"] == "fact"
         assert revisions[1]["revision_tasks"] == []
-        for data in revisions:
-            assert data["revision_operation"]["mode"] == "structural"
-            assert "duration_context" not in data and "duration" not in data["assignment"]
-            assert "accepted_plan" not in data and "shortfall" not in data["revision_operation"]
-        assert revisions[0]["revision_operation"]["phase"] == "repair"
-        assert "words_missing" not in revisions[0]["revision_operation"]
-        expansion = revisions[1]["revision_operation"]
-        assert expansion["phase"] == "expand"
-        assert expansion["words_missing"] == shortfall["minimum_words"] - shortfall["current_words"]
-
-        # Finishing repairs starts a clean brief within the same revision.
-        fresh = [
-            b
-            for b in models.writer.requests
-            if b["metadata"]["podgen_stage"] == "revise-1"
-            and b["metadata"]["podgen_source_turn"] != "0"
-            and len(b["input"]) == 1
-        ]
-        assert len(fresh) == 1
-        brief = request_payload(fresh[0])
-        assert brief["script"] == revisions[1]["script"] != revisions[0]["script"]
-        assert brief["revision_operation"]["phase"] == "expand"
-        assert brief["revision_operation"]["version"] == 1
-        assert brief["revision_operation"]["words_missing"] == expansion["words_missing"]
-        assert brief["research_contents"] == revisions[0]["research_contents"]
-        correction_inputs = {"review_source_passages", "support", "supplemental_research"}
-        assert correction_inputs.isdisjoint(brief)
-        assert correction_inputs.isdisjoint(revisions[1])
-        assert "revision_tasks" not in brief
-        fact_task = revisions[0]["revision_tasks"][0]
-        assert (
-            brief["edit_history"]
-            == revisions[1]["edit_history"]
-            == [{key: fact_task[key] for key in ("origin", "problem", "action")}]
+        repair, brief = revisions
+        assert repair["revision_operation"]["mode"] == "targeted"
+        assert "duration_context" not in repair and "duration" not in repair["assignment"]
+        assert brief["script"] != repair["script"]
+        assert brief["revision_operation"] == dict(
+            mode="structural",
+            phase="expand",
+            version=0,
+            current_words=shortfall["current_words"],
+            target_words=shortfall["target_words"],
         )
-        for data in (brief, revisions[1]):
-            assert "act_guidance" not in data["editorial_frame"]
-        timing_only = next(b for b in models.writer.requests if b["metadata"]["podgen_stage"] == "revise-2")
-        assert fresh[0]["instructions"] == timing_only["instructions"]
-        tools = {t["name"] for t in fresh[0]["tools"]}
-        assert {"search_sources", "read_material", "read_source", "replace_text"} <= tools
+        assert brief["research_contents"] == repair["research_contents"]
+        assert {"review_source_passages", "support", "supplemental_research"}.isdisjoint(brief)
+        assert "act_guidance" not in brief["editorial_frame"]
+        fact_task = repair["revision_tasks"][0]
+        assert brief["edit_history"] == [{key: fact_task[key] for key in ("origin", "problem", "action")}]
+        # The writer may finish short. Do not buy another pass just to pad the result.
+        attempts = [b for b in models.writer.requests if b["metadata"]["podgen_stage"].startswith("revise-")]
+        assert [b["metadata"]["podgen_stage"] for b in attempts] == ["revise-1", "revise-expand-1"]
+        tools = {t["name"] for t in attempts[-1]["tools"]}
+        assert {
+            "search_sources",
+            "read_material",
+            "read_source",
+            "read_script",
+            "insert_text",
+            "replace_text",
+            "delete_text",
+            "move_text",
+        } <= tools
         assert "finish_edits" not in tools
-
-        # This provider always tries to submit a short version. Return it once in
-        # each round and keep the existing user decision if it still comes back short.
-        followups = [
-            json.loads(body["input"][-1]["content"][0]["text"])["unfinished_revision"]
-            for body in models.writer.requests
-            if body["input"][-1].get("role") == "user" and len(body["input"]) > 1
-        ]
-        assert [item["words_missing"] for item in followups] == [expansion["words_missing"]] * 2
-        assert all(item["assignment"] for item in followups)
-        for body in models.writer.requests:
-            if not body["metadata"]["podgen_stage"].startswith("revise-"):
-                continue
-            offered = {tool.get("name") for tool in body["tools"]}
-            assert {"read_script", "insert_text", "replace_text", "delete_text", "move_text"} <= offered
         writing_id = UUID(journal.read()["progress"]["writing_run_id"])
         outcome = read_outcome(WritingJournal(native, project), writing_id)
         assert outcome["shortfall"] == shortfall

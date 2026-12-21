@@ -3,7 +3,7 @@
 from podgen.domain.canonical import digest
 from podgen.runtime.editorial.contracts import RunFailure
 from podgen.runtime.editorial.drafting import ReviewedScript, execute_stage, script_content
-from podgen.runtime.editorial.outcome import complete, decide
+from podgen.runtime.editorial.outcome import complete, decide, expansion_decision
 from podgen.runtime.editorial.reading import execute_reading_stage
 from podgen.runtime.editorial.recording import execute_recording
 from podgen.runtime.editorial.workflow import VERSION, repair_round, round_ref, round_stage
@@ -54,8 +54,7 @@ def execute_reading_cycle(
         result = run_stage(
             stage, script=script, script_ref=script_ref, reviewed=reviewed, decision=decision, **assignment
         )
-        # A script short on entry already went through the repair/expand handoff.
-        # Only ordinary passes can commission new material, once per pass.
+        # Always judge length on the corrected text. Both readers see the combined result.
         followup = EXPANSIONS.get(stage)
         if (
             followup in manifest["stages"]
@@ -67,7 +66,7 @@ def execute_reading_cycle(
                 script=result.output,
                 script_ref=records[stage],
                 active=result.revision,
-                decision=dict(recommendation="revise", reason="solo_script_too_short", shortfall=gap),
+                decision=expansion_decision(gap),
                 **assignment,
             )
         return result.record, result.ref.model_dump(mode="json"), result.revision

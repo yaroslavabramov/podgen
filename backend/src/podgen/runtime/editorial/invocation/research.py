@@ -118,11 +118,6 @@ class ResearchContext:
                 checkpoint_result_ref=RuntimeRef(
                     record_kind="tool_execution", record_id=saved["_record_id"]
                 ).model_dump(mode="json"),
-                **(
-                    {"returned_for_length": True}
-                    if self.root["stage"].startswith("revise-") and edits.returned_for_length(conversation)
-                    else {}
-                ),
                 history_view=research_history_view.VERSION,
                 history_blob=phase.blob(semantic.encode()).model_dump(mode="json"),
             ),
@@ -148,10 +143,6 @@ class ResearchContext:
             payload["current_script"] = dict(
                 version=editor.version, tool="read_script", first_index=None, last_index=None
             )
-        if editor is not None and (handoff := editor.continuation()):
-            payload[
-                "unfinished_revision" if segment["data"].get("returned_for_length") else "finished_edits"
-            ] = handoff
         return deepcopy(commission if commission is not None else self.original["input"]) + [
             dict(
                 role="user",
@@ -472,9 +463,7 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
             original_record=original_record,
             first=first,
         )
-    contract, editor = edits.prepare(
-        journal, root, task, contract, manifest_snapshot, metadata=history.result_metadata
-    )
+    contract, editor = edits.prepare(journal, root, task, contract, metadata=history.result_metadata)
     execution_contract = dict(
         contract, definitions=role_definitions(contract, root["stage"], profile.provider)
     )
@@ -517,7 +506,7 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
     elif restart_original:
         conversation = deepcopy(original["input"])
     else:
-        # A checkpoint can belong to a later section or a fresh expansion brief.
+        # A checkpoint can belong to a later section.
         commission = None
         if sectioned or editor is not None:
             checkpoint = journal.request(turns.saved[segment_start - 1])
@@ -542,8 +531,6 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
             checkpoint_requested = [tool.get("name") for tool in body["tools"]] == ["save_working_state"]
         else:
             body = normal_request(original, conversation, root, index, contract, profile.provider)
-            if editor is not None and editor.expansion_turn is not None and index >= editor.expansion_turn:
-                edits.expansion_request(body, manifest_snapshot)
             full_input = body["input"]
             body, checkpoint_requested, estimate = context.request(
                 body, index, segment_start, policy=policy, prior_input_items=prior_input_items
@@ -597,10 +584,6 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
                 )
                 continue
             text = gateway._output_text(root, response, web_search=search_enabled)
-            if followup := edits.followup(editor, root["stage"], text, conversation):
-                append_response(conversation, continuation_response, profile.provider)
-                conversation.append(followup)
-                continue
             if sectioned:
                 conversation, text = sections.advance(body, text)
                 if conversation is not None:
@@ -649,12 +632,6 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
                 )
             )
             call_index += 1
-        if editor is not None and editor.expansion_turn == index + 1:
-            conversation = edits.expansion_input(task, editor)
-            context.prefix = None
-            prior_input_items = None
-            segment_start = index + 1
-            continue
         if checkpoints:
             if "error" in result:
                 # A refused save is a tool error like any other: the model sees it and saves again.

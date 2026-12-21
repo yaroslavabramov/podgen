@@ -16,6 +16,7 @@ from podgen.runtime.editorial.workflow import (
     round_ref,
 )
 from podgen.writing.duration_views import shortfall
+from podgen.writing.model_policy import EXPANSIONS
 
 
 def read_outcome(journal, run_id):
@@ -94,14 +95,18 @@ def read_descriptor(journal, run_id, *, outcome=None):
 def decide(manifest, index, readings, script):
     command = manifest["command"]
     gap = shortfall(manifest.get("solo_word_budget"), script)
-    ordinary = index < command["max_script_revisions"]
-    decision = combine(readings, shortfall=gap if ordinary else None)
+    decision = combine(readings)
     status = decision["recommendation"]
     if status == "revise":
-        # The extra pass is strictly local. It cannot take a whole-script brief.
-        allowed = may_rewrite(command, index, readings, short=bool(gap))
-        status = None if allowed else "revision_limit_exhausted"
+        # A timing exception must never block an otherwise eligible correction.
+        status = None if may_rewrite(command, index, readings) else "revision_limit_exhausted"
     elif gap and status == "keep":
-        # Both readings passed. Only the user can now release this script to audio.
+        if index == 0 and EXPANSIONS["revise-1"] in manifest["stages"]:
+            # When there are no repairs, the first revision can develop the draft directly.
+            return expansion_decision(gap), None
         decision["shortfall"] = gap
     return decision, status
+
+
+def expansion_decision(gap):
+    return dict(recommendation="revise", reason="solo_script_too_short", shortfall=gap)

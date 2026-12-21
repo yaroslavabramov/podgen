@@ -8,10 +8,9 @@ from podgen.domain.canonical import digest
 from ..roles import WriteOutput
 from .buffers import normalize_edits, replacement_separator_check
 from .contracts import SequenceRevision, StructuralRevision, TargetedRevision
-from .document import CHANGES
+from .document import CHANGES, ScriptDocument
 from .replies import validate_replies
 from .sequences import replacements as sequence_replacements
-from .session import RevisionSession
 
 
 def _validate_script(script, speakers):
@@ -131,7 +130,6 @@ def materialize(
     expected_hash,
     sequence_catalog=(),
     receipts=(),
-    shortfall=None,
     timing_only=False,
 ):
     if digest(script) != expected_hash:
@@ -155,17 +153,13 @@ def materialize(
         selected = revision.composition.model_dump(mode="json")
     elif mode == "structural":
         revision = StructuralRevision.model_validate(wire_output)
-        document = RevisionSession(
-            script, minimum=(shortfall or {}).get("minimum_words"), timing_only=timing_only
-        )
+        document = ScriptDocument(script)
         document.replay(receipts)
         if document.version != revision.version:
             raise ValueError("script_edit_version_mismatch")
         output = _validate_script(document.script(), speakers)
         if output == script and not timing_only:
             raise ValueError("revision_is_noop")
-        if document.repair_pending:
-            raise ValueError("revision_repairs_unfinished")
         selected = revision.composition_update
         selected = selected.model_dump(mode="json") if selected is not None else deepcopy(composition)
         application = dict(

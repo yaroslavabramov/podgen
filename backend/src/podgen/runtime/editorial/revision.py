@@ -10,7 +10,7 @@ from podgen.writing.model_policy import EXPANSIONS
 from podgen.writing.prompts.text import text as prompt_text
 from podgen.writing.reading_audit.scopes import select_mode
 from podgen.writing.revision.apply import materialize
-from podgen.writing.revision.assignment import history_entry, required, required_readings
+from podgen.writing.revision.assignment import history_entry, required_readings
 from podgen.writing.revision.context import DIALOGUE_VERSION
 from podgen.writing.revision.context import from_manifest as revision_context_from_manifest
 from podgen.writing.revision.contracts import VERSION as REVISION_VERSION
@@ -33,7 +33,6 @@ def schemas():
     result["sequence"]["properties"]["sequences"]["description"] = prompt_text("revision", "sequence")
     for mode in ("targeted", "sequence"):
         result[mode]["description"] = prompt_text("revision", "reply_to")
-    result["structural"]["description"] = prompt_text("revision", "shortfall")
     for mode in ("targeted", "sequence"):
         definitions = result[mode]["$defs"]
         for model, pattern in (
@@ -54,20 +53,15 @@ def operation(
     *,
     revision_context_contract=None,
     shortfall=None,
-    edits_applied=False,
 ):
     try:
         if shortfall:
-            edits = not edits_applied and any(
-                required(f) for review in readings.values() for f in review["findings"]
-            )
             return dict(
                 mode="structural",
                 script_version=version,
                 targets=[],
                 sequences=[],
                 shortfall=shortfall,
-                timing_only=not edits,
             )
         readings = required_readings(readings)
         mode = select_mode(readings)
@@ -84,13 +78,21 @@ def operation(
 
 def bound_schema(manifest, selection):
     result = deepcopy(manifest["revision_response_schemas"][selection["mode"]])
-    if not selection.get("timing_only") and not any("reply_to" in target for target in selection["targets"]):
+    if not any("reply_to" in target for target in selection["targets"]):
         result.pop("description", None)
     return result
 
 
 def model_operation(selection):
-    view = dict(
+    if gap := selection.get("shortfall"):
+        return dict(
+            mode="structural",
+            phase="expand",
+            version=0,
+            current_words=gap["current_words"],
+            target_words=gap["target_words"],
+        )
+    return dict(
         mode=selection["mode"],
         script_version=selection["script_version"],
         targets=model_targets(selection["targets"]),
@@ -103,12 +105,6 @@ def model_operation(selection):
             for row in selection["sequences"]
         ],
     )
-    if "shortfall" in selection:
-        view["phase"] = "expand" if selection["timing_only"] else "repair"
-        if selection["timing_only"]:
-            gap = selection["shortfall"]
-            view["words_missing"] = gap["minimum_words"] - gap["current_words"]
-    return view
 
 
 def output_model(selection):
@@ -130,8 +126,7 @@ def apply(
         expected_hash=expected_hash,
         sequence_catalog=selection["sequences"],
         receipts=receipts,
-        shortfall=selection.get("shortfall"),
-        timing_only=selection.get("timing_only", False),
+        timing_only="shortfall" in selection,
     )
     if state is not None:
         questions = (
@@ -203,9 +198,7 @@ class RevisionInvocation:
         return self.state.inputs(self.selection)
 
     def history_after(self, readings):
-        # A post-cut expansion shares the ordinary edit's review pair. A
-        # length-only pass has no new corrections either.
-        if self.selection.get("timing_only"):
+        if "shortfall" in self.selection:
             return self.state.edit_history
         return [*self.state.edit_history, *history_entry(readings)]
 
@@ -256,7 +249,6 @@ def prepare(
         int(stage.rsplit("-", 1)[1]) - 1,
         revision_context_contract=revision_context_from_manifest(manifest),
         shortfall=shortfall,
-        edits_applied=expanding,
     )
     return RevisionInvocation(
         selection,

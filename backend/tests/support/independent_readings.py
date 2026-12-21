@@ -80,17 +80,10 @@ class ReadingProvider:
                     if first and phase != "expand":
                         change = dict(index=0, quote=None, replacement=rows[0]["text"])
                         return script_calls(body, [("replace_text", change)])
-                    last = body["input"][-1]
-                    if first:
-                        receipt = {"version": 0, **operation}
-                    elif last.get("role") == "user":
-                        receipt = json.loads(last["content"][0]["text"])["unfinished_revision"]
-                    else:
-                        receipt = json.loads(last["output"])
+                    receipt = operation if first else json.loads(body["input"][-1]["output"])
                     assert "error" not in receipt
-                    if phase == "repair" and receipt.get("updated") == 0:
-                        return script_calls(body, [("finish_edits", dict(version=receipt["version"]))])
-                    if self.fill_shortfall and (remaining := receipt.get("words_missing")):
+                    if first and self.fill_shortfall:
+                        remaining = operation["target_words"] - operation["current_words"]
                         inserted = []
                         for index in range(0, remaining, 20):
                             text = f"Observation {index} in the chronology of the investigation. " * 3

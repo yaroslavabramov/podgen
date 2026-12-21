@@ -1257,6 +1257,78 @@ with one word to spare. Retaining prior cuts helped in this run but did
 not yield an accepted episode. Whether to aim above the minimum before
 review remains open.
 
+### Solo corrections and one earlier development pass, 21 December
+
+Keep the sectioned draft. Commission only required corrections first,
+even when the script starts short. The listener should locate the smallest
+sufficient change. The writer should repair the problem and its joins.
+When a script falls below the floor, use the corrected text and actual
+edit history to develop it once, while a full revision is still available.
+A short draft with two approvals can go directly to development. Give the
+writer the current count and full target once. Retire the minimum countdown,
+in-session transition and length reminder. The last ordinary pass and any
+local repair address findings only. An accepted short script still needs
+the user's approval before synthesis.
+
+Offline replay `3a42c504` used 53 archived replies from the Louvre runs
+through the second edit. The brief saw 3,800 words, a 4,360-word target
+and all 14 tasks. The 3,828-word second edit went directly to recheck.
+The old branch would have commissioned another expansion.
+
+Run `3ae52a5f` reused the 4,133-word draft and first fact review from
+`ae9f277b` (18 + 15 replies, $1.703428 of simulated usage). The archived
+fact schema also mentioned B aliases. The new first listener request
+matched `8ee78f4f` except for instructions and run metadata. All listener
+readings, writing after the draft and subsequent fact reviews were fresh.
+The same corpus and 148 cached rankings were available for matching
+queries. External acquisitions were disabled. No prompt overrides,
+manual edits or synthesis.
+
+| Stage | Words | Change | Required listener / fact findings |
+| --- | ---: | ---: | ---: |
+| Draft | 4,133 | | 12 / 5 |
+| Corrections | 3,701 | −432 | |
+| Development | 4,098 | +397 | 3 / 2 |
+| Second edit | 3,849 | −249 | 0 / 1 |
+| Local repair | 3,843 | −6 | 2 / 0 |
+
+Compared with `ae9f277b`, editable text fell from 1,947 to 846 words
+(counting each permitted span once), including one 279-word sequence
+instead of four totalling 1,587 words. The first correction still lost
+more words. It made 15 local replacements and 11 deletions with no new
+paragraphs. The earlier first correction inserted 253 words. The new
+edit removed the dimensions but kept the doubled signature.
+
+The writer received all 17 tasks as history and used nine edits.
+The letters to the father and Kafka's diary survived. A new 185-word
+digression about selling copies disappeared on the next edit. The
+writer also reintroduced the disputed left-thumb explanation. The
+approved act guidance excluded it because the sources disagree.
+Development receives only structured act limits, which the current
+PlanningAct does not produce. The restriction was embedded in the
+ordinary act directions. Passing all seven directions would also restore
+1,650 words of earlier scene instructions, including material already
+cut. How to retain the exclusions without restoring the cuts remains open.
+
+At 3,849 words the listener accepted the episode. The fact checker
+asked to drop the inference that a manual search could identify the
+thief. The only editable text target was two sentences. The writer
+changed finding a match to attempting a comparison. The fact checker
+accepted that correction, but the listener still heard the inference
+across paragraphs 17 and 23. The listener also reopened the unchanged
+hotel recap as a substantial omission. The repetition exists, but its
+context had not changed since approval. The listener missed the doubled
+signature throughout.
+
+The result was `revision_limit_exhausted` at an estimated 26:27,
+81 words below the 27-minute floor. The run never reached the short
+script consent step. The timing reminder and late expansion are gone.
+Neither a stable editorial decision nor the requested duration was
+achieved. All 27 new submissions matched the provider serialization
+and cost $2.339933 at the pinned rates. Offline replay `0998649b`
+matched those requests apart from run metadata and reproduced the
+final text and stop decision.
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.

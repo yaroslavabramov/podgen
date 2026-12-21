@@ -5,7 +5,6 @@ import pytest
 from podgen.domain.canonical import digest
 from podgen.runtime.editorial.revision import apply, operation
 from podgen.writing.revision.document import ScriptDocument
-from podgen.writing.revision.session import RevisionSession
 
 SOURCE = dict(utterances=[dict(speaker="A", text="First words."), dict(speaker="B", text="One two three.")])
 GAP = dict(minimum_words=7, target_words=9, current_words=5)
@@ -13,10 +12,14 @@ GAP = dict(minimum_words=7, target_words=9, current_words=5)
 
 def finish(version, receipts, *, required=True):
     readings = dict(
-        reader=dict(findings=[dict(priority="important")] if required else []), fact=dict(findings=[])
+        reader=dict(
+            findings=[dict(priority="important")] if required else [],
+            revision_scope=dict(scale="whole_episode"),
+        ),
+        fact=dict(findings=[], revision_scope=dict(scale="none")),
     )
     return apply(
-        operation(SOURCE, readings, 1, shortfall=GAP),
+        operation(SOURCE, readings, 1, shortfall=None if required else GAP),
         dict(version=version, composition_update=None),
         script=SOURCE,
         speakers=("A", "B"),
@@ -27,11 +30,11 @@ def finish(version, receipts, *, required=True):
 
 
 def test_writing_tools_operate_in_speech_order_and_commit_by_version():
-    working = RevisionSession(SOURCE, minimum=7)
+    working = ScriptDocument(SOURCE)
     receipts = []
 
     def edit(name, **args):
-        result = working.execute(name, args, turn=len(receipts))
+        result = working.execute(name, args)
         receipts.append(
             dict(turn_index=len(receipts), call_index=len(receipts), name=name, arguments=args, result=result)
         )
@@ -46,9 +49,6 @@ def test_writing_tools_operate_in_speech_order_and_commit_by_version():
     page = edit("read_script", first_index=1, last_index=None)
     assert [(u["index"], u["text"]) for u in page["utterances"]] == [(1, "One three."), (0, "Last words.")]
     assert page["version"] == 4 and "word_count" not in page
-    with pytest.raises(ValueError, match="repairs_unfinished"):
-        finish(4, receipts)
-    assert edit("finish_edits", version=4) == dict(version=4, words_missing=0)
     assert SOURCE["utterances"][1]["text"] == "One two three."
     output, _, proof = finish(4, receipts)
     assert output == working.script()
@@ -85,72 +85,28 @@ def test_short_script_can_still_be_saved_after_ending_the_length_only_turn():
         finish(0, [])
 
 
-def test_repair_handoff_checks_the_version_and_can_be_retried():
-    session = RevisionSession(SOURCE, minimum=7)
-    assert "error" in session.execute("finish_edits", dict(version=0), turn=0)
-    session.execute("delete_text", dict(index=1, quote="two"), turn=1)
-    assert "error" in session.execute("finish_edits", dict(version=0), turn=2)
-    handoff = session.execute("finish_edits", dict(version=1), turn=3)
-    assert handoff == dict(version=1, words_missing=3)
-    assert "error" in session.execute("delete_text", dict(index=0, quote=None), turn=3)
-    assert session.execute("finish_edits", dict(version=1), turn=4) == handoff
-
-
-@pytest.mark.parametrize("timing_only", [True, False])
-def test_expand_a_scene_in_place_and_edit_the_join_even_after_reaching_minimum(timing_only):
-    session = RevisionSession(SOURCE, minimum=7, timing_only=timing_only)
+def test_expansion_can_edit_joins_and_resume_without_counting_down_to_a_quota():
+    session = ScriptDocument(SOURCE)
     receipts = []
 
     def edit(name, **arguments):
         turn = len(receipts)
-        result = session.execute(name, arguments, turn=turn)
+        result = session.execute(name, arguments)
+        assert "words_missing" not in result and "word_count" not in result
         receipts.append(dict(turn_index=turn, call_index=turn, name=name, arguments=arguments, result=result))
         return result
 
-    if not timing_only:
-        edit("replace_text", index=0, quote="First", replacement="Last")
-        assert edit("finish_edits", version=1)["words_missing"] == 2
-
-    assert edit("replace_text", index=0, quote="words.", replacement="words from home.")["words_missing"] == 0
-    assert edit("delete_text", index=1, quote="two")["words_missing"] == 1
+    edit("replace_text", index=0, quote="words.", replacement="words from home.")
+    edit("delete_text", index=1, quote="two")
     added = edit("insert_text", before_index=None, utterances=[dict(speaker="B", text="One more.")])
-    assert added["words_missing"] == 0
+    session = ScriptDocument(SOURCE)
+    session.replay(receipts)
     (index,) = added["inserted"]
-    assert edit("replace_text", index=index, quote="One more.", replacement="Next.")["words_missing"] == 0
-    assert edit("move_text", first_index=index, last_index=index, before_index=1)["words_missing"] == 0
+    edit("replace_text", index=index, quote="One more.", replacement="Next.")
+    edit("move_text", first_index=index, last_index=index, before_index=1)
     page = edit("read_script", first_index=0, last_index=1)
-    output, _, proof = finish(session.version, receipts, required=not timing_only)
-    expected = ["First words from home." if timing_only else "Last words from home.", "Next.", "One three."]
+    output, _, proof = finish(session.version, receipts, required=False)
+    expected = ["First words from home.", "Next.", "One three."]
     assert [row["text"] for row in page["utterances"]] == expected
     assert [row["text"] for row in output["utterances"]] == expected
     assert len(proof["application"]["edit_calls"]) == session.version
-
-
-def test_short_insert_recounts_the_gap_and_resumes_without_reopening_repairs():
-    session = RevisionSession(SOURCE, minimum=7)
-    receipts = []
-
-    def edit(name, **arguments):
-        turn = len(receipts)
-        result = session.execute(name, arguments, turn=turn)
-        receipts.append(dict(turn_index=turn, call_index=turn, name=name, arguments=arguments, result=result))
-        return result
-
-    assert edit("delete_text", index=1, quote="three.") == dict(updated=1, version=1)
-    assert edit("finish_edits", version=1)["words_missing"] == 3
-    assert (
-        edit("insert_text", before_index=1, utterances=[dict(speaker="A", text="Here.")])["words_missing"]
-        == 2
-    )
-    assert edit("read_script", first_index=0, last_index=1)["words_missing"] == 2
-    assert edit("finish_edits", version=2)["words_missing"] == 2
-    session = RevisionSession(SOURCE, minimum=7)
-    session.replay(receipts)
-    assert session.continuation()["words_missing"] == 2
-    assert (
-        edit("insert_text", before_index=1, utterances=[dict(speaker="B", text="More than enough.")])[
-            "words_missing"
-        ]
-        == 0
-    )
-    assert finish(3, receipts)[0] == session.script()

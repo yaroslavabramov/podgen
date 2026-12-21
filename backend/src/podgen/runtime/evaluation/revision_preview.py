@@ -4,7 +4,6 @@ from dataclasses import dataclass
 
 import podgen.runtime.editorial.revision as script_revision
 from podgen.domain.errors import Conflict, ContractError
-from podgen.writing.model_policy import EXPANSIONS
 from podgen.writing.revision.context import from_manifest as revision_context_from_manifest
 
 
@@ -45,7 +44,6 @@ def prepare(
         int(stage.rsplit("-", 1)[1]) - 1,
         revision_context_contract=context,
         shortfall=shortfall,
-        edits_applied=stage in EXPANSIONS.values(),
     )
     state = script_revision.RevisionState(composition, (snapshot.edit_history if snapshot else None) or [])
     return RevisionPreview(script_revision.bound_schema(manifest, selection), state.inputs(selection))

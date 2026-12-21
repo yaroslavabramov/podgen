@@ -2,7 +2,7 @@
 
 from podgen.writing.prompts.text import text as prompt_text
 
-from .session import FINISH, SESSION_TOOLS
+from .document import TOOLS
 
 
 def _object(**fields):
@@ -20,10 +20,9 @@ def definitions(speakers):
         "delete_text": _object(index=index, quote=quote),
         "insert_text": _object(before_index=position, utterances=dict(type="array", items=row, minItems=1)),
         "move_text": _object(first_index=index, last_index=index, before_index=position),
-        FINISH: _object(version=index),
         "read_script": _object(first_index=position, last_index=position),
     }
-    assert forms.keys() == SESSION_TOOLS
+    assert forms.keys() == TOOLS
     return [
         dict(
             type="function",

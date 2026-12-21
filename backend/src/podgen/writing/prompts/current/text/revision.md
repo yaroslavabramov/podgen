@@ -10,14 +10,6 @@ For each edited range_id return the complete replacement utterances in order, in
 A text target with reply_to covers a reply opening. Change it only to repair a dependency broken by your direct edit to that zero-based preceding turn or by replacing a sequence containing it. An insertion or another conditional reply edit cannot authorize it. Leave a reply that still works untouched.
 {{endsection}}
 
-{{section finish_edits}}
-First solve the assigned problems and check the joins. Call finish_edits with the latest successful version as the last call in its batch. Wait for the result before any further edits. Follow the assignment it returns, if any. All script editing tools remain available.
-{{endsection}}
-
-{{section shortfall}}
-Bring the script to its minimum length. words_missing is the number of additional spoken words required. Use the sources to develop what someone tried, how it worked or what changed as a result. Use replace_text to develop an existing moment in place so listeners hear it once. Use insert_text for a new passage. Read across the joins with read_script and edit either side, including your own additions. Preserve the editorial decisions and factual corrections. Every edit updates words_missing. Return the latest version when the joins work and words_missing is zero.
-{{endsection}}
-
 {{section Composition}}
 The working narrative choices selected with this script, not new client requirements.
 {{endsection}}

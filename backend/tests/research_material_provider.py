@@ -12,6 +12,8 @@ from tests.support.independent_readings import ReadingProvider
 
 
 class ResearchProvider:
+    require_first_fact_edit = True
+
     def __init__(self):
         self.requests = []
         self.writer = ReadingProvider()
@@ -132,7 +134,7 @@ class ResearchProvider:
                     script,
                     fact=fact,
                     context=context,
-                    required=fact and stage == "fact-review",
+                    required=self.require_first_fact_edit and fact and stage == "fact-review",
                     source_id="E2" if context["phase"] == "first" else "H1",
                     source_review="current" if context["phase"] == "first" else "previous",
                 )
