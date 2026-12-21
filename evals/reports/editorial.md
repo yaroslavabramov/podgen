@@ -1369,6 +1369,41 @@ The dialogue, planning, draft and fact-check instructions compared equal
 to the previous build. These checks establish what is commissioned. Whether
 fresh writing preserves length and earns approval remains open.
 
+### Original listener on the seven-act Louvre draft, 21 December
+
+Run `cb1ea978` at `7d62095e` sent only the first solo listener request.
+The 1,872-word instruction matched `5246ec6d` byte for byte. The complete
+request matched `ae9f277b`, `8ee78f4f` and `3ae52a5f` apart from the
+instruction and run identifiers. Same 4,133 words, 66 paragraphs, model,
+settings, schema, duration estimate and no tools. One submission matched
+the provider request and passed validation. Cost $0.082255. No prompt
+override, manual changes, fact check, rewrite or synthesis.
+
+| Listener instruction | Required findings | Connected ranges | Return to the Louvre |
+| --- | ---: | ---: | --- |
+| 1,272 words | 9 | 4 | Remove dates, fares, room logistics, velvet and the border ceremony |
+| 1,282 words | 9 | 6 | Similar cuts, also drop the flashback to the empty wall in Milan |
+| 1,306 words | 12 | 1 | Compress the route to four stops and strip the logistics |
+| 1,872 words | 9 | 1 | Select useful dates and figures, retain the contrast with the empty wall |
+
+All four requested cuts to the recaps after the theft and the arrest. The
+restored listener asked to delete both in full (46 and 68 words). That
+would leave 95 of the 209 words above the minimum. In `3ae52a5f` the
+writer took the 279-word return passage to 140. That would exceed the remaining
+margin by 44. No equivalent cut has been measured on the new request.
+The restored listener retained the point about wider fame but wanted the
+final list shortened. It missed the awkward dimensions and duplicate
+signature. It requested removing both Napoleon references but only anchored
+the first. With the archived fact report the product offered just T28 in
+paragraph 58, leaving the birth-date comparison outside the edit permissions.
+
+The reference draft of 4,101 words also drew requests to trim recaps and
+the timetable. Its first edit reached 4,007 with a new 92-word paragraph
+on press reactions and the museum director. The seven-act draft already
+tells the director's story. The comparisons give no basis for relying on
+prompt restoration alone to preserve duration. Keep this observation
+separate from the untested response of a new writer to the nine tasks.
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.
