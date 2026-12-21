@@ -5,6 +5,7 @@ from contextlib import nullcontext
 
 import httpx
 
+from .compaction import MESSAGES_BETA
 from .contracts import ProviderFault, WireReply
 from .messages_versions import CURRENT_API, validate_wire
 from .messages_wire import messages_request, normalize_message
@@ -32,6 +33,8 @@ class AnthropicProvider:
         )
         url = "https://api.anthropic.com/v1/messages"
         headers = {"anthropic-version": self._api_version, "x-api-key": self._key}
+        if "context_management" in payload:
+            headers["anthropic-beta"] = MESSAGES_BETA
         headers["x-client-request-id"] = str(client_request_id)
         with client as http:
             request = http.build_request("POST", url, headers=headers, json=payload)

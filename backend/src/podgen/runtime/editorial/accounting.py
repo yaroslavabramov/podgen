@@ -10,6 +10,7 @@ from podgen.domain.errors import ContractError
 from podgen.persistence.private_journal.contracts import operation_id
 from podgen.runtime.editorial.turns import rows
 from podgen.runtime.editorial.workflow import load_unique_json
+from podgen.runtime.models import compaction
 from podgen.runtime.models.messages_tool_policy import KEY, NAVIGATION
 from podgen.runtime.models.messages_wire import messages_request
 from podgen.runtime.requests.source_tool_contract import KEY as TOOL_KEY
@@ -180,25 +181,38 @@ class InputSize:
     reservation: int
 
 
+@dataclass(frozen=True)
+class MeasuredPrefix:
+    items: int
+    tokens: int
+
+
+def continuation(body, response, provider):
+    """Only an unbroken Responses prefix has a usable prior token count."""
+    if provider != "openai" or any(item.get("type") == "compaction" for item in response["output"]):
+        return None
+    usage = response.get("usage") or {}
+    incoming, outgoing = usage.get("input_tokens"), usage.get("output_tokens")
+    if type(incoming) is not int or incoming <= 0 or type(outgoing) is not int or outgoing < 0:
+        return None
+    return MeasuredPrefix(len(body["input"]) + len(response["output"]), incoming + outgoing)
+
+
 def input_size(body, prefix=None):
-    """Keep the full wire estimate for spend, independently of context rotation."""
-    wire = estimate_input(body)
-    inputs = body["input"]
+    # After the first continuation the receipt prices the entire reused
+    # prefix, including encrypted items. Count only newly appended results.
     if prefix is not None:
-        window = prefix.tokens + _serialized_tokens({"input": inputs[prefix.items :]})
-    elif any(item.get("type") == "reasoning" and "encrypted_content" in item for item in inputs):
-        # A frozen retry or a change of tools may have no comparable usage receipt.
-        # The opaque envelope must travel unchanged but is not prompt text.
-        visible = [
-            {k: v for k, v in item.items() if k != "encrypted_content"}
-            if item.get("type") == "reasoning"
-            else item
-            for item in inputs
-        ]
-        window = estimate_input(dict(body, input=visible))
-    else:
-        window = wire
-    return InputSize(window, max(window, wire))
+        tokens = prefix.tokens + _serialized_tokens({"input": body["input"][prefix.items :]})
+        return InputSize(tokens, tokens)
+    inputs = compaction.active_input(body["input"])
+    request = dict(body, input=inputs)
+    wire = estimate_input(request)
+    if not any("encrypted_content" in item for item in inputs):
+        return InputSize(wire, wire)
+    # No receipt yet for the compacted prefix. Use a conservative one-turn
+    # spend reservation, never a ciphertext length as a window rejection.
+    visible = [{k: v for k, v in item.items() if k != "encrypted_content"} for item in inputs]
+    return InputSize(estimate_input(dict(request, input=visible)), wire)
 
 
 def visible_sizes(body):

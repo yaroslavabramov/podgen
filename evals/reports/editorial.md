@@ -1826,6 +1826,38 @@ had 77,094 cached tokens at the fork versus zero in the trial and blocked
 extra acquisition. This comparison cannot establish a cost advantage
 over the current implementation.
 
+### Native compaction in writing roles, 21 December
+
+New tool-enabled writing roles use provider-managed compaction. The
+OpenAI hosted-search threshold is 90,000 tokens. Other roles use at most
+200,000, capped at three quarters of the configured window subject to
+the Messages minimum. Removed the notes tool, forced saves, deferred
+exchanges and separate conversation snapshots. The private journal
+retains the commission and evidence. Only the active conversation goes
+back to the provider. Old tool manifests cannot resume on this contract.
+
+Offline replay `48250238` used the 4,133-word Louvre draft, the four
+original responses and eight native trial responses, including anchor
+repair. Replayed the three recorded URL timeouts. No new external model
+requests or manual text changes. Compared all 12 SDK request bodies with
+the trial. All input arrays matched, including the encrypted continuation.
+Differences were the removed save instructions and tool, history tool
+declarations, metadata, enabling compaction from the first turn and
+output allowances. The service accepted the exact same seven findings.
+This checks integration, not how the revised requests affect model choices.
+
+On the first request after compaction, no provider count exists yet.
+Ciphertext still contributes to the conservative spend reservation
+(73,838 estimated versus 32,229 reported), never to the local window
+check. The next request, previously blocked by the trial allowance,
+reserved for 53,761 tokens instead of 99,567, against 52,879 reported.
+The replay kept the $1.30 test allowance. No conclusion about overall
+savings or fitting the full review within the smaller allowance.
+
+Local transport tests cover repeated compaction, interruption, retry,
+section assembly, native search and Messages iteration accounting.
+Only the earlier OpenAI trial used a live provider.
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.

@@ -5,6 +5,8 @@ import re
 
 from podgen.domain.errors import ContractError
 
+from . import compaction
+
 
 def binding_error(response, request, expected_id):
     if response.get("model") != request["model"]:
@@ -49,6 +51,9 @@ def output_text(response, *, web_search=False):
         if not isinstance(item, dict):
             raise ContractError("provider_malformed_output")
         if item.get("type") == "web_search_call" and web_search:
+            continue
+        if item.get("type") == "compaction":
+            compaction.validate(item)
             continue
         if item.get("type") == "reasoning":
             continue

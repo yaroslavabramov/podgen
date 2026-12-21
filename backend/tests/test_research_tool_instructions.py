@@ -12,10 +12,8 @@ from podgen.runtime.editorial.invocation.research import normal_request
 from podgen.runtime.editorial.turns import request_payload
 from podgen.runtime.evaluation.preview import preview_request
 from podgen.runtime.models.messages_wire import messages_request
-from podgen.runtime.models.research_window import checkpoint_request
 from podgen.runtime.requests import source_tool_contract as contract
 from podgen.writing.projections import role_payload
-from podgen.writing.prompts import research_runtime
 from tests.support.research_navigation_contract import _plan, _profile
 from tests.support.research_navigation_contract import research_materials as materials_fixture
 
@@ -108,27 +106,14 @@ def test_full_provider_request_and_next_turn(materials, current, stage):
             "read_source": {"ref"},
             "read_material": {"ref", "context"},
             "read_research_result": {"ref"},
-            "read_work_history": {"kind", "index", "page"},
+            "read_work_history": {"index", "page"},
         }.items():
             schema = tools[name].get("input_schema") or tools[name]["parameters"]
             assert set(schema["properties"]) == fields
             assert schema["additionalProperties"] is False
-        assert "last after reads" in tools["save_working_state"]["description"]
-    saved = checkpoint_request(
-        again,
-        provider=profile.provider,
-        instructions=research_runtime.from_manifest({research_runtime.KEY: research_runtime.pin()}),
-    )
-    if profile.provider == "anthropic":
-        assert list(by_name(messages_request(saved)["tools"])) == ["save_working_state"]
-    else:
-        assert saved["tools"] == body["tools"]
-        assert saved["parallel_tool_calls"] is False
-        assert saved["tool_choice"] == {
-            "type": "allowed_tools",
-            "mode": "required",
-            "tools": [{"type": "function", "name": "save_working_state"}],
-        }
+        assert "save_working_state" not in tools
+        assert "context_management" in request
+        assert "save_working_state" not in json.dumps(request)
 
 
 def test_each_role_has_only_its_tools_across_concurrent_turns(current, materials):

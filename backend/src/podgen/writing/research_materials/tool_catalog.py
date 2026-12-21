@@ -7,7 +7,7 @@ from . import runtime_tools as args
 from .tools import ReadMaterial
 
 KEY = "tool_instructions"
-VERSION = "research-tool-instructions/4"
+VERSION = "research-tool-instructions/5"
 
 
 def search(*, policy, reports, repeated):
@@ -39,7 +39,7 @@ def research(*, anchored):
     )
 
 
-def navigation(*, reports, batched):
+def navigation(*, reports):
     if reports:
         yield function(
             "list_research_results",
@@ -69,17 +69,6 @@ def navigation(*, reports, batched):
     if reports:
         yield research(anchored=False)
     receipts = "E/R" if reports else "E"
-    order = (
-        prompt_text("research-tools", "order.batched")
-        if batched
-        else prompt_text("research-tools", "order.not-batched")
-    )
-    yield function(
-        "save_working_state",
-        args.WorkingState,
-        prompt_text("research-tools", "save_working_state").format(order=order),
-        receipt_ids=prompt_text("research-tools", "save_working_state.receipt_ids").format(receipts=receipts),
-    )
     yield function(
         "list_work_history",
         args.CatalogPage,
@@ -98,12 +87,12 @@ def navigation(*, reports, batched):
         )
 
 
-def declarations(*, policy, reports, batched):
+def declarations(*, policy, reports):
     return dict(
         definitions=[
             search(policy=policy, reports=reports, repeated=False),
             *readers(reports=reports),
-            *navigation(reports=reports, batched=batched),
+            *navigation(reports=reports),
         ],
         fact_search_sources=search(policy=policy, reports=reports, repeated=True),
         fact_request_research=research(anchored=True),

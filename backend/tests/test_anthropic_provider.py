@@ -103,3 +103,52 @@ def test_cache_boundary_and_changing_tail_reach_native_messages():
     request["input"][0]["content"][0]["prompt_cache_breakpoint"]["ttl"] = "12h"
     with pytest.raises(ProviderFault, match="unsupported_anthropic_cache_breakpoint"):
         messages_request(request)
+
+
+def test_compaction_includes_both_billed_iterations_and_continues_with_tool_result(monkeypatch):
+    from podgen.runtime.editorial.invocation.gateway import ModelGateway
+    from tests.support.research_runtime import invoke
+    from tests.support.source_tool_runtime import setup
+
+    journal, profile, limits, corpus = setup(monkeypatch, provider="anthropic")
+    summary = dict(type="compaction", content="Saved context")
+    tool = dict(type="tool_use", id="toolu_1", name="read_source", input={"ref": "S1"})
+    sent = []
+
+    def server(request):
+        wire = json.loads(request.content)
+        assert request.headers["anthropic-beta"] == "compact-2026-01-12"
+        assert wire["context_management"]["edits"][0]["type"] == "compact_20260112"
+        sent.append(wire)
+        first = len(sent) == 1
+        message = dict(type="message", input_tokens=200, output_tokens=10, cache_read_input_tokens=12)
+        iterations = [message]
+        if first:
+            iterations.insert(
+                0,
+                dict(
+                    type="compaction", input_tokens=71000, output_tokens=3000, cache_creation_input_tokens=40
+                ),
+            )
+        else:
+            assert wire["messages"][0] == dict(role="assistant", content=[summary, tool])
+            assert wire["messages"][1]["content"][0]["tool_use_id"] == "toolu_1"
+        return httpx.Response(
+            200,
+            json=dict(
+                id=f"msg_{len(sent)}",
+                role="assistant",
+                type="message",
+                model=wire["model"],
+                content=[summary, tool] if first else [dict(type="text", text='{"answer":"done"}')],
+                stop_reason="tool_use" if first else "end_turn",
+                usage=dict(input_tokens=200, output_tokens=10, iterations=iterations),
+            ),
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(server)) as client:
+        gateway = ModelGateway(
+            journal, lambda _: AnthropicProvider("offline-key", http_client=client), source_corpus=corpus
+        )
+        assert invoke(gateway, journal.root, profile, limits) == '{"answer":"done"}'
+    assert [(r["input_tokens"], r["output_tokens"]) for r in journal.turns] == [(71252, 3010), (212, 10)]

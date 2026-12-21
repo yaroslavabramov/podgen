@@ -3,10 +3,13 @@
 from copy import deepcopy
 
 from podgen.domain.errors import ContractError
+from podgen.runtime.models.compaction import active_input
 from podgen.runtime.models.research_cache_layout import BREAKPOINT, VERSION, validate_boundaries
 
 
 def responses_request(body):
+    if body.get("context_management"):
+        body = dict(body, input=active_input(body["input"]))
     if body.get("metadata", {}).get("podgen_prompt_cache_layout") != VERSION:
         return body
     result = deepcopy(body)

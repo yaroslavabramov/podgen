@@ -7,8 +7,8 @@ from . import composition
 from .snapshot import instruction_snapshot
 
 KEY = "research_runtime_instructions"
-VERSION = "research-runtime-instructions/1"
-BLOCKS = ("checkpoint", "deferred", "structured")
+VERSION = "research-runtime-instructions/2"
+BLOCKS = ("structured",)
 
 
 @instruction_snapshot()

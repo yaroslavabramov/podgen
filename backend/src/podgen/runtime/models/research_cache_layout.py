@@ -56,7 +56,7 @@ def content(payload, stage, *, stable_support_ids=None):
     return blocks
 
 
-def mark_turn(body, *, reuse_items=None):
+def mark_turn(body):
     """Mark the two most recent tool-result groups in the reusable history."""
     if body.get("metadata", {}).get("podgen_prompt_cache_layout") != VERSION:
         return
@@ -64,8 +64,6 @@ def mark_turn(body, *, reuse_items=None):
     for index, item in enumerate(body["input"]):
         if item.get("type") == "function_call_output":
             item.pop("prompt_cache_breakpoint", None)
-            if reuse_items is not None and index >= reuse_items:
-                continue
             if (
                 index + 1 == len(body["input"])
                 or body["input"][index + 1].get("type") != "function_call_output"

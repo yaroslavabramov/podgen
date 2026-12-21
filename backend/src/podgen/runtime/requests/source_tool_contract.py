@@ -6,7 +6,7 @@ from podgen.domain.errors import ContractError
 from podgen.domain.source_tools import RESEARCH_TOOLS
 from podgen.research.materials.report_contract import KEY as REPORT_DELIVERY_KEY
 from podgen.research.materials.report_contract import VERSION as REPORT_DELIVERY_VERSION
-from podgen.runtime.models import research_window, web_search
+from podgen.runtime.models import compaction, web_search
 from podgen.writing.model_policy import base_stage
 from podgen.writing.research_materials import tool_catalog
 from podgen.writing.research_materials.fact_navigation import KEY as NAVIGATION_KEY
@@ -42,27 +42,21 @@ def batched(contract):
 
 
 def _research_tools(retrieval):
-    from podgen.runtime.models.research_history_view import VERSION as history_view
-
     tools = {
         "version": CURRENT_RESEARCH_VERSION,
         web_search.KEY: web_search.CURRENT,
         NAVIGATION_KEY: NAVIGATION_VERSION,
         REPORT_DELIVERY_KEY: REPORT_DELIVERY_VERSION,
         ROLE_TOOL_KEY: ROLE_TOOL_VERSION,
-        research_window.FACT_KEY: research_window.MEASURED,
         BATCH_KEY: BATCH_VERSION,
         tool_catalog.KEY: tool_catalog.VERSION,
         "web_search_definition": dict(type="web_search", search_context_size="low"),
         "retrieval": retrieval,
         "max_read_chars": 9600,
         "default_read_chars": 9600,
-        "context_policy": "durable-model-window/1",
-        "history_view": history_view,
+        "context_policy": "provider-compaction/1",
     }
-    tools.update(
-        tool_catalog.declarations(policy=retrieval.get("retrieval_policy"), reports=True, batched=True)
-    )
+    tools.update(tool_catalog.declarations(policy=retrieval.get("retrieval_policy"), reports=True))
     return tools
 
 
@@ -112,7 +106,7 @@ def bind(body, stage, profile, contract):
             tool_choice="auto",
             parallel_tool_calls=batched(contract),
         )
-        body["metadata"]["podgen_context_policy"] = window_policy(contract, stage)
+        compaction.configure(body, profile)
         if profile.provider == "openai":
             body["include"] = ["reasoning.encrypted_content"]
             if quick_search(contract, stage, profile.provider):
@@ -135,12 +129,6 @@ def instructions(body, stage, contract):
             result = attach_navigation(result)
         return result
     return body
-
-
-def window_policy(contract, stage):
-    if anchored_research(contract, stage):
-        return contract[research_window.FACT_KEY]
-    return contract["context_policy"]
 
 
 def anchored_research(contract, stage):

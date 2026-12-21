@@ -59,8 +59,11 @@ def test_mixed_search_with_final_survives_replay_and_export(monkeypatch, tmp_pat
     ]
 
 
+@pytest.mark.parametrize("compacted", [False, True])
 @pytest.mark.parametrize("local_read", [False, True])
-def test_search_failure_reaches_next_turn_and_survives_credit_retry(monkeypatch, tmp_path, local_read):
+def test_search_failure_reaches_next_turn_and_survives_credit_retry(
+    monkeypatch, tmp_path, local_read, compacted
+):
     journal, profile, limits, corpus = setup_role(monkeypatch)
     sent = []
 
@@ -72,7 +75,10 @@ def test_search_failure_reaches_next_turn_and_survives_credit_retry(monkeypatch,
             failed = dict(type="web_search_call", id="ws_2", status="incomplete")
             if local_read:
                 failed["action"] = dict(type="search", query="second query")
-            return answer(body, turn, [search(), failed] + ([call(1)] if local_read else []))
+            prefix = [dict(type="compaction", encrypted_content="summary")] if compacted else []
+            return answer(body, turn, prefix + [search(), failed] + ([call(1)] if local_read else []))
+        if compacted:
+            assert body["input"][0]["type"] == "compaction"
         assert any(
             x.get("role") == "developer" and "web action failed" in x["content"] for x in body["input"]
         )

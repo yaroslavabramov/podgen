@@ -9,13 +9,13 @@ from uuid import uuid5
 import podgen.runtime.editorial.accounting as accounting
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.domain.errors import ContractError, RunFailure
+from podgen.domain.errors import ContractError
 from podgen.runtime.editorial.attempts import resume_lineage
 from podgen.runtime.editorial.invocation import edits, sections
 from podgen.runtime.editorial.invocation.tools import execute_tool
 from podgen.runtime.editorial.invocation.turns import ModelTurns
 from podgen.runtime.editorial.journal import from_record, project
-from podgen.runtime.models import research_window, web_search
+from podgen.runtime.models import compaction, web_search
 from podgen.runtime.models.read_navigation import ReadingLinks
 from podgen.runtime.models.research_binding import structured_call as structured_call
 from podgen.runtime.models.research_binding import structured_requests as structured_requests
@@ -28,130 +28,9 @@ from podgen.runtime.requests.source_tool_contract import (
     batched,
     quick_search,
     role_definitions,
-    window_policy,
 )
 from podgen.writing.prompts.research_runtime import from_manifest as runtime_texts
 from podgen.writing.research_materials.fact_navigation import enabled as navigation_enabled
-
-
-class ResearchContext:
-    def __init__(
-        self,
-        journal,
-        root,
-        profile,
-        original,
-        history,
-        *,
-        runtime_texts,
-    ):
-        self.runtime_texts = runtime_texts
-        self.journal, self.root, self.profile = journal, root, profile
-        self.original, self.history = original, history
-        self.prefix = None
-
-    def event(self, kind, data, *, reply=None):
-        phase = self.publication()
-        ref = phase.event(kind, data=data, reply=reply, history=self.history)
-        phase.commit()
-        return ref
-
-    def publication(self):
-        return self.journal.publication(self.root)
-
-    def request(self, body, index, segment_start, *, policy=None, prior_input_items=None):
-        size = accounting.input_size(body, self.prefix)
-        checkpoint = index > segment_start and research_window.needs_checkpoint(
-            body, self.profile, size.window, policy
-        )
-        if not checkpoint and size.window + self.profile.output_limit <= context_limit(body, self.profile):
-            return body, False, size
-
-        def save(*, defer_latest=False):
-            result = research_window.checkpoint_request(
-                body,
-                provider=self.profile.provider,
-                instructions=self.runtime_texts,
-                prior_input_items=prior_input_items,
-                defer_latest=defer_latest,
-            )
-            estimate = accounting.input_size(result)
-            if not research_window.fit_checkpoint(result, self.profile, estimate.window):
-                return None
-            if defer_latest:
-                research_window.preserve_deferred(self, index, result, body["input"][prior_input_items:])
-            return result, True, estimate
-
-        if checkpoint:
-            request = save()
-            if request is None and policy == research_window.MEASURED and prior_input_items is not None:
-                request = save(defer_latest=True)
-            if request is not None:
-                return request
-
-        self.event(
-            "source_context_unfinished", dict(turn_index=index, reason="checkpoint_does_not_fit_model_window")
-        )
-        raise RunFailure(
-            "research_context_checkpoint_unavailable",
-            run_id=self.root["run_id"],
-            invocation_id=self.root["invocation_id"],
-        )
-
-    def publish(self, conversation, call_index, turn_index):
-        saved = self.history.for_call("source_tool_result", call_index)[0]
-        if saved["data"]["name"] != "save_working_state" or "error" in saved["data"]["result"]:
-            raise ContractError("research_checkpoint_not_saved")
-        existing = self.history.context_segment(turn_index + 1)
-        if existing:
-            return self.history.read(existing.reference)
-        phase = self.publication()
-        from podgen.runtime.models import research_history_view
-
-        semantic = research_history_view.encoded(research_history_view.conversation(conversation))
-        ref = phase.event(
-            "source_context_segment",
-            data=dict(
-                next_turn=turn_index + 1,
-                checkpoint_call_index=call_index,
-                checkpoint_result_ref=RuntimeRef(
-                    record_kind="tool_execution", record_id=saved["_record_id"]
-                ).model_dump(mode="json"),
-                history_view=research_history_view.VERSION,
-                history_blob=phase.blob(semantic.encode()).model_dump(mode="json"),
-            ),
-            history=self.history,
-        )
-        phase.commit()
-        return self.history.read(ref)
-
-    def restart(self, segment, *, commission=None, editor=None):
-        index = segment["data"]["checkpoint_call_index"]
-        saved = self.history.for_call("source_tool_result", index)[0]
-        args = saved["data"]["arguments"]
-        payload = dict(
-            runtime_continuation=dict(
-                checkpoint=saved["data"]["result"]["checkpoint"],
-                resume_state=args["resume_state"],
-                receipt_ids=args["receipt_ids"],
-                full_working_state=dict(tool="read_work_history", kind="tool_result", index=index, page=1),
-                archived_conversations=dict(tool="list_work_history", offset=0),
-            )
-        )
-        if editor is not None and editor.version:
-            payload["current_script"] = dict(
-                version=editor.version, tool="read_script", first_index=None, last_index=None
-            )
-        return deepcopy(commission if commission is not None else self.original["input"]) + [
-            dict(
-                role="user",
-                content=[
-                    dict(
-                        type="input_text", text=json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
-                    )
-                ],
-            )
-        ]
 
 
 def valid_identifier(value, *, max_bytes):
@@ -183,6 +62,8 @@ def parse_tool_calls(response, *, web_search=False):
             if item.get("status") not in (None, "completed"):
                 raise ContractError("provider_tool_call_incomplete")
             calls.append(item)
+        elif item.get("type") == "compaction":
+            compaction.validate(item)
         elif item.get("type") == "message":
             if item.get("role") != "assistant" or item.get("status") not in (None, "completed"):
                 raise ContractError("provider_malformed_tool_message")
@@ -226,17 +107,14 @@ class ResearchHistory:
         self.journal, self.root = journal, root
         self.references = defaultdict(list)
         self.calls = {}
-        self.receipts = set()
         self.call_ids = set()
         self.first_call_by_turn = {}
         self.next_call_index = 0
         self.result_metadata = []
-        self.entries = []
         self.returned_search_passages = {}
         self.shown_search_previews = {}
         from podgen.runtime.editorial.attempts import lineage
 
-        self.segments = {}
         self.web_search_turns = set()
         self.ancestors = lineage(journal, root)
         if first:
@@ -270,9 +148,6 @@ class ResearchHistory:
         self.references[kind].append(ref)
         if kind == "source_web_search":
             self.web_search_turns.add(data["turn_index"])
-        elif kind == "source_context_segment":
-            self.segments.setdefault(data["next_turn"], entry)
-            self.entries.append(("conversation", len(self.references[kind]) - 1))
         if kind in {"source_tool_call", "source_tool_result"}:
             position, turn = data["call_index"], data.get("turn_index")
             if turn is not None:
@@ -282,15 +157,10 @@ class ResearchHistory:
             if kind == "source_tool_result":
                 self.reading.remember(data)
                 self.result_metadata.append(entry)
-                self.entries.append(("tool_result", data["call_index"]))
                 for identity, preview in data.get("shown_search_passages", ()):
                     self.returned_search_passages.setdefault(identity, data["call_index"])
                     self.shown_search_previews.setdefault(preview, data["call_index"])
             self.call_ids.add(data["call_id"])
-            self.receipts.update(entry.receipt_ids)
-
-    def context_segment(self, next_turn):
-        return self.segments.get(next_turn)
 
     def read(self, ref):
         return dict(self.journal.read(ref), _record_id=ref.record_id)
@@ -304,10 +174,6 @@ class ResearchHistory:
 
     def call_start(self, turn):
         return self.first_call_by_turn.get(turn, self.next_call_index)
-
-    def latest(self, kind):
-        refs = self.references[kind]
-        return self.read(refs[-1]) if refs else None
 
 
 def turn_request(original, conversation, root, index):
@@ -326,13 +192,6 @@ def normal_request(original, conversation, root, index, contract, provider):
     body["parallel_tool_calls"] = batched(contract)
     mark_turn(body)
     return body
-
-
-def append_response(conversation, response, provider):
-    if provider == "anthropic":
-        conversation.append(dict(type="anthropic_assistant", content=deepcopy(response["anthropic_content"])))
-    else:
-        conversation.extend(deepcopy(response["output"]))
 
 
 def resolve_structured(
@@ -380,7 +239,7 @@ def resolve_structured(
                 data=dict(turn_index=turn, request_hash=digest(request)),
             )
         call_index += 1
-    append_response(conversation, response, profile.provider)
+    compaction.append(conversation, response, profile.provider)
     conversation.append(
         dict(
             role="user",
@@ -402,36 +261,7 @@ def resolve_structured(
     return call_index
 
 
-# A model that garbles a state save gets the refusal back this many times before the role stops.
-REFUSED_SAVE_RETRIES = 2
-
-
-def _refused_saves(history, last):
-    """Consecutive refused state saves ending at this call, counted in the journal so a resumed role agrees."""
-    count_ = 0
-    while last - count_ >= 0:
-        rows = history.for_call("source_tool_result", last - count_)
-        data = rows[0]["data"] if rows else None
-        if not data or data["name"] != "save_working_state" or "error" not in data["result"]:
-            break
-        count_ += 1
-    return count_
-
-
 def invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest_snapshot=None):
-    return _invoke(
-        gateway,
-        root,
-        profile,
-        contract,
-        limits=limits,
-        totals=totals,
-        guard=guard,
-        manifest_snapshot=manifest_snapshot,
-    )
-
-
-def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest_snapshot=None):
 
     journal = gateway.journal
     corpus = gateway.source_corpus
@@ -477,67 +307,30 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
         fact_navigation=navigation_enabled(contract, root["stage"]),
     )
 
-    context = ResearchContext(
-        journal,
-        root,
-        profile,
-        task,
-        history,
-        runtime_texts=runtime_texts(manifest_snapshot),
-    )
+    instructions = runtime_texts(manifest_snapshot)
     sectioned = sections.applies(root["stage"], manifest_snapshot)
-    segment = history.latest("source_context_segment")
-    segment_start = segment["data"]["next_turn"] if segment else 0
-    call_index = segment["data"]["checkpoint_call_index"] + 1 if segment else 0
-    if (prefix_receipts or start_turn) and not (
-        segment
-        and segment["invocation_id"] == str(root["invocation_id"])
-        and segment["data"]["next_turn"] > start_turn
-    ):
-        segment_start = start_turn
-        call_index = len(prefix_receipts)
-        restart_original = True
-    else:
-        restart_original = segment is None
-    retained = retained_turn(journal, turns.saved, minimum=segment_start)
-    if retained:
-        conversation = deepcopy(retained.body["input"])
-        call_index = history.call_start(retained.index)
-    elif restart_original:
-        conversation = deepcopy(original["input"])
-    else:
-        # A checkpoint can belong to a later section.
-        commission = None
-        if sectioned or editor is not None:
-            checkpoint = journal.request(turns.saved[segment_start - 1])
-            commission = checkpoint["input"][:1]
-        conversation = context.restart(segment, commission=commission, editor=editor)
-    policy = window_policy(contract, root["stage"])
-    prior_input_items = None
-    for index in count(retained.index if retained else segment_start):
+    retained = retained_turn(journal, turns.saved, minimum=start_turn)
+    first_turn = retained.index if retained else start_turn
+    call_index = history.call_start(first_turn) if retained else len(prefix_receipts)
+    conversation = deepcopy((retained.body if retained else original)["input"])
+    prefix = None
+    for index in count(first_turn):
         getattr(guard, "checkpoint", guard)()
         retry_first = bool(root.get("attempt_index", 0) and index == start_turn)
         restoring = retained is not None and index == retained.index
-        estimate = None
         if restoring:
-            # The paid turn's complete request, including a checkpoint directive
-            # or deferred exchange, is immutable. Do not choose its context again.
-            body = deepcopy(retained.body)
-            checkpoint_requested = research_window.is_checkpoint(body)
+            body = retained.body
         elif retry_first:
+            # Retry the exact refused request, including its compacted input.
             body = turn_request(original, conversation, root, index)
-            # Authorization binds this exact unsent/refused physical request.
-            # Do not reinterpret its already selected context/checkpoint mode.
-            checkpoint_requested = research_window.is_checkpoint(body)
         else:
             body = normal_request(original, conversation, root, index, contract, profile.provider)
-            # A retry's original may be a save with a smaller output budget.
             body["max_output_tokens"] = profile.output_limit
-            full_input = body["input"]
-            body, checkpoint_requested, estimate = context.request(
-                body, index, segment_start, policy=policy, prior_input_items=prior_input_items
-            )
-        prior_input_items = len(body["input"])
+        estimate = None if restoring else accounting.input_size(body, prefix)
+        if not restoring and not retry_first and prefix is not None:
+            remaining = context_limit(body, profile) - estimate.window
+            if remaining > 0:
+                body["max_output_tokens"] = min(profile.output_limit, remaining)
         response = turns.invoke(
             index,
             body,
@@ -545,27 +338,12 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
             retained=(retained.body, retained.record) if restoring else None,
         )
         failed_searches = web_search.record(journal, root, history, response, index) if search_enabled else []
-        calls = parse_tool_calls(response, web_search=search_enabled and not checkpoint_requested)
+        calls = parse_tool_calls(response, web_search=search_enabled)
         continuation_response = web_search.continuation_response(response, failed_searches)
-        # Only ordinary Responses turns append the exact output under unchanged
-        # tools. A checkpoint replaces the conversation, even on cold resume.
-        context.prefix = (
-            research_window.TurnPrefix.from_turn(body, response)
-            if profile.provider == "openai" and not search_enabled and not checkpoint_requested
-            else None
-        )
+        prefix = accounting.continuation(body, continuation_response, profile.provider)
         if not calls:
-            if checkpoint_requested:
-                context.event(
-                    "source_context_unfinished", dict(turn_index=index, reason="checkpoint_not_returned")
-                )
-                raise RunFailure(
-                    "research_context_checkpoint_missing",
-                    run_id=root["run_id"],
-                    invocation_id=root["invocation_id"],
-                )
             if failed_searches and not any(item.get("type") == "message" for item in response["output"]):
-                append_response(conversation, continuation_response, profile.provider)
+                compaction.append(conversation, continuation_response, profile.provider)
                 continue
             requests = structured_requests(response, index, history)
             if requests:
@@ -582,7 +360,7 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
                     call_index,
                     turns.last,
                     guard,
-                    runtime_texts=context.runtime_texts,
+                    runtime_texts=instructions,
                 )
                 continue
             text = gateway._output_text(root, response, web_search=search_enabled)
@@ -591,27 +369,10 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
                 if conversation is not None:
                     # Start with the shared brief and all prior prose. Search exchanges
                     # stay in the journal and do not accumulate across chapters.
-                    context.prefix = None
-                    prior_input_items = None
-                    segment_start = index + 1
+                    prefix = None
                     continue
             return text, turns.finish()
-        checkpoints = [call for call in calls if call["name"] == "save_working_state"]
-        # A batch may close with one state save after its reads; otherwise the save stands alone.
-        alone = len(calls) == 1 or (
-            not checkpoint_requested and batched(execution_contract) and calls[-1] in checkpoints
-        )
-        if checkpoints and (len(checkpoints) != 1 or not alone) or checkpoint_requested and not checkpoints:
-            raise ContractError("research_checkpoint_requires_one_state_call")
-        if checkpoint_requested:
-            # Archive the complete exchange even when the state-saving request
-            # had to defer a large tool result. A retry already has its directive.
-            conversation = (
-                research_window.retry_checkpoint_input(context, index, body)
-                if retry_first or restoring
-                else [*full_input, body["input"][-1]]
-            )
-        append_response(conversation, continuation_response, profile.provider)
+        compaction.append(conversation, continuation_response, profile.provider)
         for call in calls:
             if call["call_id"] in history.call_ids and ("source_tool_call", call_index) not in history.calls:
                 raise ContractError("duplicate_provider_tool_call_id")
@@ -636,23 +397,3 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
                 )
             )
             call_index += 1
-        if checkpoints:
-            if "error" in result:
-                # A refused save is a tool error like any other: the model sees it and saves again.
-                if _refused_saves(history, call_index - 1) > REFUSED_SAVE_RETRIES:
-                    raise RunFailure(
-                        "research_context_checkpoint_invalid",
-                        run_id=root["run_id"],
-                        invocation_id=root["invocation_id"],
-                    )
-                # The repeated request carries the whole exchange; it is never deferred a second time.
-                prior_input_items = None
-                continue
-            segment = context.publish(conversation, call_index - 1, index)
-            context.prefix = None
-            conversation = context.restart(
-                segment,
-                commission=body["input"][:1] if sectioned or editor is not None else None,
-                editor=editor,
-            )
-            segment_start = index + 1

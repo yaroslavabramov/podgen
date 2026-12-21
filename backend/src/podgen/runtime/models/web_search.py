@@ -96,7 +96,10 @@ def continuation_response(response, failed):
     if not failed:
         return dict(response, output=output)
     notice = prompt_text("research-tools", "notice")
-    return dict(response, output=[dict(role="developer", content=notice), *output])
+    # A preceding notice would be dropped with the compacted history.
+    start = max((i + 1 for i, item in enumerate(output) if item.get("type") == "compaction"), default=0)
+    output.insert(start, dict(role="developer", content=notice))
+    return dict(response, output=output)
 
 
 def has_web_search(body):

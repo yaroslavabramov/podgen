@@ -465,9 +465,7 @@ class ExecutionSession:
 
 
 FIELDS = {
-    "source_context_deferred_exchange": (),
     "source_web_search": ("turn_index",),
-    "source_context_segment": ("next_turn", "checkpoint_call_index"),
     "source_tool_call": ("turn_index", "call_index", "call_id", "name"),
     "source_tool_result": ("turn_index", "call_index", "call_id", "name", "reading_links"),
     "source_structured_material_request": ("turn_index", "request_hash"),
@@ -480,12 +478,9 @@ class EventMetadata:
     kind: str
     invocation_id: str
     data: dict
-    receipt_ids: tuple[str, ...] = ()
 
 
 def project(reference, kind, invocation_id, data):
-    result = data.get("result", {}) if kind == "source_tool_result" else {}
-    receipts = tuple(result[field]["read_id"] for field in ("passage", "material_passage") if field in result)
     compact = {key: data[key] for key in FIELDS.get(kind, ()) if key in data}
     if kind == "source_tool_result" and data.get("name") in SEARCH_ACTIONS:
         from podgen.writing.research_materials.fact_navigation import VERSION
@@ -498,7 +493,6 @@ def project(reference, kind, invocation_id, data):
         kind,
         str(invocation_id),
         compact,
-        receipts,
     )
 
 
@@ -528,15 +522,9 @@ BATCH = 64
 def _private_projection(fields):
     # Names come exclusively from the versioned control projection in this module's caller.
     values = ",".join(f"'{name}',c.payload->'data'->'{name}'" for name in sorted(fields))
-    receipts = ",".join(
-        f"'{name}',CASE WHEN c.payload->'data'->'result'->'{name}'->>'read_id' IS NOT NULL "
-        f"THEN jsonb_build_object('read_id',c.payload->'data'->'result'->'{name}'->'read_id') END"
-        for name in ("passage", "material_passage")
-    )
     return f"""jsonb_build_object('event_kind',c.event_kind,
             'invocation_id',c.payload->'invocation_id','request_ref',c.payload->'request_ref',
             'data',jsonb_strip_nulls(jsonb_build_object({values},
-                'result',jsonb_strip_nulls(jsonb_build_object({receipts})),
                 'search_delivery_identity',c.payload->'data'->'search_delivery_identity'))) AS record"""
 
 

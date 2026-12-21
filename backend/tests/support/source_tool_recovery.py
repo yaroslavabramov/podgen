@@ -42,10 +42,13 @@ def prepare(monkeypatch, mode):
         journal.records[journal.root["request_record_id"]]["context"] = {"role_input_contract": CONTRACT}
     server = Server(mode)
 
-    monkeypatch.setattr(
-        "podgen.runtime.editorial.accounting.estimate_input",
-        lambda body: 350 if len(body["input"]) == 3 else 100,
-    )
+    from podgen.runtime.editorial import accounting
+
+    def size(body, prefix=None):
+        tokens = 350 if len(body["input"]) == 3 else 100
+        return accounting.InputSize(tokens, tokens)
+
+    monkeypatch.setattr(accounting, "input_size", size)
     return journal, profile, limits, corpus, server, server
 
 

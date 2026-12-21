@@ -29,6 +29,7 @@ def replace_input(body, instructions, payload):
     if body.get("tools"):
         body.update(tools=[], tool_choice="none", parallel_tool_calls=False)
         body.pop("include", None)
+        body.pop("context_management", None)
     body["input"] = [
         dict(
             role="user",

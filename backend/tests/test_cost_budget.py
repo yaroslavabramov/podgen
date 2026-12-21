@@ -45,17 +45,13 @@ def test_terra_receipt_prices_cached_written_uncached_output_and_web_search():
     assert cost_budget.charge(budget(), "gpt-6.1-terra", response) == pytest.approx(expected, abs=1)
 
 
-def test_checkpoint_does_not_reserve_money_for_disabled_web_search():
+@pytest.mark.parametrize("search", [True, False])
+def test_reserve_for_web_search_only_when_offered(search):
     model = "gpt-6.1-terra"
-    save = dict(type="function", name="save_working_state")
-    reading = dict(model=model, tools=[save, dict(type="web_search")], tool_choice="auto")
-    checkpoint = dict(reading, tool_choice=dict(type="allowed_tools", mode="required", tools=[save]))
+    reading = dict(model=model, tools=[dict(type="web_search")] if search else [])
     rates = budget()
     assert cost_budget.request_reservation(rates, reading, 5000, 1000) == cost_budget.reservation(
-        rates, model, 5000, 1000, web_search=True
-    )
-    assert cost_budget.request_reservation(rates, checkpoint, 5000, 1000) == cost_budget.reservation(
-        rates, model, 5000, 1000, web_search=False
+        rates, model, 5000, 1000, web_search=search
     )
 
 

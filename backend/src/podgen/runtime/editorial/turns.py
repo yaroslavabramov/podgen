@@ -302,6 +302,7 @@ def request_payload(body):
             continue
         elif role is None and item.get("type") in (
             "reasoning",
+            "compaction",
             "function_call",
             "function_call_output",
             "anthropic_assistant",

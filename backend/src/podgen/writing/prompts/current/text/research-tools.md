@@ -38,14 +38,6 @@ Page through all source metadata, including unavailable documents. S identifiers
 Obtain a specific missing document. Pending work resumes this same task. Inspect the retained document with read_source.
 {{endsection}}
 
-{{section order.batched}}
-Call alone or last after reads.
-{{endsection}}
-
-{{section order.not-batched}}
-Call this tool alone.
-{{endsection}}
-
 {{section read_research_result}}
 Read an X report. R receipts identify synthesis only. Use list_research_sources to locate the originals.
 {{endsection}}
@@ -75,14 +67,6 @@ Exact substring of the indexed original utterance; preserve case and punctuation
 
 {{section AnchoredResearchRequest.anchors}}
 Exact anchors from the script under factual assessment. The runtime supplies full original turns and their neighbors.
-{{endsection}}
-
-{{section WorkingState.state}}
-Complete durable working result, progress, coverage, unresolved issues and next actions. No editorial verdict is required. This full text replaces no persisted evidence.
-{{endsection}}
-
-{{section WorkingState.resume_state}}
-Separately authored compact continuation state, with exact pointers to full working notes and evidence. Full state is persisted without truncation; only this compact field enters the next model window.
 {{endsection}}
 
 {{section ResearchRead.ref}}
@@ -117,18 +101,10 @@ Also read separately labelled report context around the returned page. This does
 {{section notice}}
 A hosted web action failed or was incomplete. Continue this assessment using the available evidence or inspect another source.
 {{endsection}}
-{{section save_working_state}}
-Save a checkpoint to continue this task in another context window. {order} Preserve findings, progress, unresolved work and evidence references.
-{{endsection}}
-
-{{section save_working_state.receipt_ids}}
-Exact {receipts} receipt IDs needed to resume. Other receipts remain in work history.
-{{endsection}}
-
 {{section list_work_history}}
-List archived results and conversation segments by kind and index. Original {receipts} receipts remain valid.
+List earlier tool results by index. Original {receipts} receipts remain valid.
 {{endsection}}
 
 {{section read_work_history}}
-Reopen messages, actions, working notes and results by kind and index from list_work_history. Transport metadata is omitted. Reopening creates no new {receipts} receipt.
+Reopen a tool call and its result by index from list_work_history. Transport metadata is omitted. Reopening creates no new {receipts} receipt.
 {{endsection}}

@@ -1,8 +1,7 @@
-"""Operational research navigation, explicit checkpoints and durable material handoffs."""
+"""Operational research navigation, durable material handoffs."""
 
 from uuid import uuid5
 
-from podgen.domain.contracts.common import BlobRef
 from podgen.domain.errors import Conflict, ContractError
 from podgen.writing.research_materials.runtime_tools import REPORT_SELECTION_STAGES
 
@@ -50,7 +49,7 @@ class ResearchTools:
 
     def execute_guarded(self, name, args, *, guard, **options):
         # Only the local source reader provides the action check. Acquisition,
-        # history, checkpoints and unresolved tools retain the ordinary guard.
+        # history and unresolved tools retain the ordinary guard.
         if name in ("read_source", "read_material", "search_sources") and hasattr(
             self.corpus, "execute_guarded"
         ):
@@ -98,72 +97,50 @@ class ResearchTools:
                 "list_research_results": report_page,
                 "list_research_sources": citation_page,
             }[name](self.corpus, args)
-        if name == "save_working_state":
-            if (
-                not args["state"].strip()
-                or not args["resume_state"].strip()
-                or set(args["receipt_ids"]) - self.history.receipts
-            ):
-                return dict(error="invalid_working_state_or_receipt")
-            return dict(checkpoint=f"W{index + 1}", durable=True)
         if name == "list_work_history":
             offset = args["offset"]
             rows = []
-            for kind, index in self.history.entries[offset : offset + CATALOG_PAGE]:
-                entry = dict(kind=kind, index=index)
-                if kind == "tool_result":
-                    data = self.history.for_call("source_tool_result", index)[0]["data"]
-                    entry["tool"] = data["name"]
-                    passage = data["result"].get("passage") or data["result"].get("material_passage")
-                    if passage:
-                        entry.update(
-                            {
-                                key: passage[key]
-                                for key in ("read_id", "source_id", "material_id")
-                                if key in passage
-                            }
-                        )
-                rows.append(entry)
+            results = self.history.result_metadata
+            for entry in results[offset : offset + CATALOG_PAGE]:
+                index = entry.data["call_index"]
+                data = self.history.read(entry.reference)["data"]
+                row = dict(index=index, tool=data["name"])
+                passage = data["result"].get("passage") or data["result"].get("material_passage")
+                if passage:
+                    row.update(
+                        {
+                            key: passage[key]
+                            for key in ("read_id", "source_id", "material_id")
+                            if key in passage
+                        }
+                    )
+                rows.append(row)
             following = offset + len(rows)
             return dict(
                 entries=rows,
-                total_entries=len(self.history.entries),
-                next_offset=following if following < len(self.history.entries) else None,
+                total_entries=len(results),
+                next_offset=following if following < len(results) else None,
             )
         if name == "read_work_history":
-            if args["kind"] == "tool_result":
-                saved = self.history.for_call("source_tool_result", args["index"])
-                if not saved:
-                    return dict(error="unknown_work_history_entry")
-                data = saved[0]["data"]
-                visible, _ = reading_view.project(
-                    data["name"], data["result"], args["index"], research_history_view.PAGE
+            saved = self.history.for_call("source_tool_result", args["index"])
+            if not saved:
+                return dict(error="unknown_work_history_entry")
+            data = saved[0]["data"]
+            visible, _ = reading_view.project(
+                data["name"], data["result"], args["index"], research_history_view.PAGE
+            )
+            text = research_history_view.encoded(
+                dict(
+                    research_history_view.tool_result(data),
+                    result=self.model_result(data["name"], visible),
                 )
-                text = research_history_view.encoded(
-                    dict(
-                        research_history_view.tool_result(data),
-                        result=self.model_result(data["name"], visible),
-                    )
-                )
-            elif args["kind"] == "conversation":
-                refs = self.history.references["source_context_segment"]
-                if args["index"] >= len(refs):
-                    return dict(error="unknown_work_history_entry")
-                ref = refs[args["index"]]
-                segment = self.journal.read(ref)["data"]
-                if segment.get("history_view") != research_history_view.VERSION:
-                    raise ContractError("research_history_view_missing")
-                blob = BlobRef.model_validate(segment["history_blob"])
-                text = self.journal.text_blob(ref, blob)
-            else:
-                return dict(error="unknown_work_history_kind")
+            )
             page = args["page"]
             first = (page - 1) * research_history_view.PAGE
             if first >= len(text):
                 return dict(error="invalid_history_page", retry=dict(args, page=1))
             end = first + research_history_view.PAGE
             return dict(
-                kind=args["kind"],
                 index=args["index"],
                 text=text[first:end],
                 next_page=page + 1 if end < len(text) else None,

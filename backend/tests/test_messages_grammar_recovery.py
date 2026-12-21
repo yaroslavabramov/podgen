@@ -54,7 +54,10 @@ def test_native_policy_only_changes_navigation_strictness(monkeypatch):
             tool["strict"] = False
     assert new == expected
     assert messages_request(frozen) == old
-    assert sum(tool.get("strict") is True for tool in new["tools"]) == 3
+    assert {tool["name"] for tool in new["tools"] if tool.get("strict")} == {
+        "request_source",
+        "request_research",
+    }
     assert new["output_config"] == old["output_config"]
     body["metadata"][KEY] = "unknown"
     with pytest.raises(ProviderFault, match="unsupported_messages_tool_policy"):
@@ -192,7 +195,10 @@ def test_real_database_retry_keeps_paid_turn_and_validates_non_strict_arguments(
         assert journal.request(parent) == old_body and journal.events(parent) == old_events
         assert len(sent) == 4 and len(corpus.calls) == 1
         assert all(tool.get("strict") is True for tool in sent[1]["tools"])
-        assert sum(tool.get("strict") is True for tool in sent[2]["tools"]) == 3
+        assert {tool["name"] for tool in sent[2]["tools"] if tool.get("strict")} == {
+            "request_source",
+            "request_research",
+        }
         assert all(native["output_config"]["format"] == sent[0]["output_config"]["format"] for native in sent)
         assert "invalid_source_tool_arguments" in json.dumps(sent[3]["messages"])
         assert sum("Full exact source passage" in json.dumps(native["messages"]) for native in sent[1:]) == 3

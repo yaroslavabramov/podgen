@@ -5,6 +5,7 @@ from copy import deepcopy
 
 from podgen.writing.prompts.text import text as prompt_text
 
+from .compaction import active_input
 from .contracts import ProviderFault
 
 
@@ -61,7 +62,7 @@ def _text_block(piece):
 
 def messages_request(body):
     messages = []
-    for message in body["input"]:
+    for message in active_input(body["input"]):
         if message.get("type") == "anthropic_assistant":
             messages.append(dict(role="assistant", content=deepcopy(message["content"])))
             continue
@@ -110,6 +111,8 @@ def messages_request(body):
         thinking={"type": "adaptive"},
         output_config=dict(effort=body["reasoning"]["effort"]),
     )
+    if "context_management" in body:
+        result["context_management"] = body["context_management"]
     if "format" in body["text"]:  # spoken turns of a recording are plain text
         result["output_config"]["format"] = dict(
             type="json_schema", schema=_native_schema(body["text"]["format"]["schema"], output=True)
@@ -180,6 +183,13 @@ def normalize_message(message, request):
                     arguments=json.dumps(block["input"], ensure_ascii=False),
                 )
             )
+        elif kind == "compaction":
+            if (
+                not request.get("context_management")
+                or not isinstance(block.get("content"), str)
+                or not block["content"].strip()
+            ):
+                raise ValueError("invalid compaction block")
         elif kind not in ("text", "thinking", "redacted_thinking"):
             raise ValueError("unexpected content block")
     stop = message["stop_reason"]
@@ -193,13 +203,20 @@ def normalize_message(message, request):
     if stop == "refusal":
         parts = [dict(type="message", role="assistant", status="completed", content=[dict(type="refusal")])]
     usage = message["usage"]
-    cached = _usage_count(usage, "cache_read_input_tokens", optional=True)
-    written = _usage_count(usage, "cache_creation_input_tokens", optional=True)
+    # Top-level totals exclude the summary iteration. Count each billed
+    # iteration once, including its own cache reads and writes.
+    iterations = usage.get("iterations") or [usage]
+    if any(b["type"] == "compaction" for b in message["content"]) and not any(
+        row.get("type") == "compaction" for row in iterations
+    ):
+        raise ValueError("missing compaction usage")
+    cached = sum(_usage_count(row, "cache_read_input_tokens", optional=True) for row in iterations)
+    written = sum(_usage_count(row, "cache_creation_input_tokens", optional=True) for row in iterations)
     accounting = dict(
-        input_tokens=_usage_count(usage, "input_tokens") + cached + written,
-        output_tokens=_usage_count(usage, "output_tokens"),
+        input_tokens=sum(_usage_count(row, "input_tokens") for row in iterations) + cached + written,
+        output_tokens=sum(_usage_count(row, "output_tokens") for row in iterations),
     )
-    if "cache_read_input_tokens" in usage or "cache_creation_input_tokens" in usage:
+    if cached or written or "cache_read_input_tokens" in usage or "cache_creation_input_tokens" in usage:
         accounting["input_tokens_details"] = dict(cached_tokens=cached, cache_write_tokens=written)
     result = dict(
         id="resp_" + message["id"],

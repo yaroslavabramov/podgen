@@ -7,9 +7,10 @@ from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.repository import Repository
-from podgen.runtime.editorial.invocation.research import append_response, normal_request
+from podgen.runtime.editorial.invocation.research import normal_request
 from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.editorial.profiles import load_profile
+from podgen.runtime.models import compaction
 from podgen.runtime.models.tool_result_publication import prepare_result
 from podgen.runtime.requests.source_tool_contract import from_manifest
 from podgen.writing.research_materials.fact_navigation import enabled as navigation_enabled
@@ -49,7 +50,7 @@ def recover(repo, project, run_id, *, stage, invocation_id, call_id):
 
             result = source_result(result)
         conversation = deepcopy(evidence.request["input"])
-        append_response(conversation, evidence.response, profile.provider)
+        compaction.append(conversation, evidence.response, profile.provider)
         conversation.append(
             dict(type="function_call_output", call_id=call_id, output=encoded(result).decode())
         )

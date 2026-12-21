@@ -17,7 +17,7 @@ from tests.support.research_runtime import answer, invoke, research_setup
 from tests.support.source_tool_runtime import call, final
 
 
-def scenario(monkeypatch, *, structured, pause, checkpoint=False, prefix=4):
+def scenario(monkeypatch, *, structured, pause, compacted=False, prefix=4):
     journal, profile, limits, corpus = research_setup(monkeypatch)
     journal.root.update(invocation_id=UUID(int=101), run_id=UUID(int=102))
     journal.roots = {journal.root["invocation_id"]: journal.root}
@@ -78,19 +78,11 @@ def scenario(monkeypatch, *, structured, pause, checkpoint=False, prefix=4):
                 ),
                 call(1003),
             ]
-        elif body["tool_choice"] != "auto":
-            output = [
-                dict(
-                    type="function_call",
-                    status="completed",
-                    name="save_working_state",
-                    call_id="checkpoint",
-                    arguments=json.dumps(dict(state="Complete notes", resume_state="Finish", receipt_ids=[])),
-                )
-            ]
         else:
             output = [final()]
-        return answer(body, turn, output, input_tokens=113000 if checkpoint and turn == prefix else 100)
+        if compacted and turn == prefix:
+            output.insert(0, dict(type="compaction", encrypted_content="native-state"))
+        return answer(body, turn, output, input_tokens=113000 if compacted and turn == prefix else 100)
 
     with httpx2.Client(transport=httpx2.MockTransport(handler)) as client:
 
@@ -128,11 +120,11 @@ def scenario(monkeypatch, *, structured, pause, checkpoint=False, prefix=4):
 
 
 @pytest.mark.parametrize("structured", [False, True])
-@pytest.mark.parametrize("checkpoint", [False, True])
-def test_native_wire_after_pending_turn_matches_continuous(monkeypatch, structured, checkpoint):
-    continuous, reads, _ = scenario(monkeypatch, structured=structured, pause=False, checkpoint=checkpoint)
+@pytest.mark.parametrize("compacted", [False, True])
+def test_native_wire_after_pending_turn_matches_continuous(monkeypatch, structured, compacted):
+    continuous, reads, _ = scenario(monkeypatch, structured=structured, pause=False, compacted=compacted)
     restarted, restored_reads, operations = scenario(
-        monkeypatch, structured=structured, pause=True, checkpoint=checkpoint
+        monkeypatch, structured=structured, pause=True, compacted=compacted
     )
     assert restarted == continuous
     assert restored_reads == reads
@@ -142,117 +134,10 @@ def test_native_wire_after_pending_turn_matches_continuous(monkeypatch, structur
     else:
         assert [options["read_id"] for _, _, options in reads] == ["E1", "E2", "E3", "E4", "E5", "E7"]
     assert [int(body["metadata"]["podgen_source_turn"]) for body in restarted] == list(range(len(restarted)))
-    if checkpoint:
+    if compacted:
         assert restarted[5]["tools"] == restarted[4]["tools"]
-        assert restarted[5]["tool_choice"]["tools"] == [{"type": "function", "name": "save_working_state"}]
-
-
-@pytest.mark.parametrize("credit", [False, True])
-@pytest.mark.parametrize("exchange_size", [108000, 119000])
-def test_retained_checkpoint_and_credit_retry_keep_continuous_wire(monkeypatch, credit, exchange_size):
-    from podgen.runtime.editorial.invocation.research import ResearchContext
-    from tests.support.source_tool_recovery import retry_refused
-
-    class LocalCrash(BaseException):
-        pass
-
-    def run(crash):
-        journal, profile, limits, corpus = research_setup(monkeypatch)
-        journal.root.update(invocation_id=UUID(int=201), run_id=UUID(int=202))
-        journal.roots = {journal.root["invocation_id"]: journal.root}
-        profile.context_limit = 200000
-        from podgen.runtime.requests.source_tool_contract import bind
-
-        journal.root["stage"] = "fact-review"
-        journal.snapshot["stages"] = ["fact-review"]
-        body = bind(
-            journal.request(journal.root), "fact-review", profile, journal.snapshot["source_tool_contract"]
-        )
-        journal.root["request_record_id"] = journal.store_request(body)
-        sent = []
-        failed = False
-
-        monkeypatch.setattr(
-            "podgen.runtime.editorial.accounting.estimate_input",
-            lambda b: (
-                exchange_size if any(i.get("type") == "function_call_output" for i in b["input"]) else 100
-            ),
-        )
-
-        def handler(request):
-            nonlocal failed
-            body = json.loads(request.content)
-            sent.append(deepcopy(body))
-            turn = int(body["metadata"]["podgen_source_turn"])
-            if turn == 0:
-                output = [call(1)]
-            elif turn == 1:
-                included = any(i.get("type") == "function_call_output" for i in body["input"])
-                assert included == (exchange_size == 108000)
-                if included:
-                    assert body["max_output_tokens"] < profile.output_limit
-                assert body["tools"] == sent[0]["tools"]
-                assert body["tool_choice"]["mode"] == "required"
-                if credit and not failed:
-                    failed = True
-                    return httpx2.Response(429, json=dict(error=dict(code="credit_balance_exhausted")))
-                output = [
-                    dict(
-                        type="function_call",
-                        status="completed",
-                        name="save_working_state",
-                        call_id="checkpoint",
-                        arguments=json.dumps(
-                            dict(state="Exact notes", resume_state="Finish", receipt_ids=["E1"])
-                        ),
-                    )
-                ]
-            else:
-                assert body["tool_choice"] == "auto" and body["parallel_tool_calls"]
-                assert body["max_output_tokens"] == profile.output_limit
-                output = [final()]
-            return answer(body, turn, output)
-
-        original = ResearchContext.publish
-        raised = False
-
-        def publish(self, *args, **kwargs):
-            nonlocal raised
-            if crash and not raised:
-                raised = True
-                raise LocalCrash()
-            return original(self, *args, **kwargs)
-
-        with httpx2.Client(transport=httpx2.MockTransport(handler)) as client:
-
-            def provider(_):
-                return OpenAIProvider("local", http_client=client)
-
-            root = journal.root
-            if credit:
-                with pytest.raises(RunFailure, match="provider_http_429"):
-                    invoke(ModelGateway(journal, provider, source_corpus=corpus), root, profile, limits)
-                root = retry_refused(journal, root)
-            with monkeypatch.context() as patch:
-                import podgen.runtime.editorial.turns as model_turns
-
-                events = model_turns.events
-
-                def indexed_events(*args, **kwargs):
-                    assert kwargs.get("kinds") != {"source_tool_result"}, (
-                        "Retry reread the ancestor's full receipt bodies"
-                    )
-                    return events(*args, **kwargs)
-
-                patch.setattr(model_turns, "events", indexed_events)
-                patch.setattr(ResearchContext, "publish", publish)
-                if crash:
-                    with pytest.raises(LocalCrash):
-                        invoke(ModelGateway(journal, provider, source_corpus=corpus), root, profile, limits)
-                assert invoke(ModelGateway(journal, provider, source_corpus=corpus), root, profile, limits)
-        return sent
-
-    assert run(False) == run(True)
+        assert restarted[5]["input"][0] == dict(type="compaction", encrypted_content="native-state")
+        assert restarted[5]["tool_choice"] == "auto"
 
 
 @pytest.mark.parametrize("fault", [None, "owner", "access", "integrity"])

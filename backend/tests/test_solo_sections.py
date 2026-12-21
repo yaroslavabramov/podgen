@@ -53,16 +53,21 @@ def message(result):
     return item
 
 
-@pytest.mark.parametrize("checkpoint", [False, True])
-def test_one_draft_across_sections_and_restart(monkeypatch, solo, checkpoint):
+@pytest.mark.parametrize("compacted", [False, True])
+def test_one_draft_across_sections_and_restart(monkeypatch, solo, compacted):
     run, ids, speaker = solo
     sent, paragraphs = [], []
-    if checkpoint:
-        monkeypatch.setattr("podgen.runtime.models.research_window.needs_checkpoint", lambda *_: True)
 
     def handler(request):
         body = json.loads(request.content)
         turn = int(body["metadata"]["podgen_source_turn"])
+        if compacted and turn == 2:
+            assert body["input"][0]["type"] == "compaction"
+            assert all(i.get("role") != "user" for i in body["input"])
+            sent.append(ids[1])
+            rows = [dict(speaker=speaker, text=f"{ids[1]} — {n}.") for n in (1, 2)]
+            paragraphs.extend(rows)
+            return answer(body, turn, [message(dict(utterances=rows))])
         first = next(i for i in body["input"] if i.get("role") == "user")
         payload = request_payload(dict(body, input=[first]))
         scope = payload["current_section"]
@@ -73,16 +78,11 @@ def test_one_draft_across_sections_and_restart(monkeypatch, solo, checkpoint):
         assert scope["include_ending"] == (act == ids[-1])
         assert payload.get("previous_spoken_text", []) == [row["text"] for row in paragraphs]
         if turn == 1:
-            return answer(body, turn, [call(1)])
+            output = [call(1)]
+            if compacted:
+                output.insert(0, dict(type="compaction", encrypted_content="summary"))
+            return answer(body, turn, output)
         assert any(i.get("type") == "function_call_output" for i in body["input"]) == (turn == 2)
-        if checkpoint and turn == 2:
-            assert body["tool_choice"]["tools"] == [{"type": "function", "name": "save_working_state"}]
-            save = dict(
-                call(2),
-                name="save_working_state",
-                arguments=json.dumps(dict(state="Notes", resume_state="Finish", receipt_ids=[])),
-            )
-            return answer(body, turn, [save])
         rows = [dict(speaker=speaker, text=f"{act} — {n}.") for n in (1, 2)]
         paragraphs.extend(rows)
         return answer(body, turn, [message(dict(utterances=rows))])
@@ -92,7 +92,7 @@ def test_one_draft_across_sections_and_restart(monkeypatch, solo, checkpoint):
             pass
 
         def checkpoint(self):
-            if len(sent) == (3 if checkpoint else 1):
+            if len(sent) == (3 if compacted else 1):
                 raise Interrupted()
 
     with pytest.raises(Interrupted):
@@ -100,7 +100,7 @@ def test_one_draft_across_sections_and_restart(monkeypatch, solo, checkpoint):
     result = run(handler)
     assert json.loads(result) == dict(result=dict(utterances=paragraphs))
     assert run(handler) == result
-    assert sent == ["first"] + ["second"] * (3 if checkpoint else 2) + ["third"]
+    assert sent == ["first"] + ["second"] * 2 + ["third"]
 
 
 @pytest.mark.parametrize(

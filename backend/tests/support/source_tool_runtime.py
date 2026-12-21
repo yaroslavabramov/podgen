@@ -64,6 +64,11 @@ def setup(monkeypatch, provider="openai"):
         generation_parameters={"store": False},
         timeout_policy={},
     )
+    from podgen.runtime.requests.source_tool_contract import bind
+
+    journal.root["request_record_id"] = journal.store_request(
+        bind(body, journal.root["stage"], profile, contract)
+    )
     limits = SimpleNamespace(max_total_input_tokens=1000000, max_total_output_tokens=1000000)
     return journal, profile, limits, Corpus()
 

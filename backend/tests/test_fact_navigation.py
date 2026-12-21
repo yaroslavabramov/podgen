@@ -56,12 +56,11 @@ def search(proxy, index=0):
     )
 
 
-def test_exact_preview_and_different_quote_remain_distinct_after_checkpoint_and_retry(monkeypatch):
+def test_exact_preview_and_different_quote_remain_distinct_after_retry(monkeypatch):
     journal, corpus, history, proxy = setup(monkeypatch)
     first = search(proxy)
     assert first == corpus.result  # No bookkeeping in an ordinary first result.
     data = delivered(journal, history, proxy, first)
-    journal.event(journal.root, "source_context_segment", data=dict(next_turn=2, checkpoint_call_index=1))
     retry = dict(
         journal.root,
         invocation_id=uuid4(),
@@ -75,7 +74,7 @@ def test_exact_preview_and_different_quote_remain_distinct_after_checkpoint_and_
     corpus.result["hits"][0].update(preview="else", preview_start=14, preview_end=18)
     assert search(proxy)["hits"][0]["previous_result"] == dict(index=0, match="same_location_new_excerpt")
     # Technical identities never enter work-history results.
-    page = proxy.execute("read_work_history", dict(kind="tool_result", index=0, page=1), read_id="E3")
+    page = proxy.execute("read_work_history", dict(index=0, page=1), read_id="E3")
     hit = json.loads(page["text"])["result"]["hits"][0]
     assert hit == dict(source_id="S1", preview="text", ref="F1.1")
     assert "search_delivery_identity" not in page["text"]
@@ -101,7 +100,7 @@ def test_no_document_wide_or_cross_assessment_seen_claim(monkeypatch, change):
 def test_history_can_reopen_the_first_page_after_an_invalid_page(monkeypatch):
     journal, corpus, history, proxy = setup(monkeypatch, enabled=False)
     delivered(journal, history, proxy, search(proxy))
-    error = proxy.execute("read_work_history", dict(kind="tool_result", index=0, page=500), read_id="E3")
+    error = proxy.execute("read_work_history", dict(index=0, page=500), read_id="E3")
     assert error["error"] == "invalid_history_page"
     page = proxy.execute("read_work_history", error["retry"], read_id="E4")
     assert json.loads(page["text"])["result"]["hits"][0]["ref"] == "F1.1"
@@ -160,7 +159,7 @@ def test_unavailable_model_view_and_history_keep_technical_receipt_separate(monk
     )
     ref = journal.event(journal.root, "source_tool_result", data=data)
     history.appended(ref, "source_tool_result", data=data)
-    page = proxy.execute("read_work_history", dict(kind="tool_result", index=0, page=1), read_id="E1")
+    page = proxy.execute("read_work_history", dict(index=0, page=1), read_id="E1")
     assert json.loads(page["text"])["result"] == expected
     assert journal.read(ref)["data"]["result"] == full
     proxy.fact_navigation = False
@@ -190,29 +189,23 @@ def test_native_wire_keeps_repeat_pointer_but_no_identity_journal(monkeypatch):
         serialized = json.dumps(body["input"])
         assert "search_delivery_identity" not in serialized
         assert "passage_id" not in serialized and "preview_id" not in serialized
-        if turn in (0, 2):
+        if turn in (0, 1):
             output = dict(
                 type="function_call",
                 call_id=f"search{turn}",
                 name="search_sources",
                 arguments=json.dumps(dict(query="text", within=None)),
             )
-        elif turn == 1:
-            output = dict(
-                type="function_call",
-                call_id="save",
-                name="save_working_state",
-                arguments=json.dumps(
-                    dict(state="Full state preserved.", resume_state="Check the next claim.", receipt_ids=[])
-                ),
-            )
-        elif turn == 3:
+            if turn == 1:
+                return answer(body, turn, [dict(type="compaction", encrypted_content="state"), output])
+        elif turn == 2:
+            assert body["input"][0]["type"] == "compaction"
             assert "same_text" in serialized and "previous_result" in serialized
             output = dict(
                 type="function_call",
                 call_id="history",
                 name="read_work_history",
-                arguments=json.dumps(dict(kind="tool_result", index=0, page=1)),
+                arguments=json.dumps(dict(index=0, page=1)),
             )
         else:
             output = final()

@@ -7,7 +7,7 @@ from .contracts import ProviderFault
 KEY = "podgen_messages_tool_policy"
 VERSION = "locally-validated-navigation/1"
 # These read/discovery tools are validated against their full frozen JSON Schema
-# before execution. Acquisition and durable checkpoint tools remain strict.
+# before execution. Acquisition tools remain strict.
 NAVIGATION = frozenset(
     {
         *SEARCH_ACTIONS,

@@ -52,7 +52,7 @@ def test_opaque_items_travel_intact_and_reserve_spend_without_filling_context(mo
     journal, profile, limits, corpus = research_setup(monkeypatch)
     profile.context_limit = 200000
     if restricted_budget:
-        limits.max_total_input_tokens = 180000
+        limits.max_total_input_tokens = 140000
     opaque = dict(type="reasoning", id="rs_exact", summary=[], encrypted_content="a1b2" * 50000)
 
     def handler(request):
@@ -64,20 +64,8 @@ def test_opaque_items_travel_intact_and_reserve_spend_without_filling_context(mo
         if turn == 1:
             assert not restricted_budget
             assert opaque in body["input"] and "read_source" in tools
-            # This receipt still fits. The next tool result uses the last few tokens.
             return answer(body, turn, [call(2)], input_tokens=112430)
-        if turn == 2:
-            assert opaque in body["input"] and "read_source" in tools
-            assert body["tool_choice"]["tools"] == [{"type": "function", "name": "save_working_state"}]
-            save = dict(
-                type="function_call",
-                name="save_working_state",
-                status="completed",
-                call_id="checkpoint",
-                arguments=json.dumps(dict(state="Full notes", resume_state="Finish", receipt_ids=[])),
-            )
-            return answer(body, turn, [save])
-        assert turn == 3 and opaque not in body["input"] and "read_source" in tools
+        assert turn == 2 and opaque in body["input"] and "read_source" in tools
         return answer(body, turn, [final()])
 
     with httpx2.Client(transport=httpx2.MockTransport(handler)) as client:
@@ -93,84 +81,50 @@ def test_opaque_items_travel_intact_and_reserve_spend_without_filling_context(mo
         assert len(corpus.calls) == 2
 
 
-def test_full_window_rotates_full_transcript_and_compact_state_then_resumes(monkeypatch):
+def test_followup_uses_measured_input_instead_of_counting_encrypted_history_again(monkeypatch):
     journal, profile, limits, corpus = research_setup(monkeypatch)
+    profile.context_limit = 200000
+    limits.max_total_input_tokens = 195000
+    compacted = dict(type="compaction", id="cmp_saved", encrypted_content="a1b2" * 15000)
     sent = []
 
     def handler(request):
         body = json.loads(request.content)
-        sent.append(body)
-        turn = int(body["metadata"]["podgen_source_turn"])
+        turn = len(sent)
+        sent.append(turn)
         if turn == 0:
-            return answer(
-                body,
-                turn,
-                [
-                    dict(type="reasoning", id="rs_exact", summary=[], encrypted_content="opaque-exact"),
-                    call(1),
-                ],
-                input_tokens=20000,
-            )
+            return answer(body, turn, [compacted, call(1)], input_tokens=109309)
+        assert body["input"][0] == compacted
         if turn == 1:
-            assert body["tools"] == sent[0]["tools"]
-            assert body["tool_choice"]["mode"] == "required"
-            return answer(
-                body,
-                turn,
-                [
-                    dict(
-                        type="function_call",
-                        call_id="checkpoint_1",
-                        name="save_working_state",
-                        status="completed",
-                        arguments=json.dumps(
-                            dict(
-                                state="FULL NOTES " * 1000,
-                                resume_state="Continue checking the exact E1 passage.",
-                                receipt_ids=["E1"],
-                            )
-                        ),
-                    )
-                ],
-            )
-        assert "FULL NOTES" not in json.dumps(body["input"])
-        assert "Continue checking the exact E1 passage." in json.dumps(body["input"])
-        return answer(body, turn, [final()])
-
-    class Pause(Exception):
-        pass
-
-    def guard():
-        if any(event["event_kind"] == "source_context_segment" for event in journal.receipts):
-            raise Pause()
+            return answer(body, turn, [call(2)], input_tokens=32229)
+        return answer(body, turn, [final()], input_tokens=32330)
 
     with httpx2.Client(transport=httpx2.MockTransport(handler)) as client:
         gateway = ModelGateway(
             journal, lambda _: OpenAIProvider("local", http_client=client), source_corpus=corpus
         )
-        with pytest.raises(Pause):
-            invoke(gateway, journal.root, profile, limits, guard=guard)
-        assert len(sent) == 2 and len(corpus.calls) == 1
         assert invoke(gateway, journal.root, profile, limits) == '{"answer":"done"}'
-    assert len(sent) == 3 and len(corpus.calls) == 1
-    segment_event = next(
-        event for event in journal.receipts if event["event_kind"] == "source_context_segment"
-    )
-    archived = journal.records[segment_event["record_id"]]["data"]["history_blob"]
-    transcript = json.loads(journal.blobs[archived["sha256"]])
-    assert b"opaque-exact" in journal.last_response(journal.turns[0])
-    assert "opaque-exact" not in json.dumps(transcript)
-    assert "Full exact source passage" in json.dumps(transcript)
-    state = next(
-        journal.records[event["record_id"]]["data"]["arguments"]["state"]
-        for event in journal.receipts
-        if event["event_kind"] == "source_tool_result"
-        and journal.records[event["record_id"]]["data"]["name"] == "save_working_state"
-    )
-    assert state == "FULL NOTES " * 1000
+    assert sent == [0, 1, 2]
 
 
-def test_credit_retry_after_two_reads_preserves_exact_failed_request_and_receipts(monkeypatch):
+def test_missing_compaction_content_stops_before_next_paid_call(monkeypatch):
+    journal, profile, limits, corpus = research_setup(monkeypatch)
+
+    def handler(request):
+        body = json.loads(request.content)
+        return answer(body, 0, [dict(type="compaction", id="cmp_bad"), call(1)])
+
+    with httpx2.Client(transport=httpx2.MockTransport(handler)) as client:
+        gateway = ModelGateway(
+            journal, lambda _: OpenAIProvider("local", http_client=client), source_corpus=corpus
+        )
+        with pytest.raises(RunFailure, match="provider_invalid_compaction"):
+            invoke(gateway, journal.root, profile, limits)
+    assert not corpus.calls
+
+
+@pytest.mark.parametrize("compacted", [True, False])
+def test_credit_retry_after_two_reads_preserves_exact_failed_request_and_receipts(monkeypatch, compacted):
     journal, profile, limits, corpus = research_setup(monkeypatch)
     sent = []
     refused = False
@@ -183,6 +137,8 @@ def test_credit_retry_after_two_reads_preserves_exact_failed_request_and_receipt
         if turn == 2 and not refused:
             refused = True
             return httpx2.Response(429, json={"error": {"code": "credit_balance_exhausted"}})
+        if compacted and turn == 1:
+            return answer(body, len(sent), [dict(type="compaction", encrypted_content="opaque"), call(2)])
         return answer(body, len(sent), [call(turn + 1)] if turn < 3 else [final()])
 
     with httpx2.Client(transport=httpx2.MockTransport(handler)) as client:
@@ -197,6 +153,8 @@ def test_credit_retry_after_two_reads_preserves_exact_failed_request_and_receipt
         child = retry_refused(journal, parent)
         assert invoke(gateway, child, profile, limits, totals=paid) == '{"answer":"done"}'
     assert [int(body["metadata"]["podgen_source_turn"]) for body in sent] == [0, 1, 2, 2, 3]
+    if compacted:
+        assert sent[2]["input"][0]["type"] == "compaction"
     assert {k: v for k, v in sent[2].items() if k != "metadata"} == {
         k: v for k, v in sent[3].items() if k != "metadata"
     }

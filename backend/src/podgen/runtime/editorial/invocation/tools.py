@@ -50,7 +50,7 @@ def execute_tool(journal, root, corpus, contract, call, index, step, guard, hist
         arguments_hash=hashlib.sha256(call["arguments"].encode()).hexdigest(),
     )
     intents = history.for_call("source_tool_call", index)
-    durable_intent = call["name"] in ("request_source", "request_research", "save_working_state")
+    durable_intent = call["name"] in ("request_source", "request_research")
     if not intents and durable_intent:
         phase = journal.publication(root)
 

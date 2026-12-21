@@ -78,18 +78,18 @@ def test_search_then_read_after_restart_with_exact_private_receipts(monkeypatch)
             assert "needle" in page["passage"]["text"]
             receipt = page["passage"]["read_id"]
             batch = [
-                action(5, "save_working_state", state="Notes", resume_state="Reopen", receipt_ids=[receipt])
+                dict(type="compaction", encrypted_content="opaque"),
+                action(5, ref=receipt),
+                action(6, ref="E6"),
             ]
         elif turn == 3:
-            assert not results and receipt in json.dumps(body["input"])
-            batch = [action(6, ref=receipt), action(7, ref="E6")]
-        elif turn == 4:
+            assert body["input"][0]["type"] == "compaction"
             assert results[-1]["error"] == "unknown_read_reference"
             page = results[-2]
             assert page["passage"]["text"] == text[start : start + 9600]
             batch = [action(8, ref=page["previous"]), action(9, ref=page["next"])]
         else:
-            assert turn == 5
+            assert turn == 4
             current, previous, following = [row["passage"]["text"] for row in results if "passage" in row]
             assert previous + current + following == text[start - 9600 : start + 19200]
             batch = [final()]
@@ -99,7 +99,7 @@ def test_search_then_read_after_restart_with_exact_private_receipts(monkeypatch)
         pass
 
     def guard():
-        if any(e["event_kind"] == "source_context_segment" for e in journal.receipts):
+        if len(turns) == 3:
             raise Pause
 
     with httpx2.Client(transport=httpx2.MockTransport(handler)) as client:
@@ -113,14 +113,14 @@ def test_search_then_read_after_restart_with_exact_private_receipts(monkeypatch)
         with pytest.raises(Pause):
             run(guard=guard)
         assert run() == '{"answer":"done"}'
-    assert turns == list(range(6))
+    assert turns == list(range(5))
     assert corpus.calls == ["search_sources"] + ["read_source"] * 4
     readings = successful_read_passages(journal, journal.root)
     assert [(p["read_id"], p["start"], p["end"]) for p in readings] == [
         ("E4", start, start + 9600),
-        ("E6", start, start + 9600),
-        ("E8", start - 9600, start),
-        ("E9", start + 9600, start + 19200),
+        ("E5", start, start + 9600),
+        ("E7", start - 9600, start),
+        ("E8", start + 9600, start + 19200),
     ]
 
 

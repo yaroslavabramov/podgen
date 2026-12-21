@@ -1,7 +1,5 @@
 """Operational research tools; editorial decisions remain in the existing role schema."""
 
-from typing import Literal
-
 from pydantic import Field
 
 from podgen.writing.prompts.text import text as prompt_text
@@ -52,14 +50,7 @@ class AnchoredResearchRequest(ResearchRequest):
     )
 
 
-class WorkingState(Arguments):
-    state: str = Field(description=prompt_text("research-tools", "WorkingState.state"))
-    resume_state: str = Field(description=prompt_text("research-tools", "WorkingState.resume_state"))
-    receipt_ids: list[str]
-
-
 class HistoryRead(Arguments):
-    kind: Literal["tool_result", "conversation"]
     index: int = Field(ge=0)
     page: int = Field(ge=1, description=prompt_text("research-tools", "HistoryRead.page"))
 

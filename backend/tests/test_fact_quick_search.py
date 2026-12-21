@@ -94,8 +94,7 @@ def test_undeclared_native_search_is_rejected():
         parse_tool_calls(dict(output=[search()]))
 
 
-@pytest.mark.parametrize("extra_read", [False, True])
-def test_fact_checkpoint_reuses_the_previous_request_and_only_saves(monkeypatch, extra_read):
+def test_web_search_survives_repeated_provider_compaction(monkeypatch):
     journal, profile, limits, corpus = research_setup(monkeypatch)
     profile.context_limit = 200000
     journal.root["stage"] = "fact-review"
@@ -105,53 +104,30 @@ def test_fact_checkpoint_reuses_the_previous_request_and_only_saves(monkeypatch,
     journal.root["request_record_id"] = journal.store_request(body)
     sent = []
 
-    def estimate(body):
-        reads = sum(i.get("type") == "function_call_output" for i in body["input"])
-        # A full verdict still fits after the first read. The second leaves
-        # enough room for notes while keeping both passages in the request.
-        return (10000, 90000, 110000)[reads]
-
-    monkeypatch.setattr("podgen.runtime.editorial.accounting.estimate_input", estimate)
-
     def handler(request):
         value = json.loads(request.content)
         turn = len(sent)
         sent.append(value)
         assert value["tools"] == body["tools"]
-        if turn != 2:
-            assert value["tool_choice"] == "auto"
-            assert value["max_output_tokens"] == profile.output_limit
-        if turn < 2:
-            return answer(value, turn, [call(turn + 1)])
-        if turn == 2:
-            previous = sent[1]["input"]
-            assert value["input"][: len(previous)] == previous
-            assert value["input"][-2]["call_id"] == "call_2"
-            assert "prompt_cache_breakpoint" not in value["input"][-2]["output"][0]
-            assert 8192 <= value["max_output_tokens"] < 128000 - 110000
-            assert value["tool_choice"] == {
-                "type": "allowed_tools",
-                "mode": "required",
-                "tools": [{"type": "function", "name": "save_working_state"}],
-            }
-            save = dict(
-                call(4),
-                name="save_working_state",
-                arguments=json.dumps(dict(state="Notes", resume_state="Finish", receipt_ids=["E1", "E2"])),
-            )
-            return answer(value, turn, [call(3), save] if extra_read else [save])
         assert value["tool_choice"] == "auto" and value["parallel_tool_calls"]
-        return answer(value, turn, [final()])
+        assert value["context_management"] == [{"type": "compaction", "compact_threshold": 90000}]
+        if turn:
+            assert value["input"] == [summary(turn - 1), call(turn), value["input"][-1]]
+            assert value["input"][-1]["call_id"] == f"call_{turn}"
+        if turn == 2:
+            return answer(value, turn, [summary(turn), final()])
+        return answer(
+            value, turn, [dict(type="reasoning"), summary(turn), call(turn + 1)], input_tokens=109309
+        )
+
+    def summary(turn):
+        return dict(type="compaction", id=f"cmp_{turn}", encrypted_content=f"opaque{turn}")
 
     with httpx2.Client(transport=httpx2.MockTransport(handler)) as client:
         gateway = ModelGateway(
             journal, lambda _: OpenAIProvider("local", http_client=client), source_corpus=corpus
         )
-        if extra_read:
-            with pytest.raises(RunFailure, match="research_checkpoint_requires_one_state_call"):
-                invoke(gateway, journal.root, profile, limits)
-        else:
-            assert invoke(gateway, journal.root, profile, limits) == '{"answer":"done"}'
+        assert invoke(gateway, journal.root, profile, limits) == '{"answer":"done"}'
     assert len(corpus.calls) == 2
     reserved = [
         journal.records[row["record_id"]]["data"]["output_reserved"]
@@ -237,7 +213,7 @@ def test_search_window_rejects_oversized_request_before_generation(monkeypatch):
         gateway = ModelGateway(
             journal, lambda _: OpenAIProvider("local", http_client=client), source_corpus=corpus
         )
-        with pytest.raises(RunFailure, match="research_context_checkpoint_unavailable"):
+        with pytest.raises(RunFailure, match="context_capacity_exceeded"):
             invoke(gateway, journal.root, profile, limits)
     assert submitted == []
 
