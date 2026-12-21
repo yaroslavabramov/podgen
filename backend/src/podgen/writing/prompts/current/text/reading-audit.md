@@ -190,8 +190,8 @@ Decisions on actual passages and their contribution to the whole telling, includ
 Factual, causal, chronological or generalizing relations assessed by this check.
 {{endsection}}
 
-{{section verdict.checked}}
-Use supported for a claim established by the evidence or contradicted for an incompatible account. Cite at least one source.
+{{section verdict.cited}}
+Use supported when the evidence establishes the claim, contradicted when it rules it out, unsupported when inconclusive, or unchecked when work remains unfinished.
 {{endsection}}
 
 {{section verdict.unresolved}}

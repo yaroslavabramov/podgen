@@ -51,8 +51,10 @@ def test_search_then_read_after_restart_with_exact_private_receipts(monkeypatch)
     corpus.execute = execute
     search = action(1, "search_sources", query="needle", within="S1")
     turns = []
+    receipt = None
 
     def handler(request):
+        nonlocal receipt
         body = json.loads(request.content)
         turn = int(body["metadata"]["podgen_source_turn"])
         turns.append(turn)
@@ -68,16 +70,27 @@ def test_search_then_read_after_restart_with_exact_private_receipts(monkeypatch)
             assert [row["ref"] for row in group["aliases"]] == [group["ref"], hit["ref"]]
             assert results[1]["error"] == "unknown_read_reference"
             assert results[2]["error"] == "invalid_source_tool_arguments"
-            batch = [action(4, ref=hit["ref"])]
+            return answer(body, turn, [action(4, ref=hit["ref"])], input_tokens=20000)
         elif turn == 2:
             page = results[-1]
             assert set(page) == {"passage", "previous", "next"}
             assert set(page["passage"]) == {"source", "source_id", "read_id", "text"}
             assert "needle" in page["passage"]["text"]
-            batch = [action(5, ref=page["previous"]), action(6, ref=page["next"])]
+            receipt = page["passage"]["read_id"]
+            batch = [
+                action(5, "save_working_state", state="Notes", resume_state="Reopen", receipt_ids=[receipt])
+            ]
+        elif turn == 3:
+            assert not results and receipt in json.dumps(body["input"])
+            batch = [action(6, ref=receipt), action(7, ref="E6")]
+        elif turn == 4:
+            assert results[-1]["error"] == "unknown_read_reference"
+            page = results[-2]
+            assert page["passage"]["text"] == text[start : start + 9600]
+            batch = [action(8, ref=page["previous"]), action(9, ref=page["next"])]
         else:
-            assert turn == 3
-            current, previous, following = [row["passage"]["text"] for row in results[-3:]]
+            assert turn == 5
+            current, previous, following = [row["passage"]["text"] for row in results if "passage" in row]
             assert previous + current + following == text[start - 9600 : start + 19200]
             batch = [final()]
         return answer(body, turn, batch)
@@ -86,7 +99,7 @@ def test_search_then_read_after_restart_with_exact_private_receipts(monkeypatch)
         pass
 
     def guard():
-        if sum(e["event_kind"] == "source_tool_result" for e in journal.receipts) == 3:
+        if any(e["event_kind"] == "source_context_segment" for e in journal.receipts):
             raise Pause
 
     with httpx2.Client(transport=httpx2.MockTransport(handler)) as client:
@@ -100,13 +113,14 @@ def test_search_then_read_after_restart_with_exact_private_receipts(monkeypatch)
         with pytest.raises(Pause):
             run(guard=guard)
         assert run() == '{"answer":"done"}'
-    assert turns == [0, 1, 2, 3]
-    assert corpus.calls == ["search_sources", "read_source", "read_source", "read_source"]
+    assert turns == list(range(6))
+    assert corpus.calls == ["search_sources"] + ["read_source"] * 4
     readings = successful_read_passages(journal, journal.root)
     assert [(p["read_id"], p["start"], p["end"]) for p in readings] == [
         ("E4", start, start + 9600),
-        ("E5", start - 9600, start),
-        ("E6", start + 9600, start + 19200),
+        ("E6", start, start + 9600),
+        ("E8", start - 9600, start),
+        ("E9", start + 9600, start + 19200),
     ]
 
 
@@ -160,12 +174,20 @@ def test_supplemental_report_link_cannot_open_source_or_other_report(monkeypatch
             batch = [action(1, "read_research_result", ref="X2")]
         elif turn == 1:
             link = results[0]["next"]
-            batch = [action(2, ref=link), action(3, "read_research_result", ref=link)]
+            receipt = results[0]["material_passage"]["read_id"]
+            batch = [
+                action(2, ref=link),
+                action(3, "read_research_result", ref=link),
+                action(4, "read_material", ref=receipt, context=False),
+                action(5, "read_research_result", ref=receipt),
+            ]
         else:
             assert turn == 2
             assert results[1]["error"] == "unknown_read_reference"
             assert results[0]["material_passage"]["text"] + results[2]["material_passage"]["text"] == text
             assert "next" not in results[2]
+            assert results[3]["error"] == "unknown_read_reference"
+            assert results[4]["material_passage"]["text"] == results[0]["material_passage"]["text"]
             batch = [final()]
         return answer(body, turn, batch)
 

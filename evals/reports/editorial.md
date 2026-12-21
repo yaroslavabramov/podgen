@@ -1656,6 +1656,31 @@ passages, distinguishing missing support from contradiction, and checking
 the need for additional research before ordering it. Rechecks were outside
 this comparison.
 
+### Reopening passages and recording inconclusive checks, 21 December
+
+Replayed the first fact reviews from `ae9f277b` and `3547ac4a` through
+the writing service on the same frozen Louvre draft. The replay used
+their saved tool calls, search rankings and model answers with current
+production instructions and schemas. All nine rejected E references
+(one short, eight long) reopened the exact document and passage text
+after a checkpoint. Each reopening has its own receipt. Both archived
+reviews still validated. No new model calls, acquisitions or script edits.
+
+The structured form previously committed a response starting with
+`decision_id` to either support or contradiction. The other branch opened
+with `verdict`. The cited branch now allows all four verdicts. Using the
+crate and telegram claims from `3547ac4a`, first and repeat forms allowed
+`unsupported` with citations and rejected uncited support or contradiction.
+The original approvals and repair requirements remain in force.
+
+Both factual readings now ask whether a supported edit would preserve
+the passage before ordering extended research. Solo instructions grew
+from 1,022 to 1,051 words and from 1,223 to 1,252 on recheck. Full request
+comparisons showed only shared reader tool descriptions changed for
+planning and drafting. The listener request was unchanged. Whether live
+reviews classify inconclusive evidence better or order fewer investigations
+remains open.
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.

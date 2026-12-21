@@ -86,7 +86,7 @@ Separately authored compact continuation state, with exact pointers to full work
 {{endsection}}
 
 {{section ResearchRead.ref}}
-X report identifier or a next reference returned by read_research_result.
+X report identifier, next reference or R read_id from read_research_result in this task.
 {{endsection}}
 
 {{section HistoryRead.page}}
@@ -108,7 +108,7 @@ Exact offered material IDs locating the report sections relevant to this finding
 Exact read aliases supporting the finding and correction. Leave empty only if the supplied evidence suffices. R report-reading receipts are not source evidence.
 {{endsection}}
 {{section ReadMaterial.ref}}
-M identifier from research_contents or a next reference returned by read_material.
+M identifier from research_contents, next reference or R read_id from read_material in this task.
 {{endsection}}
 
 {{section ReadMaterial.context}}

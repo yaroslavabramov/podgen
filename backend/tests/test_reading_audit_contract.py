@@ -3,6 +3,7 @@
 from copy import deepcopy
 
 import pytest
+from jsonschema import Draft202012Validator
 from pydantic import ValidationError
 
 from podgen.domain.errors import ContractError
@@ -40,12 +41,28 @@ def test_review_form_explains_only_applicable_verdicts(suffix):
     assert "contradicted" not in reader_links
     fact = schema("fact-review" + suffix)
     assert "needs_change" not in fact["properties"]["finding_links"]["description"]
-    for name, other in (("ClaimCheck", "UnresolvedClaimCheck"), ("UnresolvedClaimCheck", "ClaimCheck")):
+    labels = {"supported", "contradicted", "unsupported", "unchecked"}
+    for name in ("ClaimCheck", "UnresolvedClaimCheck"):
         verdict = fact["$defs"][name]["properties"]["verdict"]
-        excluded = fact["$defs"][other]["properties"]["verdict"]["enum"]
         explained = verdict["description"].lower().split()
-        assert set(verdict["enum"]).issubset(explained)
-        assert set(excluded).isdisjoint(explained)
+        assert labels.intersection(explained) == set(verdict["enum"])
+
+
+@pytest.mark.parametrize("stage", ["fact-review", "fact-review-1"])
+def test_citing_a_passage_allows_an_inconclusive_verdict(stage):
+    form = schema(stage)
+    definitions = form["$defs"]
+    items = definitions["FactAudit"]["properties"]["claim_checks"]["items"]
+    check = report(fact=True)["audit"]["claim_checks"][0]
+    validator = Draft202012Validator({"$defs": definitions, **items})
+    # Structured output commits to a branch when the first field is emitted.
+    cited = definitions["ClaimCheck"]["properties"]
+    assert next(iter(cited)) == "decision_id"
+    assert "unsupported" in cited["verdict"]["enum"]
+    for verdict in ("supported", "contradicted", "unsupported", "unchecked"):
+        validator.validate(dict(check, verdict=verdict))
+        no_evidence = dict(check, verdict=verdict, source_refs=[])
+        assert validator.is_valid(no_evidence) == (verdict in ("unsupported", "unchecked"))
 
 
 @pytest.mark.parametrize("fact", [False, True])

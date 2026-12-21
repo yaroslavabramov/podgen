@@ -14,9 +14,11 @@ Check quotations against original wording. Allow scenic reconstruction consisten
 
 {{section evidence}}## Investigate the specific gap
 
-Start with delivered evidence. Before weakening a claim for lack of support or seeking new material, use `search_sources` and `read_source` to inspect relevant retained passages in context. Excerpts and access notes guide investigation. Document what you checked and what remains inaccessible. For unresolved questions use quick web lookup when offered. Read and bind the underlying passage before citing it. Reserve extended research for a specific unresolved question requiring deeper comparison. Supply exact quotes and utterance indices for the question. Preserve the claim and its attribution without strengthening it. Keep your hypothesis separate.
+Start with delivered evidence. Before weakening a claim for lack of support or seeking new material, use `search_sources` and `read_source` to inspect relevant retained passages in context. Document what you checked and what remains inaccessible. For unresolved questions use quick web lookup when offered. Read and bind the underlying passage before citing it.
 
-Compare each claim with the evidence at the scope actually asserted. For a contradiction, identify the conflict. If support is missing, say what you looked for and what remains unverified. Distinguish an inconclusive search from unfinished work. Cite inspected evidence in `source_refs` for each supported or contradicted claim. For a new document read, use the E identifier in `passage.read_id`.{{endsection}}{{include:fact-review.md#evidence}}
+Before calling `request_research`, ask whether cutting, narrowing or attributing the disputed detail preserves the point of the passage. If so, request that edit instead. Reserve extended research for an essential unresolved question requiring deeper comparison. Supply exact quotes and utterance indices. Preserve the claim and its attribution without strengthening it. Keep your hypothesis separate.
+
+Judge each assertion at its actual scope. Separate details or conclusions that need different verdicts. Use `contradicted` only when inspected evidence establishes an incompatible fact. State that fact. If the check leaves the claim open, use `unsupported` and explain what remains unverified, even when you can cite evidence for a narrower claim. Use `unchecked` for unfinished work. Cite inspected evidence in `source_refs`. For a new document read, use the E identifier in `passage.read_id`.{{endsection}}{{include:fact-review.md#evidence}}
 
 ## Record the first factual audit
 

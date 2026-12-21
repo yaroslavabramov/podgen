@@ -53,8 +53,8 @@ def require_evidence_schema(schema):
     from copy import deepcopy
 
     definitions = schema["$defs"]
-    verdict = definitions["ClaimCheck"]
-    unresolved = deepcopy(verdict)
+    cited = definitions["ClaimCheck"]
+    unresolved = deepcopy(cited)
     unresolved["title"] = "UnresolvedClaimCheck"
     # Distinct opening keys let a structured decoder select a branch immediately.
     fields = unresolved["properties"]
@@ -63,10 +63,10 @@ def require_evidence_schema(schema):
     )
     unresolved["properties"] = {"verdict": fields.pop("verdict"), **fields}
     unresolved["required"] = list(unresolved["properties"])
-    verdict["properties"]["verdict"].update(
-        enum=["supported", "contradicted"], description=prompt_text("reading-audit", "verdict.checked")
-    )
-    verdict["properties"]["source_refs"]["minItems"] = 1
+    # Starting with decision_id commits the decoder to citing evidence.
+    # A cited passage may still leave the claim unresolved.
+    cited["properties"]["verdict"]["description"] = prompt_text("reading-audit", "verdict.cited")
+    cited["properties"]["source_refs"]["minItems"] = 1
     definitions["UnresolvedClaimCheck"] = unresolved
     items = definitions["FactAudit"]["properties"]["claim_checks"]
     items["items"] = {"anyOf": [items["items"], {"$ref": "#/$defs/UnresolvedClaimCheck"}]}

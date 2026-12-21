@@ -98,6 +98,16 @@ def page_view(result, page_size):
     targets = {}
     identity = page.get("source_id") or page.get("material_id")
 
+    # A checkpoint may leave only the receipt. Bind it in the same turn-scoped
+    # link table as search hits so reopening still goes through the reader.
+    if "start" in page and "end" in page:
+        target = dict(id=identity, start=page["start"])
+        if result.get("next_start") is None:
+            target["end"] = page["end"]
+        elif "read_limit" in result:
+            target["end"] = result["read_limit"]
+        targets[page["read_id"]] = target
+
     def link(action, start, end=None):
         key = f"{page['read_id']}.{action}"
         view[action] = key

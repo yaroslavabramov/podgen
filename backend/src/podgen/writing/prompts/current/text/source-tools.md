@@ -3,7 +3,7 @@ Read original text. To locate a specific passage without a ref, use search_sourc
 {{endsection}}
 
 {{section Read.ref}}
-Copy a hit's ref or a supplied read_source reference. Use next or previous for adjoining text. An S identifier opens the beginning only.
+Copy a hit's ref or a supplied read_source reference. Reopen a passage with its E read_id from this task. Use next or previous for adjoining text. An S identifier opens the beginning only.
 {{endsection}}
 
 {{section search}}
