@@ -1541,6 +1541,35 @@ without other changes. No prompt overrides, new model calls, manual
 prose edits, saved combined episode or audio. Whether the writer
 independently develops useful material remains open.
 
+### Live first solo revision of the Louvre script, 21 December
+
+Run `afe5ed84` at `bebd2036` reused the 4,133-word draft from `ae9f277b`,
+the saved nine reader tasks from `cb1ea978`, five fact tasks and the same
+source packet as `bfe1d9da`. Verified the outgoing request against the
+preview and control. Only the first solo instructions, edit permissions
+and replacement ID pattern changed. No prompt overrides or manual edits.
+
+The author removed both recaps and the Napoleon digression. Four changes
+added 261 words net, offsetting a net loss of 200 elsewhere. The result
+was 4,194 words (+61) against 3,920 (−213) in the control. Replaying
+the edits against the previous permissions rejected the door handle
+and exit (+85), visitors at the empty wall (+34) and trial testimony
+(+72) at those locations. Geri's reward and lawsuit (+70) already fit.
+The writer used the new permissions. This comparison cannot separate
+their effect from that of the instructions.
+
+The writer searched the local archive and read S74. The inspection
+paragraph stayed unchanged. The new material was already in the supplied
+passages. Three live author calls cost $0.730122 against $0.566326 in
+the control. The reader response was replayed. No new review or audio.
+
+Keep this first revision for verification. The exit paragraph repeats
+that the route is clear. The reward revives a conflict flagged in a
+later check of `ae9f277b`. S3 gives Geri 25,000 francs and the Legion of
+Honour. The Florence archive (S75) gives him 25,000 lire and a public
+instruction decoration. That later finding was outside the 14 tasks.
+The new script has not passed a second reading.
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.
