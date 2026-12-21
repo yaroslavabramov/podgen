@@ -305,9 +305,12 @@ def _prepare(phase, profile, manifest, request, estimated_input):
     provider_contracts.validate(manifest, stage, profile)
     reader_transport.validate(body, manifest, row.get("stage"), profile, role=row["operation_kind"] == "role")
     size = estimated_input if estimated_input is not None else accounting.input_size(body)
-    if size.window + profile.output_limit > context_limit(body, profile):
+    output = body.get("max_output_tokens", profile.output_limit)
+    if type(output) is not int or not 0 < output <= profile.output_limit:
+        raise ContractError("invalid_output_limit")
+    if size.window + output > context_limit(body, profile):
         raise ContractError("context_capacity_exceeded")
-    return size.reservation, stage
+    return size.reservation, stage, output
 
 
 def _reserve(gateway, body, manifest, stage, limits, totals, size, output):
@@ -330,8 +333,8 @@ def submit(gateway, phase, profile, request, manifest, *, limits, totals, guard,
     row, body = phase.invocation, request[0]
     size = None
     try:
-        size, stage = _prepare(phase, profile, manifest, request, estimated_input)
-        cost, remaining = _reserve(gateway, body, manifest, stage, limits, totals, size, profile.output_limit)
+        size, stage, output = _prepare(phase, profile, manifest, request, estimated_input)
+        cost, remaining = _reserve(gateway, body, manifest, stage, limits, totals, size, output)
         provider = gateway.provider_factory(profile)
     except AccessDenied:
         raise
@@ -349,7 +352,7 @@ def submit(gateway, phase, profile, request, manifest, *, limits, totals, guard,
     identity = str(row["invocation_id"])
     try:
         with publishing("model_submit", identity, checkpoint=True):
-            accounting.submit(dispatch, row, profile.output_limit, cost, size)
+            accounting.submit(dispatch, row, output, cost, size)
             sent = dispatch.commit(guard=guard)
     except RunFailure as error:
         if error.code != "run_cost_budget_exceeded":

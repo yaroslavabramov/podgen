@@ -1749,6 +1749,37 @@ The earlier save changes subsequent model decisions. Measure cache reads,
 total rotations and end-to-end cost on the next ordinary run. The offline
 comparison cannot establish savings.
 
+### Sizing fact-check notes separately from the verdict, 21 December
+
+At `ec44fb6f`, two full output allowances triggered a save above 78,848
+estimated input tokens. Nine saved Terra fact-check notes (eight forced,
+one voluntary) used 3,225–4,708 output tokens. Across the ordinary calls
+leading up to those eight forced saves, the largest observed underestimate
+of input was 7,322 tokens.
+
+For fact checks with web search, keep 8,192 tokens for estimation error.
+The ordinary 24,576-token verdict fits through 95,232 estimated input
+tokens. On a save, use the room left after measuring the assembled
+request, up to the profile limit. If fewer than 8,192 tokens remain for
+notes, defer the latest exchange to history. These margins are empirical.
+
+Rebuilt the first forced save for each of seven Louvre readings and one
+15 December dialogue reading from their saved requests. Used the product
+window calculation and SDK with a local transport. No new model answers,
+acquisition, prompt edits or manual changes to any script. In all eight,
+the save moved one or two calls later and preserved the preceding prefix.
+The seven Louvre requests included the latest exchange. The dialogue
+deferred one exchange, whose complete contents were recoverable on retry.
+
+| Louvre first reading | Save turn before → after | Estimated input | Output limit for notes |
+| --- | ---: | ---: | ---: |
+| `3547ac4a` | 4 → 5 | 110,641 | 9,167 |
+| `ae9f277b` | 5 → 6 | 106,412 | 13,396 |
+| `4938606a` | 4 → 6 | 101,091 | 18,717 |
+
+The next ordinary call gets the full verdict allowance, including after
+a retry. Actual cache reuse, total saves and cost still need live receipts.
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.

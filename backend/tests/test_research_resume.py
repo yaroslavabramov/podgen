@@ -148,7 +148,8 @@ def test_native_wire_after_pending_turn_matches_continuous(monkeypatch, structur
 
 
 @pytest.mark.parametrize("credit", [False, True])
-def test_retained_short_checkpoint_and_credit_retry_keep_continuous_wire(monkeypatch, credit):
+@pytest.mark.parametrize("exchange_size", [108000, 119000])
+def test_retained_checkpoint_and_credit_retry_keep_continuous_wire(monkeypatch, credit, exchange_size):
     from podgen.runtime.editorial.invocation.research import ResearchContext
     from tests.support.source_tool_recovery import retry_refused
 
@@ -173,7 +174,9 @@ def test_retained_short_checkpoint_and_credit_retry_keep_continuous_wire(monkeyp
 
         monkeypatch.setattr(
             "podgen.runtime.editorial.accounting.estimate_input",
-            lambda b: 190000 if any(i.get("type") == "function_call_output" for i in b["input"]) else 100,
+            lambda b: (
+                exchange_size if any(i.get("type") == "function_call_output" for i in b["input"]) else 100
+            ),
         )
 
         def handler(request):
@@ -184,7 +187,10 @@ def test_retained_short_checkpoint_and_credit_retry_keep_continuous_wire(monkeyp
             if turn == 0:
                 output = [call(1)]
             elif turn == 1:
-                assert not any(i.get("type") == "function_call_output" for i in body["input"])
+                included = any(i.get("type") == "function_call_output" for i in body["input"])
+                assert included == (exchange_size == 108000)
+                if included:
+                    assert body["max_output_tokens"] < profile.output_limit
                 assert body["tools"] == sent[0]["tools"]
                 assert body["tool_choice"]["mode"] == "required"
                 if credit and not failed:
@@ -203,6 +209,7 @@ def test_retained_short_checkpoint_and_credit_retry_keep_continuous_wire(monkeyp
                 ]
             else:
                 assert body["tool_choice"] == "auto" and body["parallel_tool_calls"]
+                assert body["max_output_tokens"] == profile.output_limit
                 output = [final()]
             return answer(body, turn, output)
 

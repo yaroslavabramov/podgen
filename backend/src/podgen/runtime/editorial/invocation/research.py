@@ -64,48 +64,39 @@ class ResearchContext:
         checkpoint = index > segment_start and research_window.needs_checkpoint(
             body, self.profile, size.window, policy
         )
-        result = body
+        if not checkpoint and size.window + self.profile.output_limit <= context_limit(body, self.profile):
+            return body, False, size
+
+        def save(*, defer_latest=False):
+            result = research_window.checkpoint_request(
+                body,
+                provider=self.profile.provider,
+                instructions=self.runtime_texts,
+                prior_input_items=prior_input_items,
+                defer_latest=defer_latest,
+            )
+            estimate = accounting.input_size(result)
+            if not research_window.fit_checkpoint(result, self.profile, estimate.window):
+                return None
+            if defer_latest:
+                research_window.preserve_deferred(self, index, result, body["input"][prior_input_items:])
+            return result, True, estimate
+
         if checkpoint:
-            result = research_window.checkpoint_request(
-                body,
-                provider=self.profile.provider,
-                instructions=self.runtime_texts,
-                prior_input_items=prior_input_items,
-            )
-            size = accounting.input_size(result)
-        required = size.window + self.profile.output_limit
-        if (
-            required > context_limit(result, self.profile)
-            and checkpoint
-            and policy == research_window.MEASURED
-            and prior_input_items is not None
-        ):
-            # An unexpectedly large result arrived after the previous request fit.
-            # Its full exchange stays in the archived segment and remains readable.
-            result = research_window.checkpoint_request(
-                body,
-                provider=self.profile.provider,
-                instructions=self.runtime_texts,
-                prior_input_items=prior_input_items,
-                defer_latest=True,
-            )
-            research_window.preserve_deferred(self, index, result, body["input"][prior_input_items:])
-            size = accounting.input_size(result)
-            required = size.window + self.profile.output_limit
-        if required > context_limit(result, self.profile):
-            phase = self.publication()
-            phase.event(
-                "source_context_unfinished",
-                data=dict(turn_index=index, reason="checkpoint_does_not_fit_model_window"),
-                history=self.history,
-            )
-            phase.commit()
-            raise RunFailure(
-                "research_context_checkpoint_unavailable",
-                run_id=self.root["run_id"],
-                invocation_id=self.root["invocation_id"],
-            )
-        return result, checkpoint, size
+            request = save()
+            if request is None and policy == research_window.MEASURED and prior_input_items is not None:
+                request = save(defer_latest=True)
+            if request is not None:
+                return request
+
+        self.event(
+            "source_context_unfinished", dict(turn_index=index, reason="checkpoint_does_not_fit_model_window")
+        )
+        raise RunFailure(
+            "research_context_checkpoint_unavailable",
+            run_id=self.root["run_id"],
+            invocation_id=self.root["invocation_id"],
+        )
 
     def publish(self, conversation, call_index, turn_index):
         saved = self.history.for_call("source_tool_result", call_index)[0]
@@ -540,6 +531,8 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
             checkpoint_requested = research_window.is_checkpoint(body)
         else:
             body = normal_request(original, conversation, root, index, contract, profile.provider)
+            # A retry's original may be a save with a smaller output budget.
+            body["max_output_tokens"] = profile.output_limit
             full_input = body["input"]
             body, checkpoint_requested, estimate = context.request(
                 body, index, segment_start, policy=policy, prior_input_items=prior_input_items

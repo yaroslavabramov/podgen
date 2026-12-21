@@ -99,10 +99,10 @@ def continuation_response(response, failed):
     return dict(response, output=[dict(role="developer", content=notice), *output])
 
 
+def has_web_search(body):
+    return any(t.get("type") == "web_search" for t in body.get("tools", []))
+
+
 def context_limit(body, profile):
     # Responses hosted web search has its own 128k window, even for larger models.
-    return (
-        min(profile.context_limit, 128000)
-        if any(t.get("type") == "web_search" for t in body.get("tools", []))
-        else profile.context_limit
-    )
+    return min(profile.context_limit, 128000) if has_web_search(body) else profile.context_limit

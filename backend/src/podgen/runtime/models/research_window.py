@@ -9,12 +9,18 @@ from podgen.domain.contracts.common import BlobRef
 from podgen.domain.errors import Conflict, ContractError
 
 from .research_cache_layout import mark_turn
-from .web_search import context_limit
+from .web_search import context_limit, has_web_search
 
 FACT_KEY = "fact_context_policy"
 MEASURED = "measured-fact-window/1"
 SAVE = "save_working_state"
 SAVE_ONLY = dict(type="allowed_tools", mode="required", tools=[dict(type="function", name=SAVE)])
+
+# Local input estimates missed up to 7,322 tokens on archived web turns.
+# Saves used up to 4,708 output tokens. Give them all available space, but
+# defer an oversized exchange rather than squeezing notes below this floor.
+WEB_INPUT_MARGIN = 8192
+MIN_SAVE_OUTPUT = 8192
 
 
 @dataclass(frozen=True)
@@ -37,14 +43,28 @@ def needs_checkpoint(body, profile, measured_input, policy):
     window = context_limit(body, profile)
     output = profile.output_limit
     if policy == MEASURED:
-        # Both the working answer and the following save use the same tool
-        # window. An oversized exchange can still be deferred on arrival.
+        if has_web_search(body):
+            # A final verdict needs no subsequent save. If tools are called,
+            # size the save from the actual results on the next turn.
+            return measured_input + output + WEB_INPUT_MARGIN > window
         return measured_input + 2 * output > window
     return measured_input + 2 * output + 4 * 9600 >= window
 
 
 def is_checkpoint(body):
     return body.get("tool_choice") == SAVE_ONLY or [t.get("name") for t in body["tools"]] == [SAVE]
+
+
+def fit_checkpoint(body, profile, input_tokens):
+    """Set the output limit on the new save request before it is journaled."""
+    available = context_limit(body, profile) - input_tokens
+    if not has_web_search(body):
+        return available >= profile.output_limit
+    available -= WEB_INPUT_MARGIN
+    if available < min(profile.output_limit, MIN_SAVE_OUTPUT):
+        return False
+    body["max_output_tokens"] = min(profile.output_limit, available)
+    return True
 
 
 def checkpoint_request(body, *, provider, instructions, prior_input_items=None, defer_latest=False):

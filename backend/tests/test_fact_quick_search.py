@@ -106,9 +106,10 @@ def test_fact_checkpoint_reuses_the_previous_request_and_only_saves(monkeypatch,
     sent = []
 
     def estimate(body):
-        # The latest exchange still fits, but one more full answer plus a save would not.
         reads = sum(i.get("type") == "function_call_output" for i in body["input"])
-        return 90000 if reads >= 2 else 10000
+        # A full verdict still fits after the first read. The second leaves
+        # enough room for notes while keeping both passages in the request.
+        return (10000, 90000, 110000)[reads]
 
     monkeypatch.setattr("podgen.runtime.editorial.accounting.estimate_input", estimate)
 
@@ -117,6 +118,9 @@ def test_fact_checkpoint_reuses_the_previous_request_and_only_saves(monkeypatch,
         turn = len(sent)
         sent.append(value)
         assert value["tools"] == body["tools"]
+        if turn != 2:
+            assert value["tool_choice"] == "auto"
+            assert value["max_output_tokens"] == profile.output_limit
         if turn < 2:
             return answer(value, turn, [call(turn + 1)])
         if turn == 2:
@@ -124,6 +128,7 @@ def test_fact_checkpoint_reuses_the_previous_request_and_only_saves(monkeypatch,
             assert value["input"][: len(previous)] == previous
             assert value["input"][-2]["call_id"] == "call_2"
             assert "prompt_cache_breakpoint" not in value["input"][-2]["output"][0]
+            assert 8192 <= value["max_output_tokens"] < 128000 - 110000
             assert value["tool_choice"] == {
                 "type": "allowed_tools",
                 "mode": "required",
@@ -148,6 +153,12 @@ def test_fact_checkpoint_reuses_the_previous_request_and_only_saves(monkeypatch,
         else:
             assert invoke(gateway, journal.root, profile, limits) == '{"answer":"done"}'
     assert len(corpus.calls) == 2
+    reserved = [
+        journal.records[row["record_id"]]["data"]["output_reserved"]
+        for row in journal.receipts
+        if row["event_kind"] == "submit_intent"
+    ]
+    assert reserved == [request["max_output_tokens"] for request in sent]
 
 
 def test_both_research_paths_keep_exact_words_and_original_neighbors():
