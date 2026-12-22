@@ -1900,9 +1900,31 @@ rules for missing facts.
 Compared complete Messages requests against `779b146e` with the 15 December
 plan, selected research, saved cast and replies. Both sides used the current
 clock and omitted the retired shared welcome. Only the system instruction
-changed on 69 teller turns. All 68 listening turns matched. No new model
-calls or script edits. This checks delivery only. The effect on speech
-remains untested.
+changed on 69 teller turns. All 68 listening turns matched. This offline
+check covered delivery only.
+
+Then sampled one reply per version (`779b146e`, `3bb2edf9`) at four
+independent pauses from the 12 December restored Pisa recording (rows 27
+and 35, zero-based) and the 15 December cross-cultural recording (draft
+requests 31 and 37). Reused the plans, selected research and preceding
+conversation with current defaults and no shared welcome. The eight
+Claude Opus 5.5 calls cost $0.745547. Both versions used a test output
+limit of 2,304 tokens instead of 24,576. All completed within 1,235.
+Only the system text differed within each pair. No manual edits, new
+listener turns, review or audio.
+
+Read all replies with labels hidden, prioritizing the first paragraph
+before the listener can interrupt. Preferred 435 words on Pisa 27 (the
+trial failure explained the risk immediately) and Rome 37 (a clear link
+from the listener's remark to Catullus). Slight preference on Rome 31,
+where both still repeated the listener's insight before reaching Martial
+in paragraph two. Both failed on Pisa 35. The plan called for 41 holes
+and two measures of the result. Both also pulled the exact start day and
+120 litres per day from the report and used the same awkward word order
+for 44 cm. Keep the restored guidance for now. All three preferences
+were for the first displayed option despite randomized labels. One sample
+per prompt per pause cannot establish a reliable improvement or predict
+the edited episode.
 
 ### Cutting incidental detail, 19 December
 
