@@ -149,6 +149,10 @@ On 19 December we compared the [episode compiler](../../backend/src/podgen/web/c
 
 The audition and episode preparation paths share the show configuration. Checks covered stable speaker identities across renames, role swaps, old show revisions and the distinction between trial and episode contexts. The installation returned two locale-specific voices alongside 30 studio voices. Catalog availability varies by installation. Selecting a voice provides a duration estimate. Calibration and listening require a recording.
 
+New two-host shows now default to the characters from [Pisa and the 15 December recording](editorial.md#which-recording-used-which-settings). The calm storyteller takes dry pleasure in details. The quick, skeptical journalist teases a longtime colleague. The descriptions omit fixed names, gender, topic and language so they survive renaming and role changes. Saved casts keep their own text. Switching from the solo default to two hosts applies the dialogue defaults.
+
+Compared the old and restored defaults offline on the 15 December plan, research extracts and 137 archived replies, using the current recording prompts without the retired welcome. All 69 teller and 68 listener requests differed only in character and relationship text, including the teller's assignment fields. No script edits or new generation. The replay checks delivery, not how frequently the listener speaks.
+
 ## Listening
 
 On 15 December the listening copy used ten parts and removed 18 written stage directions before synthesis. Recognition covered all 138 turns. At turn 109 a host sounded like the other host despite a perfect word match. A listener identified it. Only that turn was recorded again and both joins were checked. The MP3 had eight chapter markers. Some pronunciations remained unclear.

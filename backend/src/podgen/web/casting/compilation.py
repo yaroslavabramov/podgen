@@ -8,23 +8,17 @@ from podgen.writing.hosts import ShowHosts
 from podgen.writing.prompts.text import text as prompt_text
 
 from .contracts import CastInput
+from .presets import MANNERS, RELATIONSHIPS
 
 KNOWLEDGE = prompt_text("cast", "listener.knowledge")
-
-
-def _neutral_relationship():
-    from .presets import RELATIONSHIPS
-
-    return next(item for item in RELATIONSHIPS if item["id"] == "colleagues")
+MANNER_TEXT = {item["id"]: item["description"] for item in MANNERS}
+RELATIONSHIP_TEXT = {item["id"]: item["description"] for item in RELATIONSHIPS}
+DIALOGUE_MANNERS = {"teller": "dry", "listener": "journalist"}
 
 
 def default_cast(preset):
-    from .presets import MANNERS
-
-    manners = {item["id"]: item["description"] for item in MANNERS}
     hosts = preset.config.hosts
     if hosts:
-        relation = _neutral_relationship()
         return CastInput(
             hosts=[
                 dict(
@@ -32,13 +26,13 @@ def default_cast(preset):
                     name=h.display_name,
                     voice_id=h.voice_id,
                     role=h.role,
-                    manner=manners["thoughtful" if h.role == "teller" else "curious"],
-                    manner_preset="thoughtful" if h.role == "teller" else "curious",
+                    manner=MANNER_TEXT[DIALOGUE_MANNERS[h.role]],
+                    manner_preset=DIALOGUE_MANNERS[h.role],
                 )
                 for i, h in enumerate(hosts.hosts)
             ],
-            relationship=relation["description"],
-            relationship_preset=relation["id"],
+            relationship=RELATIONSHIP_TEXT["longtime_colleagues"],
+            relationship_preset="longtime_colleagues",
         )
     return CastInput(
         hosts=[
@@ -47,7 +41,7 @@ def default_cast(preset):
                 name=preset.config.speaker_label,
                 voice_id=preset.config.settings.audio_profile.synthesis.voice_id,
                 role="teller",
-                manner=manners["thoughtful"],
+                manner=MANNER_TEXT["thoughtful"],
                 manner_preset="thoughtful",
             )
         ],
@@ -69,17 +63,11 @@ def require_format(preset, cast):
 def clean_suggestions(value):
     """Canonical show fields do not depend on the current catalogue."""
     # An edited suggestion is custom; never preserve a misleading preset badge.
-    from .presets import MANNERS, RELATIONSHIPS
-
     cast = value.model_copy(deep=True)
     for host in cast.hosts:
-        if host.manner_preset and host.manner != next(
-            p["description"] for p in MANNERS if p["id"] == host.manner_preset
-        ):
+        if host.manner_preset and host.manner != MANNER_TEXT[host.manner_preset]:
             host.manner_preset = None
-    if cast.relationship_preset and cast.relationship != next(
-        p["description"] for p in RELATIONSHIPS if p["id"] == cast.relationship_preset
-    ):
+    if cast.relationship_preset and cast.relationship != RELATIONSHIP_TEXT[cast.relationship_preset]:
         cast.relationship_preset = None
     return cast
 
@@ -149,7 +137,7 @@ def _select_storyteller(hosts, identity, *, inherited):
         return
     if inherited:
         # The provisioned situation can name the original teller explicitly.
-        hosts["situation"] = _neutral_relationship()["description"]
+        hosts["situation"] = RELATIONSHIP_TEXT["colleagues"]
     for key, host in pair.items():
         host["role"] = "teller" if key == identity else "listener"
         host["knowledge_boundary"] = None if key == identity else KNOWLEDGE

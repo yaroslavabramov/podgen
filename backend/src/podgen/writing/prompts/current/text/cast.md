@@ -30,6 +30,18 @@ Notices absurdities, speaks directly, and has a dry sense of humor.
 Pays attention to people, their decisions and feelings; speaks with warmth and interest.
 {{endsection}}
 
+{{section manner.dry}}
+Enjoys how things were actually done and tells it calmly, with dry pleasure in the detail. Fond of the other host and unfazed by their teasing.
+{{endsection}}
+
+{{section manner.journalist}}
+A journalist, quick, direct and hard to impress. Teases the other host the way old colleagues do.
+{{endsection}}
+
+{{section relationship.longtime_colleagues}}
+The hosts have made the show together for several years. They sound like two colleagues who enjoy each other's company.
+{{endsection}}
+
 {{section relationship.friends}}
 The hosts have known each other for years, talk comfortably, and can tease each other.
 {{endsection}}

@@ -4,6 +4,16 @@ from podgen.writing.prompts.text import text as prompt_text
 
 MANNERS = [
     dict(
+        id="dry",
+        name="Calm with dry humor",
+        description=prompt_text("cast", "manner.dry"),
+    ),
+    dict(
+        id="journalist",
+        name="Quick, direct journalist",
+        description=prompt_text("cast", "manner.journalist"),
+    ),
+    dict(
         id="thoughtful",
         name="Calm and thoughtful",
         description=prompt_text("cast", "manner.thoughtful"),
@@ -26,6 +36,11 @@ MANNERS = [
 ]
 RELATIONSHIPS = [
     dict(
+        id="longtime_colleagues",
+        name="Longtime colleagues",
+        description=prompt_text("cast", "relationship.longtime_colleagues"),
+    ),
+    dict(
         id="friends",
         name="Old friends",
         description=prompt_text("cast", "relationship.friends"),
@@ -41,4 +56,4 @@ RELATIONSHIPS = [
         description=prompt_text("cast", "relationship.guest"),
     ),
 ]
-VERSION = "casting-suggestions/2"
+VERSION = "casting-suggestions/3"

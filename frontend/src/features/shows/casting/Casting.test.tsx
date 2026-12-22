@@ -14,8 +14,8 @@ const cast: ShowCast = {
       name: 'Pavel',
       voice_id: 'voice-a',
       role: 'teller',
-      manner: 'Calm',
-      manner_preset: null,
+      manner: 'Dry humor',
+      manner_preset: 'dry',
     },
     {
       id: 'host-2',
@@ -109,7 +109,10 @@ beforeEach(() => {
               ...preset,
               id: 'solo',
               format: 'solo',
-              default_cast: { ...cast, hosts: [cast.hosts[0]] },
+              default_cast: {
+                ...cast,
+                hosts: [{ ...cast.hosts[0], manner: 'Calm', manner_preset: 'thoughtful' }],
+              },
             },
             {
               ...preset,
@@ -145,7 +148,11 @@ beforeEach(() => {
       if (path === '/api/casting')
         return Response.json({
           version: 'suggestions/1',
-          manners: [{ id: 'warm', name: 'Warm', description: 'Friendly and attentive.' }],
+          manners: [
+            { id: 'warm', name: 'Warm', description: 'Friendly and attentive.' },
+            { id: 'dry', name: 'Dry', description: 'Dry humor' },
+            { id: 'thoughtful', name: 'Thoughtful', description: 'Calm' },
+          ],
           relationships: [
             { id: 'colleagues', name: 'Colleagues', description: 'Professional colleagues.' },
           ],
@@ -306,6 +313,27 @@ it('retries a failed settings read without submitting the show form', async () =
   expect(await screen.findByRole('textbox', { name: 'Host 1 name' })).toBeTruthy();
   expect(show.revision).toBe(1);
   expect(screen.queryByText('Saved show')).toBeNull();
+});
+
+it('uses the dialogue personality when adding a second host to a default solo show', async () => {
+  const user = userEvent.setup();
+  show.preset_id = 'solo';
+  show.cast = {
+    ...cast,
+    hosts: [{ ...cast.hosts[0], name: 'Lee', manner: 'Calm', manner_preset: 'thoughtful' }],
+  };
+  boot();
+  await user.click(await screen.findByRole('button', { name: 'Two hosts' }));
+  expect(await screen.findByRole('textbox', { name: 'Host 1 name' })).toHaveProperty(
+    'value',
+    'Lee',
+  );
+  expect(screen.getByRole('textbox', { name: 'Host 1 manner' })).toHaveProperty(
+    'value',
+    'Dry humor',
+  );
+  await user.click(screen.getByRole('button', { name: 'One host' }));
+  expect(screen.getByRole('textbox', { name: 'Host 1 manner' })).toHaveProperty('value', 'Calm');
 });
 
 it('selects language and host count independently, preserving edited hosts and choosing matching samples', async () => {

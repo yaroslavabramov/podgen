@@ -2,8 +2,7 @@ import type { ReactNode } from 'react';
 import type { Preset, ShowInput, ShowCast, Voice } from '../../lib/types';
 import { Field } from '../../components/Primitives';
 
-// A saved show without a cast uses the provisioned hosts. Neutral suggestions
-// initialize a new show, but do not describe the people in an existing one.
+// A saved show without a cast uses its provisioned hosts, not today's defaults.
 export function showCast(show?: ShowInput, preset?: Preset): ShowCast | undefined {
   if (show?.cast) return show.cast;
   const defaults = preset?.default_cast;
@@ -97,6 +96,14 @@ export function switchConfiguration(
   const desired = next.format === 'dialogue' ? 2 : 1;
   const hosts = defaults.hosts.slice(0, desired).map((fallback, i) => {
     const h = current.hosts[i] || spare?.hosts[i] || fallback;
+    // Only an untouched default follows a change between solo and dialogue.
+    const prior = previous?.default_cast?.hosts[i];
+    const useDefault =
+      current.hosts.length !== desired &&
+      prior?.manner_preset &&
+      h.manner_preset === prior.manner_preset &&
+      h.manner === prior.manner;
+    const style = useDefault ? (desired === 2 && spare ? spare.hosts[i] : fallback) : h;
     const voice = metadata(h.voice_id);
     const compatible =
       (!!current.hosts[i] &&
@@ -105,11 +112,13 @@ export function switchConfiguration(
       (voice && (voice.language === null || voice.language?.split('-')[0] === next.language));
     return {
       ...h,
+      manner: style.manner,
+      manner_preset: style.manner_preset,
       role:
         desired === 1
           ? ('teller' as const)
           : i === 0 && current.hosts.length === 1
-            ? spare?.hosts[0]?.role || 'teller'
+            ? spare?.hosts[0]?.role || fallback.role
             : h.role,
       voice_id:
         compatible || defaults.hosts.some((h2) => h2.voice_id === h.voice_id)

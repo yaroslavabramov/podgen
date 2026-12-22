@@ -279,11 +279,38 @@ def test_voice_pagination_reauthorizes_before_each_provider_request(web):
 
 
 def test_new_cast_defaults_are_independent_of_host_names_and_assigned_roles(
-    web, repo, scope, producer, monkeypatch
+    web, repo, scope, producer, monkeypatch, show_body
 ):
+    from podgen.episodes.production.topic import speakers
+    from podgen.writing.recording import RecordingSpec, data
+
+    client, _, config, _ = web
     production, *_ = setup_episode(repo, scope, producer, monkeypatch, hosts=ShowHosts.model_validate(HOSTS))
-    c = default_cast(Preset("duo", "Duo", production))
-    prose = " ".join([c.relationship, *[h.manner for h in c.hosts]])
-    assert all(h.display_name not in prose for h in production.hosts.hosts)
-    assert c.relationship_preset == "colleagues"
-    assert {h.manner_preset for h in c.hosts} == {"thoughtful", "curious"}
+    preset = config.presets["duo"] = Preset("duo", "Duo", production)
+    presets = client.get("/api/session").json()["presets"]
+    pair = next(item["default_cast"] for item in presets if item["id"] == preset.id)
+    first, second = pair["hosts"]
+    assert (first["manner_preset"], second["manner_preset"]) == ("dry", "journalist")
+    assert pair["relationship_preset"] == "longtime_colleagues"
+    first["name"], second["name"] = "Lee", "Kim"
+    show = client.post(
+        "/api/shows", json=dict(show_body, preset_id=preset.id, preset_hash=preset.fingerprint, cast=pair)
+    )
+    assert show.status_code == 201, show.text
+    assert show.json()["cast"] == pair
+    result = compile_production(
+        preset,
+        show.json(),
+        run_id=uuid4(),
+        topic="Question",
+        minutes=30,
+        cutoff="2026-12-02",
+        storyteller_id=second["id"],
+    )
+    view = data({}, RecordingSpec(hosts=result.hosts))
+    assert view["situation"] == pair["relationship"]
+    assert [h["role"] for h in view["hosts"]] == ["listener", "teller"]
+    assert [h["character"] for h in view["hosts"]] == [first["manner"], second["manner"]]
+    assert [s["function"] for s in speakers(result)] == [first["manner"], second["manner"]]
+    prose = " ".join([view["situation"], first["manner"], second["manner"]])
+    assert all(name not in prose for name in ("Pavel", "Anna", "Павел", "Анна"))
