@@ -145,6 +145,12 @@ A recognition budget test reserved $0.27 for 45 minutes. An 18-minute repair and
 
 ## Casting
 
+The Russian Gemini dialogue default now suggests Puck for the teller in
+place of Concierge. Using the local dialogue preset, an offline synthesis
+request paired Puck with Anna's original `ru-ru-podcaster-1`. The preset
+fingerprint, explicit voice choices and solo setup are unchanged. No
+provider request or listening test ran.
+
 On 19 December we compared the [episode compiler](../../backend/src/podgen/web/casting/compilation.py) with the first teller request from the 15 December recording. Explicitly selecting the existing teller on a show without a saved cast had replaced both characters with the neutral suggestions introduced on 2 December. The same selection now reproduces both characters and the original situation. A role swap retains the characters and voices, but uses a neutral relationship when the inherited situation could name the wrong teller. User-supplied relationships stay intact. New shows still start with neutral suggestions.
 
 The audition and episode preparation paths share the show configuration. Checks covered stable speaker identities across renames, role swaps, old show revisions and the distinction between trial and episode contexts. The installation returned two locale-specific voices alongside 30 studio voices. Catalog availability varies by installation. Selecting a voice provides a duration estimate. Calibration and listening require a recording.

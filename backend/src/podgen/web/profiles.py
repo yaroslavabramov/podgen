@@ -81,9 +81,19 @@ class Preset:
             voice_provider=config.settings.audio_profile.synthesis.provider,
             format=config.format,
             default_cast=default_cast(self).model_dump(mode="json"),
-            hosts=[dict(name=h.display_name, character=h.character, role=h.role) for h in config.hosts.hosts]
+            hosts=[
+                dict(name=h.display_name, character=h.character, role=h.role, voice_id=h.voice_id)
+                for h in config.hosts.hosts
+            ]
             if config.hosts
-            else [dict(name=config.speaker_label, character=config.narrator_character or "", role="teller")],
+            else [
+                dict(
+                    name=config.speaker_label,
+                    character=config.narrator_character or "",
+                    role="teller",
+                    voice_id=config.settings.audio_profile.synthesis.voice_id,
+                )
+            ],
         )
 
     def public(self):

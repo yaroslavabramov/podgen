@@ -34,6 +34,7 @@ class Host(BaseModel):
     name: str
     role: str
     character: str
+    voice_id: str
 
 
 class PresetDescription(BaseModel):

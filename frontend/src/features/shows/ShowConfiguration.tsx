@@ -10,8 +10,12 @@ export function showCast(show?: ShowInput, preset?: Preset): ShowCast | undefine
   return {
     ...defaults,
     hosts: defaults.hosts.map((host, i) => {
-      const manner = preset.hosts[i]?.character;
-      return manner ? { ...host, manner, manner_preset: null } : host;
+      const original = preset.hosts[i];
+      return {
+        ...host,
+        voice_id: original?.voice_id ?? host.voice_id,
+        ...(original?.character && { manner: original.character, manner_preset: null }),
+      };
     }),
   };
 }
@@ -105,6 +109,7 @@ export function switchConfiguration(
       h.manner === prior.manner;
     const style = useDefault ? (desired === 2 && spare ? spare.hosts[i] : fallback) : h;
     const voice = metadata(h.voice_id);
+    const useDefaultVoice = current.hosts.length !== desired && prior?.voice_id === h.voice_id;
     const compatible =
       (!!current.hosts[i] &&
         previous?.language === next.language &&
@@ -121,7 +126,7 @@ export function switchConfiguration(
             ? spare?.hosts[0]?.role || fallback.role
             : h.role,
       voice_id:
-        compatible || defaults.hosts.some((h2) => h2.voice_id === h.voice_id)
+        !useDefaultVoice && (compatible || defaults.hosts.some((h2) => h2.voice_id === h.voice_id))
           ? h.voice_id
           : fallback.voice_id,
     };
