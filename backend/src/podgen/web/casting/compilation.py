@@ -19,21 +19,12 @@ DIALOGUE_MANNERS = {"teller": "dry", "listener": "journalist"}
 def default_cast(preset):
     hosts = preset.config.hosts
     if hosts:
-        synthesis = preset.config.settings.audio_profile.synthesis
-        teller_voice = hosts.host("teller").voice_id
-        if (
-            synthesis.provider == "gemini"
-            and synthesis.output_language == "ru"
-            and teller_voice == "ru-ru-concierge-1"
-            and hosts.host("listener").voice_id != "Puck"
-        ):
-            teller_voice = "Puck"
         return CastInput(
             hosts=[
                 dict(
                     id=f"host-{i + 1}",
                     name=h.display_name,
-                    voice_id=teller_voice if h.role == "teller" else h.voice_id,
+                    voice_id=h.voice_id,
                     role=h.role,
                     manner=MANNER_TEXT[DIALOGUE_MANNERS[h.role]],
                     manner_preset=DIALOGUE_MANNERS[h.role],

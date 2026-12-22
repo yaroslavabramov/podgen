@@ -11,7 +11,7 @@ export interface Preset {
   hash: string;
   language: string;
   format: 'solo' | 'dialogue';
-  hosts: { name: string; character: string; role: string; voice_id?: string }[];
+  hosts: { name: string; character: string; role: string }[];
 }
 export interface Session {
   csrf_token: string;
