@@ -1886,6 +1886,18 @@ note. The correction and both checks cost $0.086080. New runs omit the
 sentence claiming prior approval from the local edit instruction. The live
 run still carried that sentence.
 
+The same episode continued with Puck and ru-ru-podcaster-1. The order
+used the current dossier brief with Gemini Standard, allowed five research
+jobs (one used) and set a $7.75 writing limit. Dialogue length went from
+6,251 words to 5,704, 5,584 and 5,558. The last edit removed exactly the
+two requested repetitions. The fact reviewer accepted it, but the reader
+flagged a discrepancy introduced in the first rewrite. The captain reported
+100 tons delivered out of 180. Tudor expected 120, and his later account
+also put the delivery at two thirds (S33, Susan S. Bean, “Cold Mine”).
+The script retained only the captain's figure alongside Tudor's target.
+The episode stopped before synthesis at the script revision limit.
+Text calls through this stop cost $5.810310, including planning.
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.
