@@ -1888,6 +1888,22 @@ On 15 December the [accepted plan](research.md#research-breadth) led to 138 turn
 
 The recording stage still supplies selected text. The earlier request to retain on-demand reading never reached that stage. Its four tools could browse existing documents only. On the same hour plan it added the prior court decision and details of a dismissal call, but 48 report reads covered eight distinct excerpts. The two drafts took 254 and 136 model responses respectively. Cast and opening also changed. Keep direct delivery for now. The comparison does not establish a better overall script with either approach.
 
+### Teller instructions after shortening, 22 December
+
+The 15 December teller had 666 words of instructions. The 388-word
+version dropped or weakened direction on telling the story, selecting
+material, maintaining momentum, speaking confidently ahead of fact-checking
+and protecting answers when time runs short. Restored those points in
+435 words. Kept the direct start, the recording markers and the existing
+rules for missing facts.
+
+Compared complete Messages requests against `779b146e` with the 15 December
+plan, selected research, saved cast and replies. Both sides used the current
+clock and omitted the retired shared welcome. Only the system instruction
+changed on 69 teller turns. All 68 listening turns matched. No new model
+calls or script edits. This checks delivery only. The effect on speech
+remains untested.
+
 ### Cutting incidental detail, 19 December
 
 In Pisa the ordinary edit kept eight numbers in the result. A shorter version lost the engineers' faxes. The third instruction kept the signed instructions and cut the result to four numbers. The [reader](../../backend/src/podgen/writing/prompts/current/dialogue/listener-review.md) now assesses the whole scene on both readings, specifies the cut and protects the action that explains a decision or reply. The [writer](../../backend/src/podgen/writing/prompts/current/dialogue/author-revision.md) leaves out replacement lists. The Louvre guidance on precision, attribution and callbacks remains active.
