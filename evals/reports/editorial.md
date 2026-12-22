@@ -1868,6 +1868,24 @@ the original requests apart from metadata. The seven findings and receipt
 total ($0.427558) were unchanged. No live calls or manual edits. Provider
 acceptance of the full output allowance remains untested on this input.
 
+### Local plan correction after a factual finding, 22 December
+
+The 45-minute India ice trade episode (`608c37af`) stopped after a full
+revision. One editor disputed the outcome of a petition. The other found
+a repetition. Both requested changes to specific prose, but the last edit
+was restricted to qualification findings. Either reading can now request
+that edit. Structural changes and blocking research still stop the handoff.
+The planner can decline and both readings check a completed correction.
+
+Resumed the same run with its original dossier, plan, six completed
+planning stages and pinned prompts. No manual edits. The planner changed
+only the assigned passages in acts 6 and 7. The ordinary editor checked
+the appeal to the governor against S49 and accepted the plan. The final
+independent reading flagged an unrelated caveat about debt as an optional
+note. The correction and both checks cost $0.086080. New runs omit the
+sentence claiming prior approval from the local edit instruction. The live
+run still carried that sentence.
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.

@@ -13,6 +13,7 @@ from podgen.episodes.production.prepare import prepare
 from podgen.episodes.production.research import terminal_question
 from podgen.persistence.database import one, query
 from podgen.research.hosted.transport import Response
+from podgen.runtime.editorial.turns import request_payload
 from tests.episode_production_support import setup_episode
 from tests.hosted_research_support import Provider
 
@@ -74,6 +75,23 @@ def test_real_topic_to_native_reviews_audio_assembly_and_idempotent_export(
         runner.journal.read()["epoch"],
         runner.journal.read()["revision"],
     )
+
+
+def test_general_editor_can_request_a_local_plan_correction_before_writing(
+    repo, scope, producer, monkeypatch
+):
+    config, runner, _, models, *_ = setup_episode(repo, scope, producer, monkeypatch)
+    models.require_local_plan_edit = True
+    prepare(repo, scope[0], config)
+    assert runner.run()["status"] == "assembled"
+    stages = [body["metadata"]["podgen_stage"] for body in models.requests]
+    assert stages.count("plan-polish") == 1
+    edit = request_payload(models.requests[stages.index("plan-polish")])
+    assert list(edit["authorized_fields"].values()) == ["/plan/working_answer"]
+    check = request_payload(models.requests[stages.index("plan-review-polished")])
+    assert check["revision_check"]["your_assignment_ids"] == [edit["assignments"][0]["id"]]
+    assert check["candidate_plan"]["plan"]["working_answer"] == "A request was filed."
+    assert stages.index("plan-qualifications-polished") < stages.index("draft")
 
 
 def test_config_prepare_pause_cas_and_fresh_authorization(repo, scope, producer, monkeypatch):

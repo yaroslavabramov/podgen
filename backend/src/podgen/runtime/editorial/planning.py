@@ -129,23 +129,17 @@ def run(call, journal, command, manifest, materials):
         ready(candidate)
         assessment = assess(call, journal, command.run_id, 1, candidate, candidate_ref, assessment)
         tasks = assessment.tasks
-        if (
-            assessment.output["decision"] == "revise"
-            and tasks
-            and all(t["reading"] == "qualifications" for t in tasks)
-        ):
-            locations = fields(candidate, tasks)
-            if locations:
-                edited, edited_ref = call(
-                    POLISH,
-                    candidate=candidate,
-                    candidate_ref=candidate_ref,
-                    review=assessment.output,
-                    review_ref=assessment.ref,
-                    editorial_inputs={"authorized_fields": locations, "assignments": tasks},
-                )
-                if edited.get("complete") is not False:
-                    assessment = assess(call, journal, command.run_id, 2, edited, edited_ref, assessment)
+        if assessment.output["decision"] == "revise" and (locations := fields(candidate, tasks)):
+            edited, edited_ref = call(
+                POLISH,
+                candidate=candidate,
+                candidate_ref=candidate_ref,
+                review=assessment.output,
+                review_ref=assessment.ref,
+                editorial_inputs={"authorized_fields": locations, "assignments": tasks},
+            )
+            if edited.get("complete") is not False:
+                assessment = assess(call, journal, command.run_id, 2, edited, edited_ref, assessment)
     return assessment.candidate, assessment.candidate_ref, assessment.output, assessment.ref
 
 

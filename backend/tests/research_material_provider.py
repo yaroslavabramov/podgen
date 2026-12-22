@@ -13,6 +13,7 @@ from tests.support.independent_readings import ReadingProvider
 
 class ResearchProvider:
     require_first_fact_edit = True
+    require_local_plan_edit = False
 
     def __init__(self):
         self.requests = []
@@ -78,6 +79,13 @@ class ResearchProvider:
                     why_end_here="The promised account reaches its answer.",
                     promises_to_close=[],
                 )
+            elif stage == "plan-polish":
+                (field,) = data["authorized_fields"]
+                value = dict(
+                    complete=True,
+                    fields=[dict(field=field, value="A request was filed.")],
+                    reason="Remove the unsupported outcome.",
+                )
             elif stage.startswith("plan-qualifications"):
                 value = {"findings": []}
             elif stage.startswith("plan-review"):
@@ -103,6 +111,19 @@ class ResearchProvider:
                     duration_note="No timed reading.",
                 )
                 if "revision_check" in data:
+                    if self.require_local_plan_edit and stage == "plan-review-revised":
+                        value["decision"] = "revise"
+                        value["findings"].append(
+                            dict(
+                                targets=["/plan/working_answer"],
+                                priority="important",
+                                origin="introduced_or_regression",
+                                observation="Only the request is documented.",
+                                requested_change="Remove the unsupported outcome.",
+                                preserve=[],
+                                material_refs=["M1"],
+                            )
+                        )
                     value["assignment_results"] = [
                         dict(
                             assignment_id=id_,

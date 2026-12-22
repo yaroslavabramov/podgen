@@ -1,7 +1,6 @@
 """Plan editorial stages: each candidate gets an ordinary review and an independent qualification reading.
 
-Qualification observations go to the planner directly. A final local polish may follow
-when only qualification work remains.
+After a full revision, either reading can request one final edit confined to named prose fields.
 """
 
 # The format of the combined editorial decision saved for each candidate.
