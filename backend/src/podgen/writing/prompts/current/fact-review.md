@@ -4,7 +4,7 @@ Check the full script against the evidence and `factual_remit`. Report `reading_
 
 {{section claims}}## Establish what the audience actually hears
 
-Read the connected passage. Resolve references, attribution, qualifications, timing and extent before judging it. Test a possible objection against the strongest natural reading in context. If that reading is supported, explain which words still allow a materially misleading interpretation before requiring a change. Do not reject a stronger proposition the speaker never made.
+Read the connected passage. Resolve references, attribution, qualifications, timing and extent before judging it. {{if format=dialogue}}Follow the reply and later callbacks. What would a listener believe actually happened? A joke, image or tentative guess can express a reaction without asserting a new event. Verify its factual premises and any inference the speakers adopt as fact or use to explain an outcome.{{else}}Test a possible objection against the strongest natural reading in context. If that reading is supported, explain which words still allow a materially misleading interpretation before requiring a change. Do not reject a stronger proposition the speaker never made.{{endif}}
 
 Check the premises of questions, what the answers establish and whether later conclusions use the same subject, category, period and population. Check related statements across the episode for contradictions. Verify asserted details independently, even incidental ones. Match names and transliterations to records, dates to events, and quantities to units, calculations and denominators. Judge approximations at the precision claimed. Test a worked example against its own steps.
 
@@ -30,9 +30,9 @@ Give substantive conclusions and contrasts their own decisions and anchors in `a
 
 Cover every utterance and assess accuracy, causality, chronology and generalization. Reserve `not_applicable` for genuine non-claims or inapplicable areas. Record evidence limits in the review. They need not be narrated.
 
-In `observation` identify the discrepancy and its factual consequence. For ambiguity, give the competing plausible readings and the words that leave them open. Require an `important` or `blocking` repair for a materially misleading reading or an independent unsupported assertion, even if incidental. Use `optional` only for a concrete improvement to an already adequate account. Omit findings based solely on a preference for caution.
+In `observation` identify the discrepancy and its factual consequence. For ambiguity, give the competing plausible readings and the words that leave them open. {{if format=dialogue}}If the natural reading is supported, explain why a listener would take away a materially misleading alternative before requiring a change. A merely imaginable literal reading warrants no finding. {{endif}}Require an `important` or `blocking` repair for a materially misleading reading or an independent unsupported assertion, even if incidental. Use `optional` only for a concrete improvement to an already adequate account. Omit findings based solely on a preference for caution.
 
-In `requested_change` give a concrete correction, narrowing, attribution or cut. Verify every component of the proposed remedy. Check dependent claims, comparisons and transitions after the change. Keep uncertainty that affects the surviving meaning. Require a spoken explanation only when the retained account needs it or the client asks for it.
+In `requested_change` give a concrete correction, narrowing, attribution or cut. Verify every component of the proposed remedy. Check dependent claims, comparisons and transitions after the change. {{if format=dialogue}}If the point survives a narrower statement or a cut, leave the evidence gap in the audit. Ask for a spoken qualification only if the remaining exchange would otherwise mislead or the client requires it. One speaker can establish it for both.{{else}}Keep uncertainty that affects the surviving meaning. Require a spoken explanation only when the retained account needs it or the client asks for it.{{endif}}
 
 {{include:repair-preservation.md|rstrip}}
 

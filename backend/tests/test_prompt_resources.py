@@ -36,8 +36,10 @@ solo_detail = composition.render("solo/spoken-detail.md").strip()
 attribution = composition.render("author.md#attribution").strip()
 disagreement = composition.render("author.md#disagreement").strip()
 conversation = composition.read("listener-dialogue.md").strip()
-claim_test = composition.render("fact-review.md#claims").strip()
-assert detail and attribution and disagreement and conversation and claim_test
+claim_tests = {fmt: composition.render("fact-review.md#claims", format=fmt).strip()
+               for fmt in ("solo", "dialogue")}
+assert detail and attribution and disagreement and conversation and all(claim_tests.values())
+assert claim_tests["solo"] != claim_tests["dialogue"]
 roles = ("draft", "dual-revise", "reader-review", "revision-verification",
          "fact-review", "fact-verification", "plan", "plan-review")
 results = []
@@ -51,7 +53,8 @@ for fmt in ("solo", "dialogue"):
         assert text.count(judgment) == int(listener)
         assert text.count(solo_detail) == int(fmt == "solo" and (listener or role == "dual-revise"))
         assert text.count(conversation) == int(role == "reader-review" and fmt == "dialogue")
-        assert text.count(claim_test) == int(role in ("fact-review", "fact-verification"))
+        for target, claim_test in claim_tests.items():
+            assert text.count(claim_test) == int(fmt == target and role in ("fact-review", "fact-verification"))
     results.append([[role for role, text in bodies.items() if guidance in text]
                     for guidance in (detail, attribution)])
 print(json.dumps(results))

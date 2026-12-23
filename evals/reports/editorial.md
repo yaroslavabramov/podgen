@@ -1959,6 +1959,30 @@ Returning whole changed turns increased the reconstructed response from
 Whether the author repairs the petition and voyage unaided, leaves unrelated
 speech intact and needs fewer rounds remains untested.
 
+### Dialogue claims and the cost of repeating a correction
+
+In the ice draft (`7c9eda5e`, turns 75–77), the teller twice said the letter
+did not identify the reserve. The reply nevertheless implied that the bishop
+got ice destined for a patient. After R2 and F13 the unsupported conclusion
+was gone, but both qualifications survived and the reply added a third.
+The listener accepted the join at J15. Elsewhere the first edit added a
+delivery threshold without reconciling the stated result with it.
+
+Both dialogue fact readings now distinguish a speaker's reaction from a
+premise the conversation treats as established. Unsupported assertions still
+require repair. The writer can resolve overlapping requests with a single
+qualification and checks reactions against actual outcomes. The listener
+rechecks conditions against results and identifies what repeated statements
+contribute at changed joins.
+
+Offline comparison on the same draft, three revisions and archived reviews.
+Rebuilt 11 requests with the current turn permissions and schemas on both
+sides. Against `9e8304f3` only instructions changed, for the two fact readings,
+writer and listener recheck. All solo roles and the first dialogue listener
+were unchanged. The original run used the older edit permissions described
+above. No manual script edits or provider calls. Whether this prevents the
+repetitions and catches the voyage inconsistency remains open.
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.

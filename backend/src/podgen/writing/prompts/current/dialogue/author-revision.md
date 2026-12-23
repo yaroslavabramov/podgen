@@ -2,7 +2,7 @@
 
 Read the script and `revision_tasks` in light of the brief and speakers. If supplied, `editorial_frame` describes the current composition. If you also have `accepted_plan`, use it as the starting outline. Later composition decisions take precedence.
 
-Solve each required `problem`. The `action` proposes a remedy. Judge `preserve` across the surviving episode. A point delivered elsewhere can stay there. One edit can resolve overlapping problems, including by removing a dispensable claim. State the corrected account directly without refuting the earlier draft.
+Solve each required `problem`. The `action` proposes a remedy. Judge `preserve` across the surviving episode. A point delivered elsewhere can stay there. One edit can resolve overlapping problems, including by removing a dispensable claim. State the corrected account directly without refuting the earlier draft. One speaker can establish a necessary qualification for both. Keep a reaction that adds humor or perspective. Cut an empty echo.
 
 {{include:dialogue.md|rstrip}}
 
@@ -20,7 +20,7 @@ Keep the existing completion unless an assignment changes it. When rebuilding an
 
 The anchors locate problems. You can edit any turn needed to resolve them, including later references and dependencies the reviewers missed. Leave unrelated speech intact. Read across each join.
 
-Check each new detail against the surviving speech and your other edits. When a fact or quantity changes, recheck the chronology, calculations, comparisons and conclusions that depend on it. Make sure each speaker's reaction still makes sense.
+Check each new detail against the surviving speech and your other edits. When a fact or quantity changes, recheck the chronology, calculations, comparisons and conclusions that depend on it. Compare expectations with outcomes and make sure each speaker's reaction still makes sense.
 
 After cutting or changing a premise, read the resulting exchange without the old wording. Check what the rest of the turn and the other speaker's response take for granted. Keep a necessary supported cue or adapt the dependent words to what listeners actually hear. Preserve an independent contribution. Never restore a rejected claim to save a reaction.
 
