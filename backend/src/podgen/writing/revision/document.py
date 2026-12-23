@@ -1,5 +1,6 @@
 """A private script per revision. Indices identify speech even after moves and insertions."""
 
+from podgen.domain.canonical import digest
 from podgen.writing.roles import WriteOutput
 
 from .buffers import deletion_buffer, replacement_separator_check
@@ -13,8 +14,13 @@ class ScriptDocument:
         self.rows = {i: dict(row) for i, row in enumerate(script["utterances"])}
         self.order = list(self.rows)
         self.next_index = len(self.order)
-        self.version = 0
+        self.base_hash = digest(script)
+        self.edit_calls = []
         self.speakers = {row["speaker"] for row in self.rows.values()}
+
+    @property
+    def version(self):
+        return len(self.edit_calls)
 
     def script(self):
         return dict(utterances=[dict(self.rows[i]) for i in self.order])
@@ -23,7 +29,10 @@ class ScriptDocument:
         """Reconstruct only committed changes, checking each saved result."""
         for data in receipts:
             if data["name"] in CHANGES and "error" not in data["result"]:
-                if self.execute(data["name"], data["arguments"]) != data["result"]:
+                if (
+                    self.execute(data["name"], data["arguments"], call_index=data["call_index"])
+                    != data["result"]
+                ):
                     raise ValueError("script_edit_replay_mismatch")
 
     def _position(self, index):
@@ -100,7 +109,7 @@ class ScriptDocument:
         del self.rows[index]
         return dict(deleted=index)
 
-    def execute(self, name, arguments):
+    def execute(self, name, arguments, *, call_index):
         """Arguments have passed the pinned tool schema. A rejected operation changes nothing."""
         action = {
             "replace_text": self._edit,
@@ -115,5 +124,5 @@ class ScriptDocument:
             result = dict(error=str(error))
         else:
             if name in CHANGES:
-                self.version += 1
+                self.edit_calls.append(call_index)
         return dict(result, version=self.version)

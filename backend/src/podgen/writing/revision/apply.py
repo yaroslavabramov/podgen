@@ -8,7 +8,7 @@ from podgen.domain.canonical import digest
 from ..roles import WriteOutput
 from .buffers import normalize_edits, replacement_separator_check
 from .contracts import SequenceRevision, StructuralRevision, TargetedRevision
-from .document import CHANGES, ScriptDocument
+from .document import ScriptDocument
 from .sequences import replacements as sequence_replacements
 
 
@@ -135,7 +135,7 @@ def materialize(
     composition,
     expected_hash,
     sequence_catalog=(),
-    receipts=(),
+    document: ScriptDocument | None = None,
     timing_only=False,
 ):
     if digest(script) != expected_hash:
@@ -159,8 +159,8 @@ def materialize(
         selected = revision.composition.model_dump(mode="json")
     elif mode == "structural":
         revision = StructuralRevision.model_validate(wire_output)
-        document = ScriptDocument(script)
-        document.replay(receipts)
+        if document is None or document.base_hash != expected_hash:
+            raise ValueError("revision_source_version_mismatch")
         if document.version != revision.version:
             raise ValueError("script_edit_version_mismatch")
         output = _validate_script(document.script(), speakers)
@@ -171,9 +171,7 @@ def materialize(
         application = dict(
             base_script_hash=digest(script),
             result_script_hash=digest(output),
-            edit_calls=[
-                r["call_index"] for r in receipts if r["name"] in CHANGES and "error" not in r["result"]
-            ],
+            edit_calls=list(document.edit_calls),
         )
     else:
         raise ValueError("unknown_revision_mode")

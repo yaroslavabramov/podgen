@@ -10,6 +10,7 @@ from podgen.domain.errors import AccessDenied, ContractError, RunFailure
 from podgen.runtime.editorial.accounting import incoming
 from podgen.runtime.editorial.invocation import sections
 from podgen.runtime.editorial.invocation.research import invoke
+from podgen.runtime.editorial.invocation.turns import RoleReply
 from podgen.runtime.models import provider_contracts, reader_transport
 from podgen.runtime.models.contracts import ProviderFault
 from podgen.runtime.models.reader_transport import temporary_background
@@ -80,7 +81,7 @@ class ModelGateway:
         ) from None
 
     def invoke(self, invocation, profile, *, limits, totals, guard, manifest_snapshot=None):
-        text, pending = self.call(
+        reply = self.call(
             invocation,
             profile,
             limits=limits,
@@ -88,17 +89,17 @@ class ModelGateway:
             guard=guard,
             manifest_snapshot=manifest_snapshot,
         )
-        if pending is not None:
-            pending.commit()
-        return text
+        if reply.pending is not None:
+            reply.pending.commit()
+        return reply.text
 
-    def call(self, invocation, profile, *, limits, totals, guard, manifest_snapshot=None):
+    def call(self, invocation, profile, *, limits, totals, guard, manifest_snapshot=None) -> RoleReply:
         """Return the model's text and, after tool turns, the final turn's write still to commit.
 
         The caller commits that write together with its acceptance or rejection of the text.
         """
         if invocation["status"] == "completed":
-            return json.dumps(self.journal.output(invocation)["output"], ensure_ascii=False), None
+            return RoleReply(json.dumps(self.journal.output(invocation)["output"], ensure_ascii=False))
 
         manifest_snapshot = (
             manifest_snapshot
@@ -112,7 +113,7 @@ class ModelGateway:
             and applies(invocation["stage"], contract)
         ):
             try:
-                text, response = invoke_tools(
+                return invoke_tools(
                     self,
                     invocation,
                     profile,
@@ -122,7 +123,6 @@ class ModelGateway:
                     guard=guard,
                     manifest_snapshot=manifest_snapshot,
                 )
-                return text, response
             except ContractError as error:
                 self._fail(invocation, error.code, status="validation_failed")
         text = self.invoke_once(
@@ -134,7 +134,7 @@ class ModelGateway:
             request_snapshot=self.journal.execution.take_first_start(invocation),
             manifest_snapshot=manifest_snapshot,
         )
-        return text, None
+        return RoleReply(text)
 
     def invoke_once(
         self,
@@ -377,7 +377,7 @@ def invoke_tools(gateway, root, profile, contract, *, limits, totals, guard, man
         )
         if sections.applies(root["stage"], manifest_snapshot):
             text = sections.restore(journal, root, text)
-        return text, None
+        return RoleReply(text)
     if gateway.source_corpus is None:
         raise ContractError("source_tool_corpus_missing")
     return invoke(

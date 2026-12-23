@@ -11,6 +11,12 @@ from ..roles import FullText, RoleOutput, WriteUtterance
 VERSION = "addressed-script-revision/1"
 
 
+def response_mode(operation):
+    """Dialogue document edits use the same pinned version reply as solo structural edits."""
+    mode = operation["mode"]
+    return "structural" if mode == "document" else mode
+
+
 class Composition(RoleOutput):
     model_config = ConfigDict(json_schema_extra={"description": prompt_text("revision", "Composition")})
 

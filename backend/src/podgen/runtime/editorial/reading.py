@@ -36,6 +36,8 @@ from podgen.writing.model_references import CATALOG_KEY, run_references
 from podgen.writing.reading_audit.registry import admitted_model
 from podgen.writing.reading_views import reading_audience
 from podgen.writing.revision.context import from_manifest as revision_context_from_manifest
+from podgen.writing.revision.contracts import StructuralRevision
+from podgen.writing.revision.document import ScriptDocument
 from podgen.writing.roles import WriteOutput
 
 
@@ -207,13 +209,17 @@ class Commission:
         normalized, audit_report = finalize(self.journal, invocation, parsed, audit, materials, source.script)
         return admitted_model(source.stage).model_validate(normalized), audit_report
 
-    def parse(self, invocation, raw):
+    def parse(self, invocation, reply):
         source, revision = self.source, self.revision
-        parsed, wire_output, repair_choices = self._parse(invocation, raw)
+        parsed, wire_output, repair_choices = self._parse(invocation, reply.text)
         audit_report = None
         if revision:
-            receipts = changes(self.journal, invocation) if revision.selection["mode"] == "structural" else ()
-            output, composition, revised = revision.apply(wire_output, receipts=receipts)
+            document = reply.document
+            if document is None and revision.model is StructuralRevision:
+                # A saved final answer may resume directly at acceptance.
+                document = ScriptDocument(source.script)
+                document.replay(changes(self.journal, invocation))
+            output, composition, revised = revision.apply(wire_output, document=document)
         else:
             if source.base in ("reader-review", "fact-review"):
                 parsed, audit_report = self._review(invocation, parsed)

@@ -2042,6 +2042,35 @@ not applied. The replay establishes that the edits can be executed and
 recovered. It cannot establish how a live writer will batch them, whether
 it will finish within budget or how the reviewers will judge the prose.
 
+### Ice dialogue — revision checkpoints and evidence reads
+
+Repeated the offline replay above against PostgreSQL, starting at
+`6618c189`. Counted SQL statements and transaction starts across each
+author revision, from request preparation to acceptance. The simulated
+provider issued the same groups of up to ten edits and a separate read.
+The last two columns include provider bookkeeping and evidence reads.
+
+| Revision | Script actions | Transactions for actions | Total SQL | Total transactions |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 68 | 136 → 8 | 257 → 46 | 189 → 32 |
+| 2 | 10 | 20 → 2 | 70 → 28 | 41 → 14 |
+| 3 | 3 | 6 → 2 | 32 → 26 | 18 → 13 |
+
+Each contiguous group of script actions now commits together. The write
+checks access and input bindings. Source tools retain their own checkpoints.
+Acceptance uses the working script. Recovery reconstructs it from committed
+actions. Interrupting the second batch before and after commit left 10 and
+20 actions respectively. Resuming finished with 68 actions and nine provider
+responses, with no duplicates.
+
+The first revision's 12 cited passages took 2 SQL statements instead of 80
+with local object storage. Each file must still match its own record. Remote
+object reads release the snapshot and require fresh authorization on return.
+Across all three requests only the dialogue mode label changed in the
+author payload (`structural` → `document`). Scope, evidence, instructions,
+tools and reply schemas matched. All scripts matched the archived outputs.
+No paid calls, manual text changes or new claims about model quality.
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.

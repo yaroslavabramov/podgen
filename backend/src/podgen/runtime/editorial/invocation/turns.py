@@ -1,9 +1,21 @@
 """Shared execution of model turns within one role."""
 
+from dataclasses import dataclass
+
 import podgen.runtime.editorial.accounting as accounting
 import podgen.runtime.editorial.turns as model_turns
 from podgen.domain.errors import RunFailure
 from podgen.runtime.editorial.turns import final_response
+from podgen.writing.revision.document import ScriptDocument
+
+
+@dataclass(frozen=True)
+class RoleReply:
+    """A role's final text, uncommitted publication and optional working script."""
+
+    text: str
+    pending: model_turns.Publication | None = None
+    document: ScriptDocument | None = None
 
 
 class ModelTurns:

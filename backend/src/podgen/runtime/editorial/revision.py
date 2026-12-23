@@ -13,7 +13,12 @@ from podgen.writing.revision.assignment import required, required_readings
 from podgen.writing.revision.context import DIALOGUE_VERSION, SOLO_VERSION
 from podgen.writing.revision.context import from_manifest as revision_context_from_manifest
 from podgen.writing.revision.contracts import VERSION as REVISION_VERSION
-from podgen.writing.revision.contracts import SequenceRevision, StructuralRevision, TargetedRevision
+from podgen.writing.revision.contracts import (
+    SequenceRevision,
+    StructuralRevision,
+    TargetedRevision,
+    response_mode,
+)
 from podgen.writing.revision.sequences import sequence_catalog
 from podgen.writing.revision.targets import (
     development_targets,
@@ -53,36 +58,29 @@ def operation(
     shortfall=None,
 ):
     try:
-        if shortfall:
-            return dict(
-                mode="structural",
-                script_version=version,
-                targets=[],
-                sequences=[],
-                shortfall=shortfall,
-                timing_only=not any(required(f) for review in readings.values() for f in review["findings"]),
-            )
-        readings = required_readings(readings)
-        scope = select_mode(readings)
+        dialogue = revision_context_contract == DIALOGUE_VERSION
+        if not shortfall:
+            readings = required_readings(readings)
+        scope = "structural" if shortfall else select_mode(readings)
         sequences = sequence_catalog(script, readings) if scope == "sequence" else []
-        # Dialogue always edits the document. The requested scope still controls
-        # which outline and scene information the author receives.
-        if revision_context_contract == DIALOGUE_VERSION:
-            dependencies = [
+        selection = dict(
+            mode="document" if dialogue else scope, script_version=version, targets=[], sequences=sequences
+        )
+        if dialogue:
+            # Scope selects context, never the set of allowed dialogue edits.
+            selection["scope"] = scope
+        if shortfall:
+            selection["shortfall"] = shortfall
+            selection["timing_only"] = not any(
+                required(f) for review in readings.values() for f in review["findings"]
+            )
+        elif dialogue:
+            selection["dependent_passages"] = [
                 passage
                 for review in readings.values()
                 for passage in review["revision_scope"].get("dependent_passages", [])
             ]
-            return dict(
-                mode="structural",
-                scope=scope,
-                script_version=version,
-                dependent_passages=dependencies,
-                sequences=sequences,
-                targets=[],
-            )
-        selection = dict(mode=scope, script_version=version, targets=[], sequences=sequences)
-        if scope != "structural":
+        elif scope != "structural":
             targets = target_catalog(
                 script, readings, require_targets=scope == "targeted", required_only=True
             )
@@ -96,7 +94,7 @@ def operation(
 
 
 def bound_schema(manifest, selection):
-    result = deepcopy(manifest["revision_response_schemas"][selection["mode"]])
+    result = deepcopy(manifest["revision_response_schemas"][response_mode(selection)])
     if selection.get("development"):
         target_id = result["$defs"]["ReplaceText"]["properties"]["target_id"]
         target_id["pattern"] = r"^(T[1-9][0-9]*|U[0-9]+)$"
@@ -105,11 +103,11 @@ def bound_schema(manifest, selection):
 
 def model_operation(selection):
     view = dict(mode=selection["mode"], script_version=selection["script_version"])
-    if "scope" in selection:
+    if selection["mode"] == "document":
         view["scope"] = selection["scope"]
     else:
         view.update(model_targets(selection["targets"], development=selection.get("development", False)))
-    if selection["sequences"] or "scope" not in selection:
+    if selection["sequences"] or selection["mode"] != "document":
         view["sequences"] = [
             dict(
                 range_id=row["range_id"],
@@ -127,15 +125,15 @@ def model_operation(selection):
 
 def output_model(selection):
     return {"targeted": TargetedRevision, "sequence": SequenceRevision, "structural": StructuralRevision}[
-        selection["mode"]
+        response_mode(selection)
     ]
 
 
 def apply(
-    selection, wire, *, script, composition, speakers, expected_hash, unresolved_questions=None, receipts=()
+    selection, wire, *, script, composition, speakers, expected_hash, unresolved_questions=None, document=None
 ):
     output, state, proof = materialize(
-        selection["mode"],
+        response_mode(selection),
         wire,
         script=script,
         catalog=selection["targets"],
@@ -143,7 +141,7 @@ def apply(
         composition=composition,
         expected_hash=expected_hash,
         sequence_catalog=selection["sequences"],
-        receipts=receipts,
+        document=document,
         timing_only=selection.get("timing_only", False),
     )
     if state is not None:
@@ -206,7 +204,7 @@ class RevisionInvocation:
     def inputs(self):
         return revision_inputs(self.selection, self.composition)
 
-    def apply(self, wire, *, receipts=()):
+    def apply(self, wire, *, document=None):
         return apply(
             self.selection,
             wire,
@@ -215,7 +213,7 @@ class RevisionInvocation:
             speakers=self.speakers,
             expected_hash=digest(self.script),
             unresolved_questions=self.unresolved_questions,
-            receipts=receipts,
+            document=document,
         )
 
 

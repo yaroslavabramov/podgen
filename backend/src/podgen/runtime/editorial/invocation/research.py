@@ -3,7 +3,7 @@
 import json
 from collections import defaultdict
 from copy import deepcopy
-from itertools import count
+from itertools import count, groupby
 from uuid import uuid5
 
 import podgen.runtime.editorial.accounting as accounting
@@ -13,7 +13,7 @@ from podgen.domain.errors import ContractError
 from podgen.runtime.editorial.attempts import resume_lineage
 from podgen.runtime.editorial.invocation import edits, sections
 from podgen.runtime.editorial.invocation.tools import execute_tool
-from podgen.runtime.editorial.invocation.turns import ModelTurns
+from podgen.runtime.editorial.invocation.turns import ModelTurns, RoleReply
 from podgen.runtime.editorial.journal import from_record, project
 from podgen.runtime.models import compaction, web_search
 from podgen.runtime.models.read_navigation import ReadingLinks
@@ -364,23 +364,12 @@ def invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest_
                     # stay in the journal and do not accumulate across chapters.
                     prefix = None
                     continue
-            return text, turns.finish()
+            return RoleReply(text, turns.finish(), editor)
         compaction.append(conversation, continuation_response, profile.provider)
-        for call in calls:
-            if call["call_id"] in history.call_ids and ("source_tool_call", call_index) not in history.calls:
-                raise ContractError("duplicate_provider_tool_call_id")
-            result = execute_tool(
-                journal,
-                root,
-                proxy,
-                execution_contract,
-                call,
-                call_index,
-                turns.last,
-                guard,
-                history,
-                editor=editor,
-            )
+        results = execute_calls(
+            history, proxy, editor, execution_contract, calls, call_index, turns.last, guard
+        )
+        for call, result in zip(calls, results, strict=True):
             conversation.append(
                 dict(
                     type="function_call_output",
@@ -389,4 +378,23 @@ def invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest_
                     **({"is_error": True} if profile.provider == "anthropic" and "error" in result else {}),
                 )
             )
-            call_index += 1
+        call_index += len(calls)
+
+
+def execute_calls(history, proxy, editor, contract, calls, start, step, guard):
+    """Commit local edits before crossing an external tool boundary, in provider order."""
+    for position, call in enumerate(calls, start):
+        if call["call_id"] in history.call_ids and ("source_tool_call", position) not in history.calls:
+            raise ContractError("duplicate_provider_tool_call_id")
+
+    def local(item):
+        return editor is not None and item[1]["name"] in edits.TOOLS
+
+    for is_edit, group in groupby(enumerate(calls, start), key=local):
+        if is_edit:
+            yield from edits.execute_batch(history, editor, contract, list(group), step, guard)
+        else:
+            for position, call in group:
+                yield execute_tool(
+                    history.journal, history.root, proxy, contract, call, position, step, guard, history
+                )

@@ -13,24 +13,20 @@ from podgen.persistence.private_journal.contracts import operation_id
 from podgen.runtime.editorial.attempts import MaterialPending
 from podgen.runtime.models import reading_view
 from podgen.runtime.models.read_navigation import unknown_reference
-from podgen.writing.revision.document import TOOLS as SCRIPT_TOOLS
 
 
-def execute_tool(journal, root, corpus, contract, call, index, step, guard, history, *, editor=None):
+def checked_result(data, call):
+    if (
+        data["call_id"] != call["call_id"]
+        or data["name"] != call["name"]
+        or data["raw_arguments"] != call["arguments"]
+    ):
+        raise Conflict("source_tool_call_changed")
+    return data["result"]
+
+
+def call_data(call, index, step):
     turn = step["turn_index"]
-    page_size = contract.get("default_read_chars", 2400)
-    saved = history.for_call("source_tool_result", index)
-    if saved:
-        data = saved[0]["data"]
-        if (
-            data["call_id"] != call["call_id"]
-            or data["name"] != call["name"]
-            or data["raw_arguments"] != call["arguments"]
-        ):
-            raise Conflict("source_tool_call_changed")
-        projection = getattr(corpus, "model_result", None)
-        visible, _ = reading_view.project(data["name"], data["result"], index, page_size)
-        return projection(data["name"], visible) if projection else visible
     try:
         arguments = load_unique_json(call["arguments"])
     except ValueError:
@@ -49,6 +45,20 @@ def execute_tool(journal, root, corpus, contract, call, index, step, guard, hist
         provider_response_ref=provider_ref.model_dump(mode="json"),
         arguments_hash=hashlib.sha256(call["arguments"].encode()).hexdigest(),
     )
+    return data
+
+
+def execute_tool(journal, root, corpus, contract, call, index, step, guard, history):
+    turn = step["turn_index"]
+    page_size = contract.get("default_read_chars", 2400)
+    saved = history.for_call("source_tool_result", index)
+    if saved:
+        result = checked_result(saved[0]["data"], call)
+        projection = getattr(corpus, "model_result", None)
+        visible, _ = reading_view.project(call["name"], result, index, page_size)
+        return projection(call["name"], visible) if projection else visible
+    data = call_data(call, index, step)
+    arguments = data["arguments"]
     intents = history.for_call("source_tool_call", index)
     durable_intent = call["name"] in ("request_source", "request_research")
     if not intents and durable_intent:
@@ -57,7 +67,7 @@ def execute_tool(journal, root, corpus, contract, call, index, step, guard, hist
         phase.turn_index = turn
         phase.kind = "tool_intent"
         phase.operation_id = operation_id(
-            phase.step_id, "tool", str(provider_ref.record_id), call["call_id"], data["arguments_hash"]
+            phase.step_id, "tool", str(step["response_record_id"]), call["call_id"], data["arguments_hash"]
         )
         phase.event("source_tool_call", data=data, history=history)
         phase.commit(guard=guard)
@@ -72,25 +82,8 @@ def execute_tool(journal, root, corpus, contract, call, index, step, guard, hist
         try:
             Draft202012Validator(definition["parameters"]).validate(arguments)
         except ValidationError:
-            result = dict(
-                error="invalid_script_edit_arguments"
-                if call["name"] in SCRIPT_TOOLS
-                else "invalid_source_tool_arguments"
-            )
+            result = dict(error="invalid_source_tool_arguments")
         else:
-            if editor is not None and call["name"] in SCRIPT_TOOLS:
-                guard()
-                result = publish_result(
-                    journal,
-                    root,
-                    corpus,
-                    data,
-                    editor.execute(call["name"], arguments),
-                    history,
-                    record_call=not intents,
-                    page_size=page_size,
-                )
-                return result
             execute = corpus.execute
             if intents or not durable_intent:
                 guarded = getattr(corpus, "execute_guarded", None)

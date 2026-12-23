@@ -31,7 +31,7 @@ def script(*texts):
     return dict(utterances=[dict(speaker=("ПАВЕЛ", "АННА")[i % 2], text=t) for i, t in enumerate(texts)])
 
 
-def apply(before, readings, wire, receipts, version=0):
+def apply(before, readings, wire, document, version=0):
     selection = script_revision.operation(
         before, readings, version, revision_context_contract=DIALOGUE_VERSION
     )
@@ -42,7 +42,7 @@ def apply(before, readings, wire, receipts, version=0):
         composition=None,
         speakers={row["speaker"] for row in before["utterances"]},
         expected_hash=digest(before),
-        receipts=receipts,
+        document=document,
     )[0]
 
 
@@ -53,15 +53,18 @@ def test_author_can_fix_the_rest_of_a_turn_and_a_distant_reply(version):
     )
     readings = reviews_for(before, "Six months.")
     doc = ScriptDocument(before)
-    receipts = []
-    for name, args in [
-        ("delete_text", dict(index=0, quote="Six months.")),
-        ("delete_text", dict(index=0, quote=" for half a year")),
-        ("replace_text", dict(index=3, quote="All six months?", replacement="The town paid for everything?")),
-    ]:
-        result = doc.execute(name, args)
-        receipts.append(dict(call_index=len(receipts), name=name, arguments=args, result=result))
-    current = apply(before, readings, dict(version=3, composition_update=None), receipts, version)
+    for index, (name, args) in enumerate(
+        [
+            ("delete_text", dict(index=0, quote="Six months.")),
+            ("delete_text", dict(index=0, quote=" for half a year")),
+            (
+                "replace_text",
+                dict(index=3, quote="All six months?", replacement="The town paid for everything?"),
+            ),
+        ]
+    ):
+        assert "error" not in doc.execute(name, args, call_index=index)
+    current = apply(before, readings, dict(version=3, composition_update=None), doc, version)
     assert current == script("They kept it going.", "Who paid?", "The town.", "The town paid for everything?")
     _, checks = compare_turns(before, current, dialogue=True)
     assert [c["current_range"] for c in checks] == [[0, 1], [2, 3]]
@@ -102,31 +105,36 @@ def test_dialogue_request_matches_the_operations_the_product_applies(scale, monk
         assert (scene["first_utterance_index"], scene["last_utterance_index"]) == (0, 1)
     assert operation["dependent_passages"][0]["reason"] == "Refers to the original claim."
     _, _, _, manifest = release(monkeypatch, materials, profile)
-    pinned = manifest["revision_response_schemas"][operation["mode"]]
+    assert operation["mode"] == "document"
+    assert (
+        operation["scope"]
+        == {"local": "targeted", "sequence": "sequence", "whole_episode": "structural"}[scale]
+    )
+    pinned = manifest["revision_response_schemas"]["structural"]
     assert wire_schema(pinned, speaker_labels=materials.speaker_labels) == body["text"]["format"]["schema"]
     native = messages_request(body)
     tools = {t["name"]: t["input_schema"] for t in native["tools"]}
     assert {"replace_text", "delete_text", "insert_text", "move_text", "read_script"} <= tools.keys()
     doc = ScriptDocument(before)
-    receipts = []
-    for name, args in [
-        ("replace_text", dict(index=0, quote="First", replacement="Revised")),
-        ("delete_text", dict(index=2, quote=None)),
-        ("replace_text", dict(index=3, quote=None, replacement="Really?")),
-    ]:
+    for index, (name, args) in enumerate(
+        [
+            ("replace_text", dict(index=0, quote="First", replacement="Revised")),
+            ("delete_text", dict(index=2, quote=None)),
+            ("replace_text", dict(index=3, quote=None, replacement="Really?")),
+        ]
+    ):
         Draft202012Validator(tools[name]).validate(args)
-        result = doc.execute(name, args)
-        receipts.append(dict(name=name, arguments=args, result=result, call_index=len(receipts)))
+        assert "error" not in doc.execute(name, args, call_index=index)
     wire = dict(version=3, composition_update=None)
     Draft202012Validator(body["text"]["format"]["schema"]).validate(dict(result=wire))
     opening = dict(rows[0], text="Revised observation. A second sentence.")
-    assert apply(before, readings, wire, receipts)["utterances"] == [
+    assert apply(before, readings, wire, doc)["utterances"] == [
         opening,
         rows[1],
         dict(rows[3], text="Really?"),
     ]
     with pytest.raises(ValueError, match="version_mismatch"):
-        apply(before, readings, wire, receipts[:-1])
+        apply(before, readings, dict(wire, version=2), doc)
 
 
 def test_recheck_requires_the_surviving_exchange_even_when_the_original_task_succeeded():

@@ -7,7 +7,7 @@ A resumed step uses its saved request and saved result as they are.
 """
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from pydantic import ValidationError
 
@@ -58,7 +58,7 @@ class RoleStep:
     request: Callable
     # () -> the inputs this step is commissioned on, saved with its request.
     context: Callable
-    # (invocation, raw text) -> record to accept. Raises on invalid output.
+    # (invocation, role reply) -> record to accept. Raises on invalid output.
     parse: Callable
     # invocation -> repaired invocation, or None when no repair applies.
     repair: Callable | None = None
@@ -81,7 +81,7 @@ def run(step, *, journal, gateway, generation, command, manifest, totals, guard)
     record = None
     while invocation["status"] != "completed":
         prior = prior_attempt_usage(journal, invocation, profile, manifest=manifest)
-        raw, pending = gateway.call(
+        reply = gateway.call(
             invocation,
             profile,
             limits=command.limits,
@@ -91,17 +91,18 @@ def run(step, *, journal, gateway, generation, command, manifest, totals, guard)
         )
         try:
             if step.material is not None:
-                raw = step.material(invocation, raw, prior, profile, pending)
-            record = step.parse(invocation, raw)
+                text = step.material(invocation, reply.text, prior, profile, reply.pending)
+                reply = replace(reply, text=text)
+            record = step.parse(invocation, reply)
         except INVALID as error:
-            invocation = _reject(journal, invocation, pending, error)
+            invocation = _reject(journal, invocation, reply.pending, error)
             if step.repair is not None and (repaired := step.repair(invocation)) is not None:
                 invocation = repaired
                 continue
             raise RunFailure(
                 step.failure(error), run_id=command.run_id, invocation_id=invocation["invocation_id"]
             ) from None
-        invocation = journal.complete(record, response=pending)
+        invocation = journal.complete(record, response=reply.pending)
     if record is None:
         record = journal.output(invocation)
     prior = prior_attempt_usage(journal, invocation, profile, manifest=manifest)

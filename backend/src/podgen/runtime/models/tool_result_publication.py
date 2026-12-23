@@ -23,6 +23,22 @@ def prepare_result(
 ):
     bind_material_result(journal, root, data["name"], result)
     phase = journal.publication(root)
+    ref = stage_result(
+        phase,
+        data,
+        result,
+        history=history,
+        diagnostics=diagnostics,
+        record_call=record_call,
+        search_delivery=search_delivery,
+        reading_links=reading_links,
+    )
+    return phase, ref
+
+
+def stage_result(
+    phase, data, result, *, history, record_call, diagnostics=None, search_delivery=None, reading_links=None
+):
     phase.turn_index = data["turn_index"]
     phase.kind = "tool_result"
     if data["name"] in SEARCH_ACTIONS and diagnostics is not None:
@@ -34,5 +50,4 @@ def prepare_result(
         record["reading_links"] = reading_links
     if data["name"] in SEARCH_ACTIONS and search_delivery is not None:
         record["search_delivery_identity"] = search_delivery
-    result_ref = phase.event("source_tool_result", data=record, history=history)
-    return phase, result_ref
+    return phase.event("source_tool_result", data=record, history=history)

@@ -1,5 +1,7 @@
 """Structural revisions operate on a working copy and commit only the acknowledged version."""
 
+from itertools import count
+
 import pytest
 
 from podgen.domain.canonical import digest
@@ -10,7 +12,7 @@ SOURCE = dict(utterances=[dict(speaker="A", text="First words."), dict(speaker="
 GAP = dict(minimum_words=7, target_words=9, current_words=5)
 
 
-def finish(version, receipts, *, required=True, shortfall=None):
+def finish(version, document, *, required=True, shortfall=None):
     readings = dict(
         reader=dict(
             findings=[dict(priority="important")] if required else [],
@@ -25,7 +27,7 @@ def finish(version, receipts, *, required=True, shortfall=None):
         speakers=("A", "B"),
         composition=None,
         expected_hash=digest(SOURCE),
-        receipts=receipts,
+        document=document,
     )
 
 
@@ -34,7 +36,7 @@ def test_writing_tools_operate_in_speech_order_and_commit_by_version():
     receipts = []
 
     def edit(name, **args):
-        result = working.execute(name, args)
+        result = working.execute(name, args, call_index=len(receipts))
         receipts.append(
             dict(turn_index=len(receipts), call_index=len(receipts), name=name, arguments=args, result=result)
         )
@@ -50,41 +52,47 @@ def test_writing_tools_operate_in_speech_order_and_commit_by_version():
     assert [(u["index"], u["text"]) for u in page["utterances"]] == [(1, "One three."), (0, "Last words.")]
     assert page["version"] == 4 and "word_count" not in page
     assert SOURCE["utterances"][1]["text"] == "One two three."
-    output, _, proof = finish(4, receipts)
+    output, _, proof = finish(4, working)
     assert output == working.script()
     assert proof["application"]["edit_calls"] == [0, 1, 2, 3]
     with pytest.raises(ValueError, match="version_mismatch"):
-        finish(3, receipts)
+        finish(3, working)
     receipts[1]["result"]["version"] += 1
     with pytest.raises(ValueError, match="replay_mismatch"):
-        finish(4, receipts)
+        ScriptDocument(SOURCE).replay(receipts)
 
 
 def test_invalid_edit_can_be_corrected_without_corrupting_the_draft():
     document = ScriptDocument(SOURCE)
-    assert "error" in document.execute(
+    calls = count()
+
+    def edit(name, args):
+        return document.execute(name, args, call_index=next(calls))
+
+    assert "error" in edit(
         "insert_text", dict(before_index=None, utterances=[dict(speaker="C", text="New.")])
     )
-    assert "error" in document.execute("move_text", dict(first_index=0, last_index=1, before_index=1))
-    assert "error" in document.execute("delete_text", dict(index=1, quote="unknown"))
+    assert "error" in edit("move_text", dict(first_index=0, last_index=1, before_index=1))
+    assert "error" in edit("delete_text", dict(index=1, quote="unknown"))
     assert document.version == 0 and document.script() == SOURCE
-    document.execute("replace_text", dict(index=1, quote=None, replacement="Yes. Yes."))
-    assert "error" in document.execute("replace_text", dict(index=1, quote="Yes.", replacement="No."))
+    edit("replace_text", dict(index=1, quote=None, replacement="Yes. Yes."))
+    assert "error" in edit("replace_text", dict(index=1, quote="Yes.", replacement="No."))
     assert document.version == 1
-    assert document.execute("delete_text", dict(index=1, quote=None))["deleted"] == 1
-    assert document.execute(
-        "insert_text", dict(before_index=None, utterances=[dict(speaker="B", text="Maybe.")])
-    )["inserted"] == [2]
-    assert "error" in document.execute("delete_text", dict(index=1, quote=None))
+    assert edit("delete_text", dict(index=1, quote=None))["deleted"] == 1
+    assert edit("insert_text", dict(before_index=None, utterances=[dict(speaker="B", text="Maybe.")]))[
+        "inserted"
+    ] == [2]
+    assert "error" in edit("delete_text", dict(index=1, quote=None))
     assert document.script()["utterances"][-1]["text"] == "Maybe."
+    assert finish(3, document)[2]["application"]["edit_calls"] == [3, 5, 6]
 
 
 def test_short_script_can_still_be_saved_after_ending_the_length_only_turn():
-    assert finish(0, [], required=False, shortfall=GAP)[0] == SOURCE
+    assert finish(0, ScriptDocument(SOURCE), required=False, shortfall=GAP)[0] == SOURCE
     with pytest.raises(ValueError, match="revision_is_noop"):
-        finish(0, [])
+        finish(0, ScriptDocument(SOURCE))
     with pytest.raises(ValueError, match="revision_is_noop"):
-        finish(0, [], shortfall=GAP)
+        finish(0, ScriptDocument(SOURCE), shortfall=GAP)
 
 
 def test_shortfall_revision_can_edit_joins_and_resume_without_counting_down_to_a_quota():
@@ -93,7 +101,7 @@ def test_shortfall_revision_can_edit_joins_and_resume_without_counting_down_to_a
 
     def edit(name, **arguments):
         turn = len(receipts)
-        result = session.execute(name, arguments)
+        result = session.execute(name, arguments, call_index=turn)
         assert "words_missing" not in result and "word_count" not in result
         receipts.append(dict(turn_index=turn, call_index=turn, name=name, arguments=arguments, result=result))
         return result
@@ -107,7 +115,7 @@ def test_shortfall_revision_can_edit_joins_and_resume_without_counting_down_to_a
     edit("replace_text", index=index, quote="One more.", replacement="Next.")
     edit("move_text", first_index=index, last_index=index, before_index=1)
     page = edit("read_script", first_index=0, last_index=1)
-    output, _, proof = finish(session.version, receipts, required=False, shortfall=GAP)
+    output, _, proof = finish(session.version, session, required=False, shortfall=GAP)
     expected = ["First words from home.", "Next.", "One three."]
     assert [row["text"] for row in page["utterances"]] == expected
     assert [row["text"] for row in output["utterances"]] == expected

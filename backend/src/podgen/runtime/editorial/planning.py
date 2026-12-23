@@ -248,8 +248,8 @@ def execute_planning_stage(
             plan_revision_check=editorial_inputs.get("revision_check"),
         )
 
-    def parse(invocation, raw):
-        reply = load_unique_json(raw)
+    def parse(invocation, response):
+        reply = load_unique_json(response.text)
         wire_output, output = interpret_response(
             stage, reply, command, manifest, materials, references, candidate, editorial_inputs
         )

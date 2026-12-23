@@ -31,14 +31,14 @@ def test_reading_exceeds_old_turn_and_call_limits_and_recovers_final_publication
         gateway = ModelGateway(
             journal, lambda _: OpenAIProvider("local", http_client=client), source_corpus=corpus
         )
-        text, _ = gateway.call(
+        reply = gateway.call(
             journal.root.copy(),
             profile,
             limits=limits,
             totals=dict(input=0, output=0),
             guard=lambda: None,
         )
-        assert text == '{"answer":"done"}'
+        assert reply.text == '{"answer":"done"}'
         assert len(corpus.calls) == 26 and len(sent) == 27
         # Lose the pending role publication, keeping the committed provider reply.
         assert journal.root["status"] == "tool_running" and "response_record_id" not in journal.root

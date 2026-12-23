@@ -9,6 +9,7 @@ from podgen.writing.projections import role_payload, validate_model_content
 from podgen.writing.prompts import RoleInstructions
 from podgen.writing.prompts.composition import identity, render
 from podgen.writing.research_materials.pinning import role_instructions
+from podgen.writing.revision.contracts import response_mode
 
 from .compiler import response_request
 from .source_tool_contract import bind, catalog_view
@@ -182,7 +183,8 @@ def compile_reading_request(
     body = bind(
         compile_body(body, stage, profile, reader_response_transport), stage, profile, source_tool_contract
     )
-    if base_stage(stage) == "revise" and (inputs.get("revision_operation") or {}).get("mode") == "structural":
+    operation = inputs.get("revision_operation")
+    if base_stage(stage) == "revise" and operation and response_mode(operation) == "structural":
         from podgen.writing.revision.tools import definitions
 
         tools = revision_tools or definitions(materials.speaker_labels)
