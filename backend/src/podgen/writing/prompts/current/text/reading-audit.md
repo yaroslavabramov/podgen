@@ -259,7 +259,15 @@ Essential supported meaning, factual conditions and useful contribution to retai
 {{endsection}}
 
 {{section dependent_passages}}
-Quote all passages that must change with this repair. Outside explicit permissions only a reply opening can be adjusted together with its edited setup.
+Quote passages that depend on this repair and explain the link. The writer can also fix consequences elsewhere in the conversation.
+{{endsection}}
+
+{{section dialogue.sequence_ranges}}
+Identify each exchange that needs rebuilding. The writer can also edit individual turns throughout the script.
+{{endsection}}
+
+{{section dialogue.anchors}}
+First and last turns of the exchange in script order, inclusive.
 {{endsection}}
 
 {{section assignment_results.dialogue}}

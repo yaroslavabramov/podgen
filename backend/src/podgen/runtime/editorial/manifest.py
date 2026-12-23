@@ -178,12 +178,12 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
     manifest[cost_budget.KEY] = run_cost_policy(profiles, journal, command)
     if budget:
         manifest["solo_word_budget"] = budget
-    if context := behavior.revision_context_for(materials.format):
-        manifest[REVISION_CONTEXT_KEY] = context
+    context = behavior.revision_context_for(materials.format)
+    manifest[REVISION_CONTEXT_KEY] = context
     from podgen.writing.revision.tools import definitions as script_tools
 
     manifest["revision_tools"] = script_tools(materials.speaker_labels)
-    manifest["revision_response_schemas"] = revision_schemas()
+    manifest["revision_response_schemas"] = revision_schemas(context)
     manifest[prompt_cache.KEY] = cache_layout
     if offered("draft"):
         manifest["writer_response_contract"] = contract_pin(manifest, materials.speaker_labels)

@@ -36,7 +36,7 @@ def prepare(
             if composition is not None:
                 raise ContractError("revision_scope_required")
             return None
-        manifest = dict(revision_response_schemas=script_revision.schemas())
+        manifest = dict(revision_response_schemas=script_revision.schemas(revision_context_contract))
     context = revision_context_from_manifest(manifest) if snapshot else revision_context_contract
     selection = script_revision.operation(
         script,

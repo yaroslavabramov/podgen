@@ -1,119 +1,135 @@
-"""A dialogue repair includes its consequences, without granting an independent rewrite."""
+"""Dialogue edits can reach the whole conversation. Both reviewers inspect the resulting changes."""
 
 from copy import deepcopy
+from dataclasses import replace
+from uuid import uuid4
 
 import pytest
+from jsonschema import Draft202012Validator
 
 import podgen.runtime.editorial.revision as script_revision
 from podgen.domain.canonical import digest
 from podgen.domain.errors import ContractError
+from podgen.runtime.editorial.turns import request_payload
+from podgen.runtime.evaluation.preview import preview_request
+from podgen.runtime.models.messages_wire import messages_request
+from podgen.writing.author_reply import wire_schema
 from podgen.writing.prompts import load_role
+from podgen.writing.reading_audit.recheck_changes import comparison
 from podgen.writing.reading_audit.registry import schema
 from podgen.writing.reading_audit.validation import validate
-from podgen.writing.revision.context import COMPACT_VERSION, DIALOGUE_VERSION
+from podgen.writing.revision.context import DIALOGUE_VERSION
 from podgen.writing.revision.verification import bind_assignments, compare_turns
+from tests.assignment_cases import audited_case
 from tests.reading_audit_cases import recheck_context, report
-from tests.revision_cases import reviews_for, scope
+from tests.revision_cases import composition, reviews_for
+from tests.source_excerpt_cases import release
 
 
 def script(*texts):
     return dict(utterances=[dict(speaker=("ПАВЕЛ", "АННА")[i % 2], text=t) for i, t in enumerate(texts)])
 
 
-def operation(before, readings, version=DIALOGUE_VERSION):
-    return script_revision.operation(before, readings, 0, revision_context_contract=version)
-
-
-def apply(before, selection, edits):
+def apply(before, readings, wire, version=0):
+    selection = script_revision.operation(
+        before, readings, version, revision_context_contract=DIALOGUE_VERSION
+    )
     return script_revision.apply(
         selection,
-        dict(edits=edits, composition_update=None),
+        wire,
         script=before,
         composition=None,
-        speakers=["ПАВЕЛ", "АННА"],
+        speakers={row["speaker"] for row in before["utterances"]},
         expected_hash=digest(before),
+    )[0]
+
+
+@pytest.mark.parametrize("version", [0, 1, 2])
+def test_author_can_fix_the_rest_of_a_turn_and_a_distant_reply(version):
+    before = script(
+        "Six months. They kept it going for half a year.", "Who paid?", "The town.", "All six months?"
     )
-
-
-@pytest.mark.parametrize(
-    "origin,setup,reply,updated,answer",
-    [
-        ("reader", "Два завода работали полгода.", "Полгода?", "Работали два завода.", "Сразу два?"),
-        (
-            "fact",
-            "Книга оправдала Томсона.",
-            "Хоть кого-то оправдали.",
-            "Репутация Томсона улучшилась.",
-            None,
-        ),
-    ],
-)
-def test_author_can_fix_the_reply_only_with_its_setup(origin, setup, reply, updated, answer):
-    before = script(setup, reply + " А что Филд?", "Он искал деньги.")
-    readings = reviews_for(before, setup)
-    if origin == "reader":
-        readings["reader"], readings["fact"] = readings["fact"], readings["reader"]
-    legacy = operation(before, readings, COMPACT_VERSION)
-    selection = operation(before, readings)
-    assert selection["targets"][:-1] == legacy["targets"]
-    assert script_revision.model_operation(selection)["targets"][-1] == dict(
-        target_id="T2", utterance_index=1, text=reply, reply_to=0
-    )
-    edit = dict(operation="replace", target_id="T1", text=updated)
-    dependent = dict(operation="delete", target_id="T2")
-    if answer:
-        dependent.update(operation="replace", text=answer)
-    with pytest.raises(ValueError, match="revision_reply_requires_setup_edit"):
-        apply(before, selection, [dependent])
-    with pytest.raises(ValueError, match="revision_reply_requires_setup_edit"):
-        apply(
-            before,
-            selection,
-            [dependent, dict(operation="insert", target_id="B1", utterances=before["utterances"][:1])],
-        )
-    with pytest.raises(ValueError, match="revision_target_not_offered"):
-        apply(before, legacy, [edit, dependent])
-    current, state, proof = apply(before, selection, [dependent, edit])
-    assert current == script(updated, (answer + " " if answer else "") + "А что Филд?", "Он искал деньги.")
-
-
-def test_no_permission_chaining_or_duplicate_grants_and_either_speaker_can_reply():
-    old = script("Начало.", "Книга.", "Эта книга важна.", "Почему?")
-    readings = reviews_for(old, "Книга.", index=1)
-    assert [t.get("reply_to") for t in operation(old, readings)["targets"] if "reply_to" in t] == [1]
-    readings["fact"]["revision_scope"]["dependent_passages"] = [
-        dict(reason="Depends on book.", anchors=[dict(utterance_index=2, quote="Эта книга важна.")])
+    readings = reviews_for(before, "Six months.")
+    edits = [
+        dict(operation="replace", target_id="U0", text="They kept it going."),
+        dict(operation="replace", target_id="U3", text="The town paid for everything?"),
     ]
-    targets = operation(old, readings)["targets"]
-    assert len([t for t in targets if t.get("utterance_index") == 2]) == 1
-    assert not any(t.get("reply_to") == 1 for t in targets)
-    old["utterances"][2]["speaker"] = "АННА"
-    assert not any("reply_to" in t for t in operation(old, readings)["targets"])
+    current = apply(before, readings, dict(edits=edits, composition_update=None), version)
+    assert current == script("They kept it going.", "Who paid?", "The town.", "The town paid for everything?")
+    _, checks = compare_turns(before, current, dialogue=True)
+    assert [c["current_range"] for c in checks] == [[0, 1], [2, 3]]
+    changes, _ = comparison(before, current)
+    assert [c["before"][0]["index"] for c in changes] == [0, 3]
 
 
-def test_sequence_end_is_a_setup_and_does_not_open_new_boundaries():
-    old = script("Начало.", "Полгода.", "Полгода? Почему?", "Так вышло.")
-    readings = reviews_for(old, "Начало.")
-    anchors = [dict(utterance_index=i, quote=u["text"]) for i, u in enumerate(old["utterances"][:2])]
-    readings["fact"]["revision_scope"] = scope(
-        "sequence", anchors, sequence_ranges=[dict(anchors=anchors, reason="Rebuild exchange.")]
+def test_independent_reply_edit_and_insertions_use_original_indices():
+    before = script("Two factories.", "Six months?", "One closed.", "Which one?")
+    readings = reviews_for(before, "Two factories.")
+    edits = [
+        dict(operation="delete", target_id="U1"),
+        dict(operation="insert", target_id="B4", utterances=script("The first.")["utterances"]),
+        dict(operation="insert", target_id="B2", utterances=[dict(speaker="АННА", text="Both survived?")]),
+    ]
+    wire = dict(edits=edits, composition_update=None)
+    assert apply(before, readings, wire) == script(
+        "Two factories.", "Both survived?", "One closed.", "Which one?", "The first."
     )
-    selection = operation(old, readings)
-    target = next(t for t in selection["targets"] if t.get("reply_to") == 1)
-    assert not any(t.get("before_utterance_index") == 3 for t in selection["targets"])
-    current, _, _ = script_revision.apply(
-        selection,
+    with pytest.raises(ValueError, match="revision_target_not_offered"):
+        apply(
+            before, readings, dict(edits=[dict(operation="delete", target_id="U4")], composition_update=None)
+        )
+
+
+@pytest.mark.parametrize("scale", ["local", "sequence"])
+def test_dialogue_request_matches_the_operations_the_product_applies(scale, monkeypatch):
+    materials, _, before, readings, profile = audited_case(scale)
+    original = materials.packet.assignment
+    other = original.speakers[0].model_copy(update={"label": "Listener"})
+    assignment = original.model_copy(update=dict(format="dialogue", speakers=[*original.speakers, other]))
+    materials = replace(materials, packet=materials.packet.model_copy(update=dict(assignment=assignment)))
+    rows = before["utterances"]
+    rows[1]["speaker"] = other.label
+    rows.append(dict(speaker=other.label, text="Later reference."))
+    readings["reader"]["revision_scope"]["dependent_passages"] = [
         dict(
-            edits=[dict(operation="delete", target_id=target["target_id"])],
-            sequences=[dict(range_id="R1", utterances=script("Завод.", "Он закрылся.")["utterances"])],
-            composition=dict(main_question="Q", listener_promise="P", route_summary="R", decisions=[]),
-        ),
-        script=old,
-        composition=None,
-        speakers=["ПАВЕЛ", "АННА"],
-        expected_hash=digest(old),
+            anchors=[dict(utterance_index=3, quote="Later reference.")],
+            reason="Refers to the original claim.",
+        )
+    ]
+    body = preview_request(
+        uuid4(),
+        "revise-1",
+        profile("revise-1"),
+        materials,
+        draft=before,
+        reader_feedback=readings["reader"],
+        fact_feedback=readings["fact"],
     )
-    assert current == script("Завод.", "Он закрылся.", "Почему?", "Так вышло.")
+    operation = request_payload(body)["revision_operation"]
+    assert operation["editable_turns"] == "all"
+    assert operation["dependent_passages"][0]["reason"] == "Refers to the original claim."
+    _, _, _, manifest = release(monkeypatch, materials, profile)
+    pinned = manifest["revision_response_schemas"][operation["mode"]]
+    assert wire_schema(pinned, speaker_labels=materials.speaker_labels) == body["text"]["format"]["schema"]
+    native = messages_request(body)
+    assert "original zero-based script indices" in str(native["output_config"])
+    assert "reply_to" not in str(native)
+    edits = [
+        dict(operation="delete", target_id="U2"),
+        dict(operation="replace", target_id="U3", text="Really?"),
+    ]
+    opening = dict(rows[0], text="Revised observation.")
+    if scale == "sequence":
+        scene = dict(range_id=operation["sequences"][0]["range_id"], utterances=[opening, rows[1]])
+        wire = dict(edits=edits, sequences=[scene], composition=composition())
+    else:
+        edits.append(dict(operation="replace", target_id="U0", text=opening["text"]))
+        wire = dict(edits=edits, composition_update=None)
+    Draft202012Validator(body["text"]["format"]["schema"]).validate(dict(result=wire))
+    assert apply(before, readings, wire)["utterances"] == [opening, rows[1], dict(rows[3], text="Really?")]
+    edits.append(dict(operation="delete", target_id="U0"))
+    with pytest.raises(ValueError, match="overlap"):
+        apply(before, readings, wire)
 
 
 def test_recheck_requires_the_surviving_exchange_even_when_the_original_task_succeeded():
@@ -158,22 +174,6 @@ def test_checks_follow_actual_insertions_deletions_and_local_references_after_in
         ([5, 5], [4, 5]),
     ]
     assert not compare_turns(old, old, dialogue=True)[1]
-
-
-def test_rewrite_guidance_follows_the_actual_offer_even_with_the_same_pinned_forms():
-    before = script("Work took six months.", "Six months?", "Yes.")
-    readings = reviews_for(before, "six months")
-    manifest = dict(revision_response_schemas=script_revision.schemas())
-
-    def guidance(selection):
-        return str(script_revision.bound_schema(manifest, selection))
-
-    last = reviews_for(before, "Yes.", index=2)
-    assert "reply_to" not in guidance(operation(before, last))
-    assert "reply_to" in guidance(operation(before, readings))
-    readings["fact"]["revision_scope"]["scale"] = "whole_episode"
-    whole = guidance(operation(before, readings))
-    assert "reply_to" not in whole and "shortfall" not in whole
 
 
 def test_only_dialogue_reviews_receive_exchange_instructions():

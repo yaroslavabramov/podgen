@@ -10,15 +10,17 @@ Solve each required `problem`. The `action` proposes a remedy. Judge `preserve` 
 
 {{include:spoken-detail.md|rstrip}}
 
-When asked to thin a passage, keep the action that explains the decision or reaction. Let the passage get shorter. Do not replace cut details with other figures, summarize the list or transfer it to another speaker. Check later echoes against your changes.
+When asked to thin a passage, keep the action that explains the decision or reaction. Let the passage get shorter. Do not replace cut details with other figures, summarize the list or transfer it to another speaker.
 
 Keep the existing completion unless an assignment changes it. When rebuilding an ending, write the whole passage with its transition. The last line may change.
 
 {{include:ending-content.md|rstrip}}
 
-## What you may edit
+## Check the revised conversation
 
-`revision_operation` alone defines permissions. Follow any explicit `constraint`. Read across each join and restore any necessary connection.
+The anchors locate problems. You can edit any turn needed to resolve them, including later references and dependencies the reviewers missed. Leave unrelated speech intact. Read across each join.
+
+Check each new detail against the surviving speech and your other edits. When a fact or quantity changes, recheck the chronology, calculations, comparisons and conclusions that depend on it. Make sure each speaker's reaction still makes sense.
 
 After cutting or changing a premise, read the resulting exchange without the old wording. Check what the rest of the turn and the other speaker's response take for granted. Keep a necessary supported cue or adapt the dependent words to what listeners actually hear. Preserve an independent contribution. Never restore a rejected claim to save a reaction.
 

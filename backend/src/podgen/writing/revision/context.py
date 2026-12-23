@@ -4,7 +4,7 @@ from podgen.domain.errors import ContractError
 
 KEY = "revision_context_contract"
 COMPACT_VERSION = "script-edit-assignment/3"
-DIALOGUE_VERSION = "script-edit-assignment/4"
+DIALOGUE_VERSION = "script-edit-assignment/6"
 SOLO_VERSION = "script-edit-assignment/5"
 
 

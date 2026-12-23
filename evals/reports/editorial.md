@@ -1931,6 +1931,34 @@ join and evidence checks but omitted those two directions. Their effect
 on this output is unknown. Keep edit access and scene reasoning separate
 when evaluating changes.
 
+### Dialogue revisions can reach any turn
+
+New dialogue runs use the original turn indices for replacements, deletions
+and insertions. The reviewers identify the work and related passages. The
+author can follow a dependency beyond those locations in the same response.
+The dialogue revision prompt again checks dependent quantities and each new
+detail against surviving speech and other edits. Review criteria, sequence
+replacements, solo editing and the revision limit are unchanged.
+
+Offline check on the three ice edits in run `7c9eda5e`. Rebuilt the archived
+Messages requests and compared current production requests with fresh
+previews on the same scripts, reviews, plan, sources and model profiles.
+The author instructions, edit addresses and response schema changed.
+All 28, 8 and 2 assignments respectively stayed identical.
+
+Re-encoded saved edits using the resulting whole turns. All three scripts,
+the reader's 20, 5 and 2 change checks and the fact checker's before/after
+windows matched the archive. In a separate in-memory check, substituting
+the saved second-pass wording of turn 90 during the first pass changed only
+that turn and reached both comparisons. No new prose, provider calls or
+changes to the saved episode.
+
+The first edit-address payload shrank from 26,149 to 5,427 JSON characters.
+Returning whole changed turns increased the reconstructed response from
+17,130 to 24,269 characters. These are not token or cost measurements.
+Whether the author repairs the petition and voyage unaided, leaves unrelated
+speech intact and needs fewer rounds remains untested.
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.

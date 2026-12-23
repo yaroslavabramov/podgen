@@ -124,10 +124,12 @@ def describe_fact(schema, *, recheck):
 
 
 def describe_dialogue(schema, assignments):
-    for definition in schema["$defs"].values():
-        props = definition.get("properties", {})
-        if "dependent_passages" in props:
-            props["dependent_passages"]["description"] = prompt_text("reading-audit", "dependent_passages")
+    definitions = schema["$defs"]
+    _fields(definitions["PinpointAssessment"], "dependent_passages")
+    _fields(
+        definitions["SequenceAssessment"], "dependent_passages", sequence_ranges="dialogue.sequence_ranges"
+    )
+    _fields(definitions["SequenceRange"], anchors="dialogue.anchors")
     if any(row["origin"] == "dialogue" for row in assignments):
         schema["properties"]["assignment_results"]["description"] = prompt_text(
             "reading-audit", "assignment_results.dialogue"
