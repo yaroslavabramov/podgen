@@ -1898,6 +1898,39 @@ The script retained only the captain's figure alongside Tudor's target.
 The episode stopped before synthesis at the script revision limit.
 Text calls through this stop cost $5.810310, including planning.
 
+### Which dialogue defects came from editing?
+
+Reapplied 15 saved author responses from seven dialogue runs through the
+current edit code at `a01661c3`. All reproduced the archived scripts.
+The two penicillin revisions from November, one December cable revision
+and two early 12 December hour revisions now offer additional reply
+openings. The later 12 December hour run, both runs on the 15 December
+draft and the ice episode reproduced all ten original permission sets.
+This offline check reused the reviews and edits without new calls,
+prompt overrides or manual corrections.
+
+On ice, the first author received 28 tasks. The reader checked those
+tasks and 20 joins. The 11 subsequent findings across both roles include
+two objections to the same petition wording. The fact checker classified
+the 1837 to 1833 jump of “a few months” as a regression even though both
+dates and the transition were present in the draft. Neither that transition
+nor the disputed sentence about the petition was editable on the first pass.
+Count changes against actual text and permissions before attributing errors.
+
+This restriction predates the prompt cuts. On 15 and 19 December the same
+140-turn draft and 11 factual tasks let the author change a request but
+left the contrary conclusion in the same turn outside the edit targets.
+The 15 December check caught it and the next edit fixed it. On 19 December
+both reviewers ultimately accepted the surviving contradiction.
+
+The ice writer could replace the entire voyage exchange. It introduced
+Tudor's threshold while retaining the reaction to the captain's figure.
+The 19 December dialogue rewrite explicitly asked to check dependent
+quantities and new details against other edits. The ice request retained
+join and evidence checks but omitted those two directions. Their effect
+on this output is unknown. Keep edit access and scene reasoning separate
+when evaluating changes.
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.
