@@ -295,6 +295,28 @@ but only four were the highest ranked window of their own source. That
 comparison filters saved ranks without rescoring. No generation, manual
 script edits or product changes.
 
+**What the reranker received.** Both ice reviews used the same tool
+description, which asks for a focused question and permits names, numbers
+or phrases for wording. All 23 and 28 searches respectively used lists of
+terms. The same string drives every retrieval branch and each passage
+comparison. The reviewer’s script and reason for searching stay outside
+the reranker.
+
+In E53 only the lexical branch supplied the target (64th). It ranked
+122nd after fusion and 18th after reranking. Replaying the original query
+on the frozen 183 candidates reproduced every score and rank. Three manual
+questions then changed only the reranker input. A separate local replay
+used each question for the full search over the same 64 documents.
+
+| Question | Frozen 183 | Full search |
+| --- | ---: | ---: |
+| Did Biligiri add windows and a verandah when he converted the ice house into Castle Kernan? | 11 | 12 |
+| What changes were made to the ice house in Madras when it became a private residence? | 46 | Absent from candidates |
+| Did the ice house in Madras get windows and verandahs when it was converted into a home? | 13 | 11 |
+
+None reached the first six. These probes test phrasing on one passage.
+They do not measure how a different tool description affects agent choices.
+
 ### A known interview in the Louvre revision, 20 December
 
 In `2fe5dd51` the planner searched all documents for both the police
