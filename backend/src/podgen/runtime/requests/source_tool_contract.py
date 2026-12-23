@@ -145,7 +145,7 @@ def role_definitions(contract, stage, provider):
     if fact:
         replacements["request_research"] = contract["fact_request_research"]
         if navigation_enabled(contract, stage):
-            replacements["search_sources"] = contract["fact_search_sources"]
+            replacements.update((tool["name"], tool) for tool in contract["fact_search_tools"])
     result = deepcopy(
         [
             replacements.get(tool["name"], tool)

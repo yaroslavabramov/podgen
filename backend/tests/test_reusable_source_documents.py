@@ -9,10 +9,11 @@ import pytest
 
 from podgen.domain.errors import AccessDenied, Conflict
 from podgen.persistence.database import query
-from podgen.retrieval import RetrievalUnavailable
+from podgen.retrieval import QueryRejected, RetrievalUnavailable
 from podgen.retrieval.config import streaming_profile
 from podgen.retrieval.streaming import StreamingSearch
 from podgen.runtime.editorial.search import StreamingSearchIndex
+from podgen.writing.retrieval_policy import DiversePersistentSearch
 from tests.source_search_support import TinyModels
 from tests.support.reusable_source_documents import (
     build,
@@ -22,6 +23,40 @@ from tests.support.reusable_source_documents import (
 )
 from tests.support.source_search_index import admitted, writing_run
 from tests.support.streaming_source_search import CharacterModels
+
+
+def test_keyword_pages_match_words_in_admitted_sources_and_stay_separate_from_questions(repo, scope):
+    network = TinyModels()
+    journal, ref = admitted(repo, scope[0])
+    docs = {
+        "S1": document("The house had windows on both sides of the entrance."),
+        "S2": document("The ice house had windows overlooking the road."),
+        "S3": document("The court acquired the estate in 1913."),
+        "S4": document("The ice house was rebuilt with multiple windows and circular verandahs."),
+    }
+    search = build(journal, ref, docs, network)
+    search.cards["M1"] = [("S2", 0, len(docs["S2"].text)), ("S3", 0, len(docs["S3"].text))]
+    before = network.embedded
+    query = DiversePersistentSearch(query="windows verandah", within=None, offset=0, ranking="bm25")
+
+    def matches(**changes):
+        return [hit["source_id"] for hit in search.search(query.model_copy(update=changes))["hits"]]
+
+    page = search.search(query)
+    assert page["hits"][0]["source_id"] == "S4"
+    assert set(matches()) == {"S1", "S2", "S4"}
+    assert matches(query="verandah") == ["S4"]
+    assert matches(within="M1") == ["S2"]
+    assert matches(within="S3") == []
+    assert matches(query="1913") == ["S3"]
+    assert matches(query="unrecorded") == []
+    with pytest.raises(QueryRejected):
+        matches(query="")
+    assert network.embedded == before
+    semantic = search.search(query.model_copy(update=dict(ranking="hybrid")))
+    assert semantic["result_version"] != page["result_version"]
+    with pytest.raises(Conflict, match="source_search_result_version_mismatch"):
+        matches(result_version=semantic["result_version"])
 
 
 def test_two_batches_at_same_cursor_cannot_both_publish_distinct_ranges(repo, scope):

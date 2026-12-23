@@ -9,6 +9,7 @@ from jsonschema import Draft202012Validator, ValidationError
 from podgen.domain.canonical import load_unique_json
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied, Conflict, ContractError, RunFailure
+from podgen.domain.source_tools import SEARCH_ACTIONS
 from podgen.persistence.private_journal.contracts import operation_id
 from podgen.runtime.editorial.attempts import MaterialPending
 from podgen.runtime.models import reading_view
@@ -94,12 +95,14 @@ def execute_tool(journal, root, corpus, contract, call, index, step, guard, hist
             from podgen.retrieval import RetrievalUnavailable
 
             try:
+                # Both rankings and their continuations use one authorized reader.
+                # Keep the requested tool name on the receipt and provider wire.
                 resolved = history.reading.resolve(call["name"], arguments, turn)
                 result = (
                     unknown_reference(call["name"])
                     if resolved is None
                     else execute(
-                        "search_sources" if call["name"] == "continue_search" else call["name"],
+                        "search_sources" if call["name"] in SEARCH_ACTIONS else call["name"],
                         resolved,
                         read_id=data["read_id"],
                         max_read_chars=contract.get("max_read_chars", 2400),

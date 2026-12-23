@@ -23,11 +23,12 @@ from tests.support.source_search_index import admitted
 from tests.support.source_tool_runtime import final
 
 
-def test_search_pages_keep_scope_and_reject_unknown_links_after_restart(repo, scope, monkeypatch):
+@pytest.mark.parametrize("search", ["search_sources", "search_keywords"])
+def test_search_pages_keep_scope_and_reject_unknown_links_after_restart(repo, scope, monkeypatch, search):
     store, ref = admitted(repo, scope[0])
     monkeypatch.setattr("podgen.retrieval.streaming.models", lambda _: TinyModels())
     index = StreamingSearchIndex(store, ref, streaming_profile())
-    packet = materials("First bacteria observation.")
+    packet = materials("Observation without the search term.")
     packet.runtime_admissions = []
     for i in range(2, 14):
         text = f"Retained bacteria measurement {i}."
@@ -64,14 +65,15 @@ def test_search_pages_keep_scope_and_reject_unknown_links_after_restart(repo, sc
         ]
         assert not any(
             field in json.dumps(results)
-            for field in ("result_version", "next_offset", "aliases_of", "reading_links")
+            for field in ("result_version", "next_offset", "aliases_of", "reading_links", "ranking")
         )
         if turn == 0:
             batch = [
-                call(1, "search_sources", query="bacteria", within=None),
+                call(1, search, query="bacteria", within=None),
                 call(2, "continue_search", ref="Q1"),
             ]
         elif turn == 1:
+            assert results[0]["total_hits"] == (12 if search == "search_keywords" else 13)
             assert results[1]["error"] == "unknown_search_page" and results[1]["next_action"]
             batch = [call(3, "continue_search", ref=results[0]["next_page"])]
         elif turn == 2:
@@ -110,6 +112,7 @@ def test_search_pages_keep_scope_and_reject_unknown_links_after_restart(repo, sc
         for e in journal.receipts
         if e["event_kind"] == "source_tool_result"
     ]
+    assert records[0]["name"] == search
     assert records[0]["result"]["result_version"] == records[2]["result"]["result_version"]
     assert "search_delivery_identity" not in records[1]
     assert records[2]["search_delivery_identity"]["passages"]

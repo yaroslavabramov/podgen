@@ -234,7 +234,7 @@ For any new comparison record the initial dossier, eligible document set, follow
 
 ## Search
 
-* All 113 audited requests offering search across three planning experiments had lost the cross-language explanation and shared-text warning. Production restored the descriptions on one hybrid `search_sources` tool. Separate question and exact-string tools ran in a three-turn trial on 14 December. The planner tried both but opened no search hit before ordering research. The trial produced no plan. Keep the single tool.
+* All 113 audited requests offering search across three planning experiments had lost the cross-language explanation and shared-text warning. Production restored the descriptions on one hybrid `search_sources` tool. Separate question and exact-string tools ran in a three-turn trial on 14 December. The planner tried both but opened no search hit before ordering research. The trial produced no plan. See the [later keyword lookup](#separate-keyword-lookup-23-december).
 * Searching documents and commissioning research are distinct operations. The [two-host recording comparison](editorial.md#which-recording-used-which-settings) identifies exactly which drafts exposed document tools. None of the teller variants could commission research.
 * On 14 December, routing short queries to the word matcher lost six known passages and gained one. Hits fell from 32 to 27 on 43 formulations of 16 targets (`1a304ad4`, six links, 2,400 characters per read). The separate live choice trial used contiguous strings (`8f8a4d83`). Neither change shipped.
 * Showing the whole ranked window shipped in `76ac9edb`. Visible targets rose from 15 to 27 on those 43 formulations. Across 59 queries, opening all six links for 9,600 characters still reached 48 targets before and after. Replacing positions with reading links on 20 December preserved the ranked hits. None of those measures establishes which evidence a reviewer actually used.
@@ -352,6 +352,42 @@ Retain global retrieval and its first page. Evaluate a separate lookup
 for a specific missing detail before a cut. No evidence yet that showing
 extra results by default improves editorial decisions. Offline only,
 no changes to scripts, prompts or production retrieval.
+
+### Separate keyword lookup, 23 December
+
+New writing runs offer `search_keywords` alongside `search_sources` wherever
+passage search was available. Use the former for distinctive source words,
+names and numbers. The latter keeps its hybrid ranking for questions.
+The fact checker can try a missing detail before requesting a cut. No
+automatic second call, query-length routing or restriction to cited sources.
+Both tools use the same authorized index, original-text links and pagination.
+BM25 scores matching words independently using PostgreSQL word positions
+and frequencies in the requested collection. It skips neural reranking.
+
+Replayed the same 85 queries and marked passages above on PostgreSQL.
+Kept the original document sets, tokenizer and window boundaries. Used
+stand-in vectors in an isolated database and disabled query inference for
+the keyword replay. Compared against the saved hybrid pages. All 510
+keyword links opened the matching preview in the original text.
+
+| First six contain a marked passage | Ice | Cable | Louvre | Extra Louvre | Total |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Archived hybrid | 23 | 3 | 7 | 17 | 50 |
+| Product keyword search | 22 | 3 | 9 | 15 | 49 |
+| Found by either search | 27 | 3 | 10 | 17 | 57 |
+
+Seven extra hits covered five distinct passages. Keywords alone lost
+eight hits. In `d0066840`, S18 rose from 58th to sixth for E48 and 18th
+to fourth for E53. E21 still missed. A separate replay on the original
+index with the real local models reproduced the hybrid E53 page.
+The long Louvre train query missed Modane in both lists. A manual
+query for `Modane` alone found S17 first, outside the 85 scored queries.
+
+Compared full request previews with `7c9eda5e` planning and `d0066840`
+fact review. Only search and reading tool declarations and the fact
+review's search instructions changed. No script edits or paid calls.
+The union measures availability across two pages. How often the model
+chooses the useful lookup and whether it changes a verdict remain open.
 
 ### A known interview in the Louvre revision, 20 December
 

@@ -22,7 +22,7 @@ from podgen.retrieval.diversity import group
 from podgen.retrieval.preview import page
 from podgen.retrieval.streaming import StreamingSearch
 from podgen.runtime.editorial.search import StreamingSearchIndex
-from podgen.writing.research_materials.tool_catalog import search as search_declaration
+from podgen.writing.research_materials.tool_catalog import searches
 from podgen.writing.source_catalog import Source
 from tests.source_search_support import TinyModels
 from tests.support.source_search_index import admitted
@@ -241,11 +241,13 @@ def test_preview_checks_access_for_visible_variant_sources_beyond_inline_aliases
 
 def test_grouping_does_not_add_model_arguments():
     def parameters(policy):
-        return search_declaration(policy=policy, reports=True, repeated=False)["parameters"]
+        return {
+            tool["name"]: tool["parameters"] for tool in searches(policy=policy, reports=True, repeated=False)
+        }
 
     before, after = parameters(None), parameters(PASSAGE_POLICY)
     assert before == after
-    assert set(after["required"]) == {"query", "within"}
+    assert all(set(schema["required"]) == {"query", "within"} for schema in after.values())
 
 
 def test_exact_sql_groups_before_every_candidate_cap_and_keeps_all_aliases(repo, scope):
@@ -263,6 +265,7 @@ def test_exact_sql_groups_before_every_candidate_cap_and_keeps_all_aliases(repo,
     index.add_document("S3", punctuation, [(0, len(punctuation.text))], "en", np.tile(vector, (1, 1)))
     old = index.candidates("needle", vector, {"S1", "S2", "S3"}, 3)
     new = index.candidates("needle", vector, {"S1", "S2", "S3"}, 3, group_exact=True)
+    new["bm25"] = index.keywords("needle", {"S1", "S2", "S3"}, 3, group_exact=True)
     assert all(len(branch) == 3 for branch in new.values())
     assert {c.source_id for c, _ in old["dense"]} == {"S1"}
     for branch in new.values():
@@ -295,6 +298,8 @@ def test_aliases_use_all_allowed_copies_but_only_matches_break_score_ties(repo, 
         index.add_document(name, document(text), [(0, len(text))], language, [vector])
     allowed = {"S1", "S2", "S3"}
     branches = index.candidates("the", high, allowed, 2, group_exact=True)
+    branches["bm25"] = index.keywords("the", allowed, 2, group_exact=True)
+    assert [c.source_id for c, _, _ in branches["bm25"]] == ["S2", "S1"]
     assert [c.source_id for c, _, _ in branches["lexical"]] == ["S2", "S1"]
     assert [c.source_id for c, _, _ in branches["exact"]] == ["S1", "S2"]
     assert [(c.source_id, score) for c, score, _ in branches["dense"]] == [("S1", 1.0), ("S2", 1.0)]
@@ -304,6 +309,7 @@ def test_aliases_use_all_allowed_copies_but_only_matches_break_score_ties(repo, 
             "S2": ["S2"],
         }
     top = index.candidates("the", high, allowed, 1, group_exact=True)
+    top["bm25"] = index.keywords("the", allowed, 1, group_exact=True)
     assert all(values == branches[name][:1] for name, values in top.items())
 
 

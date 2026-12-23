@@ -1,5 +1,7 @@
 """Private retrieval arguments after resolving model-facing search actions."""
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field
 
 from podgen.retrieval.config import PASSAGE_POLICY
@@ -13,6 +15,7 @@ class Search(Arguments):
     query: str
     within: str | None
     offset: int = Field(ge=0)
+    ranking: Literal["hybrid", "bm25"] = "hybrid"
 
 
 class DiverseSearch(Search):

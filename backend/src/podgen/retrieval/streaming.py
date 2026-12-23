@@ -1,4 +1,4 @@
-"""Persistent full-corpus retrieval: scoped dense and lexical candidates, RRF and cross-encoder reranking."""
+"""Persistent passage searches with shared access, result versions and reading pages."""
 
 from collections import OrderedDict, defaultdict
 from itertools import islice
@@ -63,7 +63,8 @@ class StreamingSearch:
         except QueryRejected:
             self.index.check_access()
             raise
-        if not args.query.strip():
+        ranking = getattr(args, "ranking", "hybrid")
+        if not args.query.strip() and ranking == "hybrid":
             self.index.check_access()
             if args.within in self.cards:
                 rows = [
@@ -91,7 +92,7 @@ class StreamingSearch:
             )
         if len(args.query) > 1000 or not words(args.query):
             self.index.check_access()
-            raise QueryRejected("supply_a_search_question_up_to_1000_characters")
+            raise QueryRejected("supply_a_search_query_up_to_1000_characters")
         if self._deferred:
             try:
                 self._prepare()
@@ -99,18 +100,22 @@ class StreamingSearch:
                 raise RetrievalUnavailable("source_search_dependencies_missing") from error
             self._deferred = False
         request = dict(
-            query=args.query, within=args.within, revision=self.revision, document_count=len(self.documents)
+            query=args.query,
+            within=args.within,
+            ranking=ranking,
+            revision=self.revision,
+            document_count=len(self.documents),
         )
         if diverse(self.profile):
             request["retrieval_policy"] = self.profile["retrieval_policy"]
         key = getattr(args, "result_version", None) or digest(request)
         if getattr(args, "result_version", None):
-            rows = self.index.result_version(key, args.query, args.within, self.documents)
+            rows = self.index.result_version(key, request, self.documents)
         else:
             rows = self.index.result(key, request)
             if rows is None:
-                rows = self.index.result(key, request, self._rank(args.query, allowed))
-        self.results[(args.query, args.within)] = rows
+                rows = self.index.result(key, request, self._rank(args.query, allowed, ranking))
+        self.results[(ranking, args.query, args.within)] = rows
         while len(self.results) > 32:
             self.results.popitem(last=False)
         if diverse(self.profile):
@@ -150,15 +155,53 @@ class StreamingSearch:
         raise QueryRejected("unknown_source_or_material")
 
     def diagnostics(self, args):
+        ranking = getattr(args, "ranking", "hybrid")
         return dict(
             retrieval_profile=self.profile,
+            ranking=ranking,
             query=args.query,
             within=args.within,
-            ranked=self.results.get((args.query, args.within), []),
+            ranked=self.results.get((ranking, args.query, args.within), []),
         )
 
-    def _rank(self, query, allowed):
+    def _rank(self, query, allowed, ranking):
         grouping = diverse(self.profile)
+        candidates = self._keywords if ranking == "bm25" else self._hybrid
+        rows = []
+        for chunk, members, details in candidates(query, allowed, grouping):
+            row = dict(
+                rank=len(rows) + 1,
+                source_id=chunk.source_id,
+                start=chunk.start,
+                end=chunk.end,
+                read_start=max(0, chunk.start - 200),
+                **details,
+            )
+            if grouping:
+                row["aliases"] = [dict(source_id=a.source_id, start=a.start, end=a.end) for a in members]
+            rows.append(row)
+        if grouping:
+            from .diversity import group
+
+            return group(rows, self.documents)
+        return rows
+
+    def _members(self, candidate, allowed, grouping):
+        members = candidate[2] if grouping else (candidate[0],)
+        if candidate[0] not in members or any(not self._valid_chunk(member, allowed) for member in members):
+            raise RetrievalUnavailable("source_search_index_selector_mismatch")
+        return members
+
+    def _keywords(self, query, allowed, grouping):
+        hits = self.index.keywords(query, allowed, self.profile["candidate_pool"], group_exact=grouping)
+        for position, hit in enumerate(hits, 1):
+            yield (
+                hit[0],
+                self._members(hit, allowed, grouping),
+                dict(scores=dict(bm25=round(hit[1], 8)), branch_ranks=dict(bm25=position)),
+            )
+
+    def _hybrid(self, query, allowed, grouping):
         branches = self.index.candidates(
             query,
             self.models.query(query),
@@ -173,12 +216,7 @@ class StreamingSearch:
         for name, branch in branches.items():
             for position, candidate in enumerate(branch, 1):
                 chunk, score = candidate[:2]
-                members = candidate[2] if grouping else (chunk,)
-                if any(not self._valid_chunk(member, allowed) for member in members):
-                    raise RetrievalUnavailable("source_search_index_selector_mismatch")
-                aliases[chunk] = members
-                if not self._valid_chunk(chunk, allowed):
-                    raise RetrievalUnavailable("source_search_index_selector_mismatch")
+                aliases[chunk] = self._members(candidate, allowed, grouping)
                 reciprocal[chunk] += 1 / (60 + position)
                 diagnostics[chunk][name] = float(score)
                 branch_ranks[chunk][name] = position
@@ -193,30 +231,11 @@ class StreamingSearch:
             zip(candidates, texts, relevance, strict=True),
             key=lambda row: (-row[2], -reciprocal[row[0]], row[0].source_id, row[0].start),
         )
-        rows = []
         for chunk, _text, score in ranked:
             scores = {key: round(value, 8) for key, value in diagnostics[chunk].items()}
             scores.update(reranker=round(float(score), 8), rrf=round(reciprocal[chunk], 8))
-            rows.append(
-                dict(
-                    rank=len(rows) + 1,
-                    source_id=chunk.source_id,
-                    start=chunk.start,
-                    end=chunk.end,
-                    read_start=max(0, chunk.start - 200),
-                    scores=scores,
-                    branch_ranks=branch_ranks[chunk],
-                    fusion_rank=fusion_ranks[chunk],
-                )
+            yield (
+                chunk,
+                aliases[chunk],
+                dict(scores=scores, branch_ranks=branch_ranks[chunk], fusion_rank=fusion_ranks[chunk]),
             )
-            if grouping:
-                from .diversity import selector
-
-                rows[-1]["aliases"] = [
-                    selector(dict(source_id=a.source_id, start=a.start, end=a.end)) for a in aliases[chunk]
-                ]
-        if grouping:
-            from .diversity import group
-
-            return group(rows, self.documents)
-        return rows

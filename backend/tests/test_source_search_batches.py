@@ -66,9 +66,10 @@ def bound_corpus(repo, scope, monkeypatch, count, *, defer_indexing=False):
     return corpus, models, statements
 
 
-def test_writing_runs_share_vectors_but_each_manifest_owns_its_pages(repo, scope, monkeypatch):
+@pytest.mark.parametrize("ranking", ["hybrid", "bm25"])
+def test_writing_runs_share_vectors_but_each_manifest_owns_its_pages(repo, scope, monkeypatch, ranking):
     first, _, _ = bound_corpus(repo, scope, monkeypatch, 1)
-    args = dict(query="bacteria", within=None, offset=0, result_version=None)
+    args = dict(query="bacteria", within=None, offset=0, result_version=None, ranking=ranking)
     page = first.execute("search_sources", args, read_id="E1")
     second, models, _ = bound_corpus(repo, scope, monkeypatch, 1)
     assert models.embedded == 0
@@ -127,6 +128,7 @@ def test_locked_read_releases_before_remote_io_and_rechecks_on_return(
         ("read_source", dict(source_id="S2", start=0, end=None)),
         ("read_material", {}),
         ("search_sources", dict(query="", within=None, offset=0, result_version=None)),
+        ("search_sources", dict(query="bacteria", within=None, offset=0, ranking="bm25")),
         ("search_sources", {}),
     ):
         with pytest.raises(AccessDenied):

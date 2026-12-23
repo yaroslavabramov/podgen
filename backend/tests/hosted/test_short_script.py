@@ -84,6 +84,7 @@ def test_short_solo_is_saved_and_only_the_approved_version_can_run(
         tools = {t["name"] for t in attempts[-1]["tools"]}
         assert {
             "search_sources",
+            "search_keywords",
             "read_material",
             "read_source",
             "read_script",

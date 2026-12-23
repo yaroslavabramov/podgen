@@ -35,27 +35,32 @@ def by_name(tools):
 
 
 def assert_search(tools, *, fact, reports):
-    tool = tools["search_sources"]
-    description = tool["description"]
-    schema = tool.get("input_schema") or tool["parameters"]
-    fields = schema["properties"]
-    assert set(fields) == set(schema["required"]) == {"query", "within"}
-    assert "meaning or wording" in description and "read_source" in description
-    assert "independent confirmation" in description and "absence" in description
-    assert ("previous_result" in description) == fact
-    query = fields["query"]["description"]
-    assert "language most likely to match the sources" in query and "Cross-language" in query
-    assert "exact names" in query and "1000 characters and 128 tokens" in query
-    scope = fields["within"]["description"]
-    assert "all readable" in scope and "S document" in scope
-    assert ("research_contents" in scope) == reports
+    for name in ("search_sources", "search_keywords"):
+        tool = tools[name]
+        description = tool["description"]
+        schema = tool.get("input_schema") or tool["parameters"]
+        fields = schema["properties"]
+        assert set(fields) == set(schema["required"]) == {"query", "within"}
+        assert schema["additionalProperties"] is False
+        assert "read_source" in description and "independent confirmation" in description
+        assert ("previous_result" in description) == fact
+        query = fields["query"]["description"]
+        if name == "search_sources":
+            assert "meaning" in description and "cross-language" in description
+            assert "focused question" in query and "128 tokens" in query
+        else:
+            assert "specific name" in description and "source language" in query
+            assert "match separately" in query
+        scope = fields["within"]["description"]
+        assert "all readable" in scope and "S document" in scope
+        assert ("research_contents" in scope) == reports
     assert "specific passage" in tools["read_source"]["description"]
     assert "Wait for the match" in tools["read_source"]["description"]
     continuation = tools["continue_search"]
     page = continuation.get("input_schema") or continuation["parameters"]
     assert set(page["properties"]) == {"ref"}
     assert "next_page" in page["properties"]["ref"]["description"]
-    for name in ("search_sources", "read_source", "continue_search"):
+    for name in ("search_sources", "search_keywords", "read_source", "continue_search"):
         text = json.dumps(tools[name])
         assert "passage.read_id" not in text and "Cite " not in text
         assert "result_version" not in text and "aliases_of" not in text
@@ -165,12 +170,12 @@ def test_recording_keeps_selected_text_without_offering_an_unavailable_tool(mate
     assert payload["support"][0]["text"]
 
 
-@pytest.mark.parametrize("key", ["definitions", "fact_search_sources", "tool_instructions"])
+@pytest.mark.parametrize("key", ["definitions", "fact_search_tools", "tool_instructions"])
 def test_changed_or_unversioned_descriptions_cannot_resume(current, key):
     if key == "tool_instructions":
         current.pop(key)
     else:
-        tool = current[key][0] if key == "definitions" else current[key]
+        tool = next(tool for tool in current[key] if tool["name"] == "search_keywords")
         tool["description"] = "Find passages."
     with pytest.raises(ContractError):
         contract.from_manifest(dict(behavior_profile="production/1", source_tool_contract=current))
