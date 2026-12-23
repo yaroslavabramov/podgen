@@ -47,6 +47,7 @@ def reading_payload(
         output_language=materials.output_language,
     )
     operation = revision_operation or {}
+    full_revision = operation.get("scope", operation.get("mode")) == "structural"
     if stage in ("reader-review", "revise"):
         payload["duration_context"] = duration_context(
             packet.assignment, script, include_requested=stage == "reader-review"
@@ -97,14 +98,14 @@ def reading_payload(
                 composition,
                 scoped="revision_scope" in readings["reader"],
                 # The full outline carries per-act timing and the original length strategy.
-                include_plan=operation.get("mode") == "structural",
+                include_plan=full_revision,
                 act_guidance=materials.format == "solo" and research_navigation is not None,
             )
         )
         pace_acts(payload.get("accepted_plan"), payload["duration_context"])
         if revision_operation is not None:
             payload["revision_operation"] = deepcopy(revision_operation)
-            if revision_operation["mode"] == "structural":
+            if full_revision:
                 if accepted := accepted_editorial_decisions(readings["reader"]):
                     payload["accepted_editorial_decisions"] = accepted
         attach_author_support(

@@ -82,25 +82,6 @@ def target_catalog(script, readings, *, require_targets=True, required_only=Fals
     return catalog
 
 
-def dialogue_targets(script):
-    """Resolve U and B against the original turn order only when applying the batch."""
-    rows = script["utterances"]
-    for i, row in enumerate(rows):
-        text = row["text"]
-        yield dict(
-            target_id=f"U{i}",
-            kind="text",
-            utterance_index=i,
-            speaker=row["speaker"],
-            start=0,
-            end=len(text),
-            quote=text,
-            delete=deletion_buffer(text, 0, len(text)),
-        )
-    for i in range(len(rows) + 1):
-        yield dict(target_id=f"B{i}", kind="boundary", before_utterance_index=i)
-
-
 def development_targets(script, catalog, sequences):
     """Offer the rest of the episode for development without widening deletion rights."""
     rows = script["utterances"]

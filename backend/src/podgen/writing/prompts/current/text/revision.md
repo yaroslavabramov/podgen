@@ -6,18 +6,6 @@ Use only the offered targets and operations. Keep all other speech intact.
 For each edited range_id return the complete replacement utterances in order, including everything to keep. Rebuild the scene's development and connections rather than limiting yourself to substitutions at the quoted problems. You may merge, move or remove material within the range. Outside it, use only separately offered targets.
 {{endsection}}
 
-{{section dialogue_edits}}
-Use the original zero-based script indices throughout. Replace or delete any whole turn with U followed by its index. Insert new turns with B followed by the index to insert before, or the original turn count to append. Combine changes to the same turn or insertion point in one edit.
-{{endsection}}
-
-{{section turn}}
-The complete revised turn in the original speaker's voice, including all words to keep.
-{{endsection}}
-
-{{section dialogue_sequence}}
-Return the complete exchange for each range_id you rebuild, in playback order. Include every change inside that range in its replacement. Use edits for changes elsewhere.
-{{endsection}}
-
 {{section Composition}}
 The working narrative choices selected with this script, not new client requirements.
 {{endsection}}

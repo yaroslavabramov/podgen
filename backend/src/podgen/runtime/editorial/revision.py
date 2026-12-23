@@ -17,7 +17,6 @@ from podgen.writing.revision.contracts import SequenceRevision, StructuralRevisi
 from podgen.writing.revision.sequences import sequence_catalog
 from podgen.writing.revision.targets import (
     development_targets,
-    dialogue_targets,
     model_targets,
     target_catalog,
 )
@@ -25,24 +24,20 @@ from podgen.writing.story_views import editorial_frame
 
 
 def schemas(revision_context_contract):
+    document = StructuralRevision.model_json_schema()
+    if revision_context_contract == DIALOGUE_VERSION:
+        return {"structural": document}
     result = {
         "targeted": TargetedRevision.model_json_schema(),
         "sequence": SequenceRevision.model_json_schema(),
-        "structural": StructuralRevision.model_json_schema(),
+        "structural": document,
     }
-    dialogue = revision_context_contract == DIALOGUE_VERSION
-    text_id = r"^U(0|[1-9][0-9]*)$" if dialogue else r"^T[1-9][0-9]*$"
-    sequence = "dialogue_sequence" if dialogue else "sequence"
-    result["sequence"]["properties"]["sequences"]["description"] = prompt_text("revision", sequence)
+    result["targeted"]["properties"]["edits"]["description"] = prompt_text("revision", "targeted")
+    result["sequence"]["properties"]["sequences"]["description"] = prompt_text("revision", "sequence")
     for mode in ("targeted", "sequence"):
         definitions = result[mode]["$defs"]
-        if dialogue:
-            result[mode]["properties"]["edits"]["description"] = prompt_text("revision", "dialogue_edits")
-            definitions["ReplaceText"]["properties"]["text"]["description"] = prompt_text("revision", "turn")
-        elif mode == "targeted":
-            result[mode]["properties"]["edits"]["description"] = prompt_text("revision", "targeted")
         for model in ("ReplaceText", "DeleteText"):
-            definitions[model]["properties"]["target_id"]["pattern"] = text_id
+            definitions[model]["properties"]["target_id"]["pattern"] = r"^T[1-9][0-9]*$"
         definitions["InsertUtterances"]["properties"]["target_id"]["pattern"] = r"^B[0-9]+$"
         if mode == "sequence":
             definitions["SequenceEdit"]["properties"]["range_id"]["pattern"] = r"^R[1-9][0-9]*$"
@@ -68,18 +63,29 @@ def operation(
                 timing_only=not any(required(f) for review in readings.values() for f in review["findings"]),
             )
         readings = required_readings(readings)
-        mode = select_mode(readings)
-        sequences = sequence_catalog(script, readings) if mode == "sequence" else []
-        selection = dict(mode=mode, script_version=version, targets=[], sequences=sequences)
+        scope = select_mode(readings)
+        sequences = sequence_catalog(script, readings) if scope == "sequence" else []
+        # Dialogue always edits the document. The requested scope still controls
+        # which outline and scene information the author receives.
         if revision_context_contract == DIALOGUE_VERSION:
-            selection["dependent_passages"] = [
+            dependencies = [
                 passage
                 for review in readings.values()
                 for passage in review["revision_scope"].get("dependent_passages", [])
             ]
-            selection["indexed_turns"] = mode != "structural"
-        elif mode != "structural":
-            targets = target_catalog(script, readings, require_targets=mode == "targeted", required_only=True)
+            return dict(
+                mode="structural",
+                scope=scope,
+                script_version=version,
+                dependent_passages=dependencies,
+                sequences=sequences,
+                targets=[],
+            )
+        selection = dict(mode=scope, script_version=version, targets=[], sequences=sequences)
+        if scope != "structural":
+            targets = target_catalog(
+                script, readings, require_targets=scope == "targeted", required_only=True
+            )
             if revision_context_contract == SOLO_VERSION and version == 0:
                 targets = development_targets(script, targets, sequences)
                 selection["development"] = True
@@ -98,24 +104,20 @@ def bound_schema(manifest, selection):
 
 
 def model_operation(selection):
-    addresses = (
-        dict(editable_turns="all")
-        if selection.get("indexed_turns")
-        else model_targets(selection["targets"], development=selection.get("development", False))
-    )
-    view = dict(
-        mode=selection["mode"],
-        script_version=selection["script_version"],
-        **addresses,
-        sequences=[
+    view = dict(mode=selection["mode"], script_version=selection["script_version"])
+    if "scope" in selection:
+        view["scope"] = selection["scope"]
+    else:
+        view.update(model_targets(selection["targets"], development=selection.get("development", False)))
+    if selection["sequences"] or "scope" not in selection:
+        view["sequences"] = [
             dict(
                 range_id=row["range_id"],
                 first_utterance_index=row["start"],
                 last_utterance_index=row["end"] - 1,
             )
             for row in selection["sequences"]
-        ],
-    )
+        ]
     if dependencies := selection.get("dependent_passages"):
         view["dependent_passages"] = deepcopy(dependencies)
     if gap := selection.get("shortfall"):
@@ -136,7 +138,7 @@ def apply(
         selection["mode"],
         wire,
         script=script,
-        catalog=dialogue_targets(script) if selection.get("indexed_turns") else selection["targets"],
+        catalog=selection["targets"],
         speakers=speakers,
         composition=composition,
         expected_hash=expected_hash,

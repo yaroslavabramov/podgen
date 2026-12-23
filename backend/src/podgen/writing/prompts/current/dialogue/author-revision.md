@@ -18,7 +18,7 @@ Keep the existing completion unless an assignment changes it. When rebuilding an
 
 ## Check the revised conversation
 
-The anchors locate problems. You can edit any turn needed to resolve them, including later references and dependencies the reviewers missed. Leave unrelated speech intact. Read across each join.
+Use the script tools. Work through the assignments in batches, checking the results before continuing. For a local change, replace or delete the exact phrase. Rebuild an exchange where needed. The anchors and scene ranges locate problems. Follow dependencies anywhere in the conversation and leave unrelated speech intact. Read across each changed join.
 
 Check each new detail against the surviving speech and your other edits. When a fact or quantity changes, recheck the chronology, calculations, comparisons and conclusions that depend on it. Compare expectations with outcomes and make sure each speaker's reaction still makes sense.
 

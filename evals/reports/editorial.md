@@ -2012,6 +2012,36 @@ or retries ran, and there was no final script. Receipts at the pinned rates
 totalled $1.4365. The journal retained a reservation for the incomplete call.
 Resolve response capacity before evaluating a full cycle again.
 
+### 23 December — one document editor for dialogue
+
+New dialogue revisions use the existing script tools at every scope. A
+writer can change a phrase, read the join, and repair a later reply before
+confirming the document version. Scene boundaries and dependent passages
+guide the work. Only whole-episode commissions receive the full outline.
+The dialogue batch response and whole-turn targets were removed. Solo
+keeps its existing assignment and output formats.
+
+Compared the compiled requests against the three ice revisions from
+`7c9eda5e` and the interrupted first revision from `d0066840`. In each case
+the script, evidence, assignment and all 28, 8, 2 or 29 tasks were unchanged.
+The dialogue editing instructions, operation, available tools and final
+response schema changed.
+
+Offline replay through the production revision stage used the archived
+reviews and three completed author replies from `7c9eda5e`. Converted
+the edits to 67, 9 and 2 tool calls respectively. A simulated provider
+issued groups of up to ten edits, read the opening and confirmed the version.
+The first replay failed while loading 67 saved edits. The private archive
+now pages reads in groups of 64 and preserves the requested order. After
+that fix all three scripts matched exactly. Each recheck received identical
+context from the live handoff and after reopening the journal. The listener
+received 20, 5 and 2 join checks respectively.
+
+No paid calls or manual script edits. The incomplete 29-task answer was
+not applied. The replay establishes that the edits can be executed and
+recovered. It cannot establish how a live writer will batch them, whether
+it will finish within budget or how the reviewers will judge the prose.
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.

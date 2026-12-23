@@ -19,10 +19,11 @@ from podgen.writing.reading_audit.recheck_changes import comparison
 from podgen.writing.reading_audit.registry import schema
 from podgen.writing.reading_audit.validation import validate
 from podgen.writing.revision.context import DIALOGUE_VERSION
+from podgen.writing.revision.document import ScriptDocument
 from podgen.writing.revision.verification import bind_assignments, compare_turns
 from tests.assignment_cases import audited_case
 from tests.reading_audit_cases import recheck_context, report
-from tests.revision_cases import composition, reviews_for
+from tests.revision_cases import reviews_for
 from tests.source_excerpt_cases import release
 
 
@@ -30,7 +31,7 @@ def script(*texts):
     return dict(utterances=[dict(speaker=("ПАВЕЛ", "АННА")[i % 2], text=t) for i, t in enumerate(texts)])
 
 
-def apply(before, readings, wire, version=0):
+def apply(before, readings, wire, receipts, version=0):
     selection = script_revision.operation(
         before, readings, version, revision_context_contract=DIALOGUE_VERSION
     )
@@ -41,6 +42,7 @@ def apply(before, readings, wire, version=0):
         composition=None,
         speakers={row["speaker"] for row in before["utterances"]},
         expected_hash=digest(before),
+        receipts=receipts,
     )[0]
 
 
@@ -50,11 +52,16 @@ def test_author_can_fix_the_rest_of_a_turn_and_a_distant_reply(version):
         "Six months. They kept it going for half a year.", "Who paid?", "The town.", "All six months?"
     )
     readings = reviews_for(before, "Six months.")
-    edits = [
-        dict(operation="replace", target_id="U0", text="They kept it going."),
-        dict(operation="replace", target_id="U3", text="The town paid for everything?"),
-    ]
-    current = apply(before, readings, dict(edits=edits, composition_update=None), version)
+    doc = ScriptDocument(before)
+    receipts = []
+    for name, args in [
+        ("delete_text", dict(index=0, quote="Six months.")),
+        ("delete_text", dict(index=0, quote=" for half a year")),
+        ("replace_text", dict(index=3, quote="All six months?", replacement="The town paid for everything?")),
+    ]:
+        result = doc.execute(name, args)
+        receipts.append(dict(call_index=len(receipts), name=name, arguments=args, result=result))
+    current = apply(before, readings, dict(version=3, composition_update=None), receipts, version)
     assert current == script("They kept it going.", "Who paid?", "The town.", "The town paid for everything?")
     _, checks = compare_turns(before, current, dialogue=True)
     assert [c["current_range"] for c in checks] == [[0, 1], [2, 3]]
@@ -62,27 +69,9 @@ def test_author_can_fix_the_rest_of_a_turn_and_a_distant_reply(version):
     assert [c["before"][0]["index"] for c in changes] == [0, 3]
 
 
-def test_independent_reply_edit_and_insertions_use_original_indices():
-    before = script("Two factories.", "Six months?", "One closed.", "Which one?")
-    readings = reviews_for(before, "Two factories.")
-    edits = [
-        dict(operation="delete", target_id="U1"),
-        dict(operation="insert", target_id="B4", utterances=script("The first.")["utterances"]),
-        dict(operation="insert", target_id="B2", utterances=[dict(speaker="АННА", text="Both survived?")]),
-    ]
-    wire = dict(edits=edits, composition_update=None)
-    assert apply(before, readings, wire) == script(
-        "Two factories.", "Both survived?", "One closed.", "Which one?", "The first."
-    )
-    with pytest.raises(ValueError, match="revision_target_not_offered"):
-        apply(
-            before, readings, dict(edits=[dict(operation="delete", target_id="U4")], composition_update=None)
-        )
-
-
-@pytest.mark.parametrize("scale", ["local", "sequence"])
+@pytest.mark.parametrize("scale", ["local", "sequence", "whole_episode"])
 def test_dialogue_request_matches_the_operations_the_product_applies(scale, monkeypatch):
-    materials, _, before, readings, profile = audited_case(scale)
+    materials, plan, before, readings, profile = audited_case(scale)
     original = materials.packet.assignment
     other = original.speakers[0].model_copy(update={"label": "Listener"})
     assignment = original.model_copy(update=dict(format="dialogue", speakers=[*original.speakers, other]))
@@ -102,34 +91,42 @@ def test_dialogue_request_matches_the_operations_the_product_applies(scale, monk
         profile("revise-1"),
         materials,
         draft=before,
+        approved_plan=plan,
         reader_feedback=readings["reader"],
         fact_feedback=readings["fact"],
     )
     operation = request_payload(body)["revision_operation"]
-    assert operation["editable_turns"] == "all"
+    assert ("accepted_plan" in request_payload(body)) == (scale == "whole_episode")
+    if scale == "sequence":
+        (scene,) = operation["sequences"]
+        assert (scene["first_utterance_index"], scene["last_utterance_index"]) == (0, 1)
     assert operation["dependent_passages"][0]["reason"] == "Refers to the original claim."
     _, _, _, manifest = release(monkeypatch, materials, profile)
     pinned = manifest["revision_response_schemas"][operation["mode"]]
     assert wire_schema(pinned, speaker_labels=materials.speaker_labels) == body["text"]["format"]["schema"]
     native = messages_request(body)
-    assert "original zero-based script indices" in str(native["output_config"])
-    assert "reply_to" not in str(native)
-    edits = [
-        dict(operation="delete", target_id="U2"),
-        dict(operation="replace", target_id="U3", text="Really?"),
-    ]
-    opening = dict(rows[0], text="Revised observation.")
-    if scale == "sequence":
-        scene = dict(range_id=operation["sequences"][0]["range_id"], utterances=[opening, rows[1]])
-        wire = dict(edits=edits, sequences=[scene], composition=composition())
-    else:
-        edits.append(dict(operation="replace", target_id="U0", text=opening["text"]))
-        wire = dict(edits=edits, composition_update=None)
+    tools = {t["name"]: t["input_schema"] for t in native["tools"]}
+    assert {"replace_text", "delete_text", "insert_text", "move_text", "read_script"} <= tools.keys()
+    doc = ScriptDocument(before)
+    receipts = []
+    for name, args in [
+        ("replace_text", dict(index=0, quote="First", replacement="Revised")),
+        ("delete_text", dict(index=2, quote=None)),
+        ("replace_text", dict(index=3, quote=None, replacement="Really?")),
+    ]:
+        Draft202012Validator(tools[name]).validate(args)
+        result = doc.execute(name, args)
+        receipts.append(dict(name=name, arguments=args, result=result, call_index=len(receipts)))
+    wire = dict(version=3, composition_update=None)
     Draft202012Validator(body["text"]["format"]["schema"]).validate(dict(result=wire))
-    assert apply(before, readings, wire)["utterances"] == [opening, rows[1], dict(rows[3], text="Really?")]
-    edits.append(dict(operation="delete", target_id="U0"))
-    with pytest.raises(ValueError, match="overlap"):
-        apply(before, readings, wire)
+    opening = dict(rows[0], text="Revised observation. A second sentence.")
+    assert apply(before, readings, wire, receipts)["utterances"] == [
+        opening,
+        rows[1],
+        dict(rows[3], text="Really?"),
+    ]
+    with pytest.raises(ValueError, match="version_mismatch"):
+        apply(before, readings, wire, receipts[:-1])
 
 
 def test_recheck_requires_the_surviving_exchange_even_when_the_original_task_succeeded():
