@@ -236,7 +236,8 @@ For any new comparison record the initial dossier, eligible document set, follow
 
 * All 113 audited requests offering search across three planning experiments had lost the cross-language explanation and shared-text warning. Production restored the descriptions on one hybrid `search_sources` tool. Separate question and exact-string tools ran in a three-turn trial on 14 December. The planner tried both but opened no search hit before ordering research. The trial produced no plan. Keep the single tool.
 * Searching documents and commissioning research are distinct operations. The [two-host recording comparison](editorial.md#which-recording-used-which-settings) identifies exactly which drafts exposed document tools. None of the teller variants could commission research.
-* A synthetic search benchmark and an agent trace answer different questions. A split based only on whether a query *looks* like keywords misroutes some searches. The agent used both tools when given their distinct purposes. Inspect filters and offsets before attributing a miss to the embedding model.
+* On 14 December, routing short queries to the word matcher lost six known passages and gained one. Hits fell from 32 to 27 on 43 formulations of 16 targets (`1a304ad4`, six links, 2,400 characters per read). The separate live choice trial used contiguous strings (`8f8a4d83`). Neither change shipped.
+* Showing the whole ranked window shipped in `76ac9edb`. Visible targets rose from 15 to 27 on those 43 formulations. Across 59 queries, opening all six links for 9,600 characters still reached 48 targets before and after. Replacing positions with reading links on 20 December preserved the ranked hits. None of those measures establishes which evidence a reviewer actually used.
 * The cloud comparison mixed full documents with a preselected passage pool. In the reranking audit, 22 of 160 positions were outside the corresponding original candidate lists. Some alternative passages contained equivalent answers. Those results do not justify replacing the local search stack with Voyage or OpenAI.
 * Reconstructed searches reproduced all 61 saved result pages across cable, Pisa and the cross-cultural episode. None of the 29 questions in the last case searched the whole library. The agent was checking sections it had already selected. A provider cannot recover documents excluded by the scope of the query.
 
@@ -270,10 +271,29 @@ the one in S18. Giving the hybrid ranker only those two words put it 30th
 in M8. That diagnostic chose the terms manually and does not establish that
 the agent will pick them. Scope alone did not resolve this case.
 
-Evaluate a focused lookup against cited originals with visible word matches
-before requesting a cut for missing evidence. Check other archived questions
-for displacement of useful semantic matches. No model generation, manual
-script edits or production changes.
+**Recheck against the December 14 alternatives.** The old word matcher
+also missed S18 in the first six for all three unchanged queries, even
+within the seven citations. Requiring all quoted phrases in one indexed
+passage with the stored language dictionaries yielded zero matches for
+7 of the 14 quoted searches across the two ice fact reviews. E48 also
+quoted Madras and E53 quoted Kernan. The passage says Chennai. Do not
+infer that enforcing quotes would have recovered it.
+
+The original planner and plan revision had both opened text containing
+the sentence, without citing it for the windows. For each unchanged query
+we tested the last M8 citation group offline, searching each original
+independently and taking its first preview. S18 showed the sentence all
+three times. That used seven separate searches and seven previews per
+query. It tests one hand-selected group and one fact. It does not test
+whether the checker will choose the group or act on the result.
+
+Keep global ranking. Consider checking the cited documents separately
+when the first search misses a reported detail. Do not replace the main
+page with one result per document. Of ten targets in the earlier agent
+audit (`796ce1ab`), eight appeared in the planner's first six windows
+but only four were the highest ranked window of their own source. That
+comparison filters saved ranks without rescoring. No generation, manual
+script edits or product changes.
 
 ### A known interview in the Louvre revision, 20 December
 
