@@ -7,11 +7,13 @@ from uuid import uuid5
 import pytest
 
 from podgen.domain.contracts.common import RuntimeRef
+from podgen.runtime.editorial.invocation.edits import changes
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
 from podgen.runtime.editorial.invocation.research import ResearchHistory
 from podgen.runtime.editorial.invocation.tools import execute_tool
 from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.models.contracts import WireReply
+from podgen.writing.revision.document import ScriptDocument
 from tests.support.model_step_publication import run, setup
 
 
@@ -114,6 +116,31 @@ def test_full_private_submit_tool_cold_resume_and_semantic_completion(repo, scop
         output_reserved=0,
         cached_input_tokens=40,
     )
+
+
+def test_long_revision_restores_every_edit_in_order_after_reopening(repo, scope):
+    journal, root, *_ = setup(repo, scope)
+    script = dict(utterances=[dict(speaker="A", text="Version 0.")])
+    working = ScriptDocument(script)
+    for start in range(0, 70, 10):
+        phase = journal.publication(root)
+        for i in range(start, start + 10):
+            args = dict(index=0, quote=str(i), replacement=str(i + 1))
+            phase.event(
+                "source_tool_result",
+                data=dict(
+                    name="replace_text",
+                    arguments=args,
+                    call_index=i,
+                    result=working.execute("replace_text", args),
+                ),
+            )
+        phase.commit()
+
+    restored = ScriptDocument(script)
+    restored.replay(changes(WritingJournal(repo, scope[0]), root))
+    assert restored.version == 70
+    assert restored.script()["utterances"][0]["text"] == "Version 70."
 
 
 def test_legacy_literal_execution_locator_is_never_decoded(repo, scope):

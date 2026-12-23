@@ -3,13 +3,15 @@
 from itertools import batched
 
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
-from podgen.domain.errors import AccessDenied, ContractError
+from podgen.domain.errors import AccessDenied
 from podgen.domain.references import walk_values
 from podgen.persistence.access_facts import access_facts
 from podgen.persistence.read_authorization import (
     read_connection,
     read_operation,
 )
+
+_PAGE_SIZE = 64
 
 
 class ExecutionArchiveAdapter:
@@ -30,21 +32,18 @@ class ExecutionArchiveAdapter:
 
     def read_many(self, references):
         refs = tuple(references)
-        if len(refs) > 64:
-            raise ContractError("private_archive_batch_too_large")
         if not refs:
             return []
         with read_connection(self.repo) as tx:
-            values = dict.fromkeys(refs)
-            for row in self._rows(tx, list(values), include_payload=True):
-                ref = RuntimeRef(record_id=row["record_id"], record_kind=row["record_kind"])
-                values[ref] = self._decode(row)[0]
-            published = [ref for ref, value in values.items() if value is None]
-            if published:
-                for ref, record in zip(
-                    published, read_published(self.repo, self.project, published), strict=True
-                ):
-                    values[ref] = record
+            values = {}
+            for batch in batched(dict.fromkeys(refs), _PAGE_SIZE):
+                for row in self._rows(tx, batch, include_payload=True):
+                    ref = RuntimeRef(record_id=row["record_id"], record_kind=row["record_kind"])
+                    values[ref] = self._decode(row)[0]
+                published = [ref for ref in batch if ref not in values]
+                if published:
+                    records = read_published(self.repo, self.project, published)
+                    values.update(zip(published, records, strict=True))
             return [values[ref] for ref in refs]
 
     def _rows(self, tx, refs, *, include_payload):
@@ -79,7 +78,7 @@ class ExecutionArchiveAdapter:
 
     def authorize_many(self, references):
         with read_connection(self.repo) as tx:
-            for batch in batched(references, 64):
+            for batch in batched(references, _PAGE_SIZE):
                 rows = self._rows(tx, batch, include_payload=False)
                 private = {row["record_id"] for row in rows}
                 published = [ref for ref in batch if ref.record_id not in private]
