@@ -317,6 +317,42 @@ used each question for the full search over the same 64 documents.
 None reached the first six. These probes test phrasing on one passage.
 They do not measure how a different tool description affects agent choices.
 
+### Whole-library searches, 23 December
+
+Compared 85 distinct archived queries against their own admitted texts.
+The two ice fact checks above contributed 39, cable planning and review
+eight, and the Louvre 16 plus a separate selection of 22 from 182 saved
+queries. Chose references by hand before scoring each set. A hit requires
+a full ranked window containing a marked phrase in its original document.
+Several queries can target the same fact. Other sources can answer it too.
+
+| Queries with a reference hit | Ice | Cable | Louvre | Extra Louvre | Total |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Archived first six | 23 | 3 | 7 | 17 | 50 |
+| Six BM25 results | 22 | 3 | 11 | 15 | 51 |
+| First four plus two BM25 results | 27 | 3 | 8 | 16 | 54 |
+| First six plus up to two BM25 results containing missing terms | 29 | 3 | 8 | 17 | 57 |
+
+Used SQLite FTS5 with Porter stemming on the same window boundaries.
+The last probe required a match for a query word absent from the six
+texts and scored by the full query. No preferred sources or past reads.
+On ice, the candidate pool contained a reference for 36 of 39 queries.
+The first six hit 13 before reranking and 23 after it. Replacing two
+slots displaced eight of 39 links followed from global searches, four
+cited in findings, including the inscription on the cup.
+
+The last probe added 128 windows. Three of seven gains concerned the
+same windows in Madras, two passages had already been read, and two
+queries already surfaced other accounts. Conversely, none of 190
+Louvre candidates mentioned Modane. The supplement found the handover
+in S75, outside the marked S17 and S48. Of the three manual questions
+above, it recovered the two naming windows. The broad one still missed.
+
+Retain global retrieval and its first page. Evaluate a separate lookup
+for a specific missing detail before a cut. No evidence yet that showing
+extra results by default improves editorial decisions. Offline only,
+no changes to scripts, prompts or production retrieval.
+
 ### A known interview in the Louvre revision, 20 December
 
 In `2fe5dd51` the planner searched all documents for both the police
