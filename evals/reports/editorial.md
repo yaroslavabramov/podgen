@@ -2071,6 +2071,62 @@ author payload (`structural` → `document`). Scope, evidence, instructions,
 tools and reply schemas matched. All scripts matched the archived outputs.
 No paid calls, manual text changes or new claims about model quality.
 
+### Ice dialogue — what the two first readings actually caught
+
+Offline audit of the requests, tool results, reviews and author replies from
+`7c9eda5e` and `d0066840` above. Same recorded dialogue. The new author
+instructions applied to revision only. The initial listener instructions
+were unchanged. Neither new recheck ran. The later script tools were absent.
+
+| On the same 109 turns | 22 Dec | 23 Dec |
+| --- | ---: | ---: |
+| Factual decisions | 26 | 34 |
+| Contradicted / unsupported | 4 / 12 | 7 / 16 |
+| Required fact / listener findings | 17 / 11 | 23 / 6 |
+| Distinct turns quoted by either reviewer | 51 | 52 |
+| Including the full assigned scenes | 58 | 58 |
+
+The two sets of 58 shared 50 turns. This measures coverage only. Dividing
+findings by decisions cannot measure strictness because the grouping changed.
+Compared findings by content. Ten prior findings had no turn in common with
+their linked decision, versus none on the second run. The patent finding
+linked to a decision on partners but the writer still received S49.
+
+Of the 23 new fact findings, 15 overlapped earlier fact findings. F7–8 split
+the voyage, F12 and F18 split two business roles, and F17 combined two
+hospital findings. F16, F19 and F22 had already come up in the old listener
+review (debt, inland transport and freight). The new check lost objections
+to the Martinique sales and home subscription claims and missed ticket
+reuse, which had survived all three plans. The listener grouped nine echoed
+openings but missed the warehouse confusion.
+
+| First raised by either reviewer on 23 Dec | Assessment against the archived documents |
+| --- | --- |
+| F1 Frost | M2 overstates S21. Explain the physical possibility without generalizing about typical nights. |
+| F6 Melting | Withdraw. U36 describes the expectation in S34. The finding treats it as an exclusive observation of the result. |
+| F15 Competitors | Keep. S49 supports new suppliers in 1850. Drop their nationality. |
+| F20 Bombay | Keep. The teller had M10 but deferred the question. S48 explains how a local factory and imports coexisted. |
+| F23 Madras | Withdraw the cut. M8 already had the windows and verandahs. S18 describes both, S4 describes windowless stores. S58 alone was incomplete. |
+
+The teller received eight report sections in each of 55 calls. M4 already
+misplaced the hay compared with S33. Other errors arose between speakers,
+as when a question about the patent became an assertion through agreement.
+The fact checker searched the corpus 23 then 28 times and opened passages
+36 then 30 times. S18 appeared in M8's source list. Its renovation passage
+was read in the first run. None of the six hits in each of the later building
+searches E21, E48 and E53 included S18. Both runs compacted context.
+
+Editorial judgment across the 23 tasks is to keep 13, refine 8 and withdraw
+2. Keep checking inferences adopted by the next speaker. Before requesting
+a cut for missing support, check the relevant report references. Preserve
+one factual outcome for overlapping assignments. Both reviews explicitly
+requested the limit of the bishop evidence. The partial revision removed
+the invented deprivation but stated the limit three times. It fixed the
+patent and the cup donor. Anna now notices the shortfall but still treats
+the voyage as vindicating the calculation. Neither goal of the revised
+instructions was fully met. These observations do not isolate a prompt
+effect or establish the quality of a completed revision.
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.
