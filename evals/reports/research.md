@@ -242,6 +242,39 @@ For any new comparison record the initial dossier, eligible document set, follow
 
 Use the [offline benchmark](../operator/source-search/README.md) to measure candidate retrieval. Evaluate discovery separately with actual agent questions, eligible documents, offsets, previews, opened text and subsequent decisions. A preview can omit evidence present in the source.
 
+### Madras windows in the ice dialogue, 23 December
+
+In `d0066840` the fact checker read all of M8 before searching. The final
+citation covered multiple claims and seven available documents including
+S18. The tool could scope to one source, all 17 sources of M8 or the full
+corpus. All three searches used all 64 documents. The checker read S58,
+reopened it and requested the cut in F23. In `7c9eda5e`, the correct passage
+surfaced via a different query about the Bengal company and demolition.
+
+Rank of the passage describing windows and verandahs, with six hits per page.
+The first column of ranks is archived. The others use the same local index,
+models and original queries, reranked separately for each scope. The
+seven-document scope was supplied offline. S18 alone uses hindsight.
+
+| Search | All | M8 | Paragraph citations | S18 |
+| --- | ---: | ---: | ---: | ---: |
+| E21 | 64 | 38 | 19 | 1 |
+| E48 | 58 | 28 | 20 | 1 |
+| E53 | 18 | 16 | 15 | 1 |
+
+E53 reproduced its original first six hits. The query included quoted
+windows and verandah. The lexical branch treats words as alternatives.
+The final ranking favored other passages about the building. The two terms
+together matched a single passage in M8 using English full-text search,
+the one in S18. Giving the hybrid ranker only those two words put it 30th
+in M8. That diagnostic chose the terms manually and does not establish that
+the agent will pick them. Scope alone did not resolve this case.
+
+Evaluate a focused lookup against cited originals with visible word matches
+before requesting a cut for missing evidence. Check other archived questions
+for displacement of useful semantic matches. No model generation, manual
+script edits or production changes.
+
 ### A known interview in the Louvre revision, 20 December
 
 In `2fe5dd51` the planner searched all documents for both the police
