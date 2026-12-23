@@ -58,7 +58,7 @@ class VerifiedText:
         # the projection before opening this reader's authorization snapshot.
         with (
             files.access() as get,
-            authorized_blob(self.repo, self.project, self.reference, self.blob, self.prepared) as owner,
+            authorized_blob(self.repo, self.project, self.reference, self.blob) as owner,
         ):
             key = self.sha256, self.blob.byte_length
             stream, size = get(key, lambda output: self._write_projection(owner, output))
@@ -71,7 +71,7 @@ class VerifiedText:
 
     def authorize(self):
         """Check this exact binding for metadata use, without opening its content."""
-        authorize_binding(self.repo, self.project, self.reference, self.blob, self.prepared)
+        authorize_binding(self.repo, self.project, self.reference, self.blob)
 
     def __len__(self):
         if self._length is None:

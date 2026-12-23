@@ -1,5 +1,6 @@
 """Shared frozen source tools test inputs and helpers."""
 
+from contextlib import nullcontext
 from hashlib import sha256
 from types import SimpleNamespace as NS
 
@@ -12,6 +13,7 @@ def materials(text="Old card.\nAn ob-\nservation was made after the card ended.\
         packet=NS(documents=[spec], sections=[], sources=[source]),
         documents=[NS(path=spec.source_path, text=text, sha256=digest)],
         authorize=None,
+        read_documents=nullcontext,
     )
 
 

@@ -14,6 +14,7 @@ from podgen.domain.contracts.common import ArtifactRef, BlobRef, RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.persistence.read_authorization import read_operation
 from podgen.persistence.repository import Repository
+from podgen.persistence.source_reading import read_sources
 from podgen.persistence.text_source import verified_text
 from podgen.research.materials.catalog import AdmissionPrefix
 from podgen.research.materials.contracts import ResearchPacket
@@ -98,6 +99,10 @@ class ResearchMaterials:
     # out of model-facing payloads and do not reopen the report to recover it.
     preparation: dict | None = field(default=None, compare=False, repr=False)
     admission_prefix: AdmissionPrefix | None = field(default=None, compare=False, repr=False)
+
+    def read_documents(self, documents):
+        """Check the selected files together for one passage handoff."""
+        return read_sources(documents, prefetch_all=True)
 
     def for_execution(self, store, run_id):
         """An execution-owned view; its callable checks current rights on every use.

@@ -1,12 +1,14 @@
 """Content-addressed Unicode ranges remain bounded and reauthorize even cached bytes."""
 
 import io
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
 
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.database import query
+from podgen.persistence.source_reading import read_sources
 from podgen.persistence.text_source import verified_text
 from podgen.runtime.editorial.journal import WritingJournal
 
@@ -136,3 +138,18 @@ def test_projection_in_child_thread_rechecks_a_withdrawal_during_the_download(re
         with pytest.raises(AccessDenied):
             len(value)
     assert not job.files
+
+
+def test_batch_rejects_file_attached_to_a_different_record_in_the_same_project(repo, scope):
+    project = scope[0]
+    journal = WritingJournal(repo, project)
+    files = [repo.save_blob(project, io.BytesIO(raw), "text/plain") for raw in (b"first", b"second")]
+    refs = [journal.record(dict(document=blob.model_dump(mode="json"))) for blob in files]
+    docs = [
+        SimpleNamespace(text=verified_text(repo, project, ref, blob))
+        for ref, blob in zip(refs, files, strict=True)
+    ]
+    with read_sources(docs, prefetch_all=True):
+        assert [str(doc.text) for doc in docs] == ["first", "second"]
+        with pytest.raises(AccessDenied):
+            str(verified_text(repo, project, refs[0], files[1]))

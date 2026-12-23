@@ -43,17 +43,15 @@ def attach_task_passages(payload, materials):
         return
     corpus = SourceCatalog(materials)
     refs = {}
-    passages = []
     for task in tasks:
         locators = task.pop("source_read_ids", ())
         if not locators:
             continue
-        aliases = []
         for locator in locators:
             if locator not in refs:
-                alias = f"P{len(refs) + 1}"
-                refs[locator] = alias
-                passages.append(dict(ref=alias, **passage_view(corpus.locate(locator))))
-            aliases.append(refs[locator])
-        task["source_read_refs"] = aliases
-    payload["review_source_passages"] = passages
+                refs[locator] = f"P{len(refs) + 1}"
+        task["source_read_refs"] = [refs[locator] for locator in locators]
+    payload["review_source_passages"] = [
+        dict(ref=alias, **passage_view(passage))
+        for alias, passage in zip(refs.values(), corpus.locate_many(refs), strict=True)
+    ]

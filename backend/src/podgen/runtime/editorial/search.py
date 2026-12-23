@@ -13,8 +13,8 @@ from sqlalchemy.exc import SQLAlchemyError
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict
+from podgen.persistence.blob_binding import check_bindings
 from podgen.persistence.database import one, query
-from podgen.persistence.execution.text import check_bindings
 from podgen.persistence.read_authorization import authorized_read, read_connection, read_operation
 from podgen.persistence.session_locks import session_locks
 from podgen.persistence.text_source import VerifiedText

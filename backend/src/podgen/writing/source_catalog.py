@@ -80,6 +80,13 @@ class SourceCatalog:
         if self.research_materials is not None and self.research_materials.authorize is not None:
             return self.research_materials.authorize()
 
+    def locate_many(self, locators):
+        """Read only the referenced documents in one bounded authorization scope."""
+        locators = tuple(locators)
+        keys = dict.fromkeys(locator.partition(":")[0] for locator in locators)
+        with self._materials.read_documents(self.documents[k] for k in keys if k in self.documents):
+            return [self.locate(locator) for locator in locators]
+
     def locate(self, locator):
         """Open a persisted read in this packet; reject a locator that belongs to another source."""
         self._authorize_materials()
