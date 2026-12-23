@@ -1983,6 +1983,35 @@ were unchanged. The original run used the older edit permissions described
 above. No manual script edits or provider calls. Whether this prevents the
 repetitions and catches the voyage inconsistency remains open.
 
+### 23 December — the first ice revision exceeded the response limit
+
+Run `d0066840` at `03bdbac7` reused the approved plan, research, profiles
+and 109-turn draft (6,251 words) from `7c9eda5e`. The operator capped the
+run at one revision with both checks and $2.50. Both initial review payloads
+matched the archive. The response schemas described the new edit permissions.
+The fact instructions also changed. No edits to inputs or tool restrictions.
+
+The reader returned 6 required findings and the fact checker 23, formerly
+11 and 17. One reader finding covered nine recurring openings. The fact
+checker separated expected losses from the 80/100-ton confusion and identified
+a local factory already operating in Bombay. Finding counts alone obscure
+changes in scope.
+
+The author hit `max_tokens` mid-replacement at U53. Both runs used the same
+24,576-token cap and adaptive thinking at medium effort. The prior response
+used 16,469 reasoning and 7,198 other output tokens, leaving 909 spare.
+This one used 17,309 and 7,267. Five complete scene rewrites and 15 complete
+individual replacements already occupied roughly the size of the previous
+finished answer. Returning whole turns costs more space than replacing spans.
+The number and substance of tasks also changed.
+
+In the partial response Anna noticed the shipment fell short of two thirds.
+The bishop exchange still repeated the lack of evidence, and the delivery
+exchange still echoed the teller. No partial edits were applied, no rechecks
+or retries ran, and there was no final script. Receipts at the pinned rates
+totalled $1.4365. The journal retained a reservation for the incomplete call.
+Resolve response capacity before evaluating a full cycle again.
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.
