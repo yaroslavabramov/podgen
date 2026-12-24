@@ -4,6 +4,7 @@ import hashlib
 from collections import Counter
 from contextlib import ExitStack, closing, contextmanager
 from queue import SimpleQueue
+from threading import get_ident
 from uuid import UUID, uuid4
 
 import pytest
@@ -49,6 +50,25 @@ def order_sql(*databases):
         yield counts
 
 
+@contextmanager
+def thread_connections(database):
+    """Count the pooled connections held by the calling thread."""
+    owners = {}
+
+    def checkout(connection, record, proxy):
+        owners[record] = get_ident()
+
+    def checkin(connection, record):
+        owners.pop(record, None)
+
+    pool = database.engine.pool
+    with ExitStack() as stack:
+        for name, listener in (("checkout", checkout), ("checkin", checkin)):
+            event.listen(pool, name, listener)
+            stack.callback(event.remove, pool, name, listener)
+        yield lambda: list(owners.values()).count(get_ident())
+
+
 def test_hosted_order_reaches_acceptance_once_as_an_editor(platform, issuer, database, repo, monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "fixture")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "fixture")
@@ -68,6 +88,7 @@ def test_hosted_order_reaches_acceptance_once_as_an_editor(platform, issuer, dat
     with (
         order_sql(database, platform.state.database) as counts,
         isolate_queue(database),
+        thread_connections(database) as held_connections,
         client(platform) as owner,
         closing(client(platform)) as editor,
         ExitStack() as stack,
@@ -93,16 +114,15 @@ def test_hosted_order_reaches_acceptance_once_as_an_editor(platform, issuer, dat
         assert job["initiator_id"] == UUID(member)
         recognizer = ScriptRecognizer(queue.repository(job), project, job["run_id"])
         monkeypatch.setattr(providers, "recognition_transport", lambda _: recognizer)
-        # The fixture holds its own queue isolation transaction. No worker
-        # connection should stay checked out while a provider is handling I/O.
-        baseline = database.engine.pool.checkedout()
+        # A thread waiting for a provider must not hold a connection. Other
+        # threads may save finished speech at the same time.
         held = []
 
         def observe_io(provider, method):
             call = getattr(provider, method)
 
             def run(*args, **kwargs):
-                held.append((type(provider).__name__, method, database.engine.pool.checkedout() - baseline))
+                held.append((type(provider).__name__, method, held_connections()))
                 return call(*args, **kwargs)
 
             monkeypatch.setattr(provider, method, run)
