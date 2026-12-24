@@ -475,6 +475,44 @@ archive. The archived plan predates the two-tool setup. No overrides,
 manual edits or new generation. Whether the model chooses differently
 remains untested.
 
+### Ice fact check with minimal search labels, 24 December
+
+Ran only the first factual reading in `feb2568e` at `3325bcb9`. Reused
+the command from `37ee90e2` with a new run ID. The 109 turns, materials,
+retrieval configuration and model settings matched. Compared the complete
+first requests. Only instructions, tool descriptions and metadata changed.
+No manual edits, acquisition restrictions or provider overrides. The operator
+stopped after the validated review. The model recommended revision.
+
+| Measure | d0066840 | 37ee90e2 | feb2568e |
+| --- | ---: | ---: | ---: |
+| Hybrid searches, library / scoped | 20 / 8 | 13 / 1 | 14 / 1 |
+| Keyword searches, library / scoped | — | 0 / 15 | 0 / 13 |
+| Source reads / exact repeats | 30 / 8 | 19 / 2 | 39 / 11 |
+| Claim decisions | 34 | 24 | 35 |
+| Contradicted or unsupported decisions | 23 | 18 | 20 |
+| Required findings | 23 | 18 | 16 |
+| Model turns / web searches | 8 / 1 | 7 / 1 | 18 / 1 |
+| Cost from receipts at pinned rates, USD | 0.364664 | 0.311120 | 0.464449 |
+
+F5, F6, F11 and F14 each group two adverse decisions. All 15 hybrid
+queries used terms or fragments. Seven keyword results and eight hybrid
+results led directly to source reads. S18, S4 and S48 were opened by ID
+on the second turn, before any search result arrived. The returned passages
+included the Madras windows and verandahs and the 1862 Bombay factory.
+None was cited in the final claim decisions. D30 and D33 addressed broader
+claims. The new label alone cannot explain the change in document access.
+
+F9 recovered the cup donor from the inscription in S33. F15 distinguished
+the two Calcutta ice houses using S49 and S55. D21 accepted a narrower
+description of Ladd's complaint and missed the script's extra assertion
+of repeat redemption, despite citing the passage on stolen tickets.
+The adjacent 100 and 80 tons in turns 38–39 still need clarification.
+F13 asks for a disclaimer about transport already present in turn 84.
+Two provider compactions preceded 11 exact rereads and six history pages.
+The checker requested two new sources, obtained S68 and could not open
+the biography. No supplemental investigation ran.
+
 ### A known interview in the Louvre revision, 20 December
 
 In `2fe5dd51` the planner searched all documents for both the police
