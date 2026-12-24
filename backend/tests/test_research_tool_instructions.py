@@ -35,17 +35,18 @@ def by_name(tools):
 
 
 def assert_search(tools):
-    for name, description, limit in (
-        ("search_sources", "Semantic search.", "Limit 1000 characters and 128 tokens."),
-        ("search_keywords", "Keyword search.", "Limit 1000 characters."),
+    assert "search_sources" not in tools
+    for name, field, description, limit in (
+        ("search_by_meaning", "question", "Semantic search.", "Limit 1000 characters and 128 tokens."),
+        ("search_keywords", "terms", "Keyword search.", "Limit 1000 characters."),
     ):
         tool = tools[name]
         assert tool["description"] == description
         schema = tool.get("input_schema") or tool["parameters"]
         fields = schema["properties"]
-        assert set(fields) == set(schema["required"]) == {"query", "within"}
+        assert set(fields) == set(schema["required"]) == {field, "within"}
         assert schema["additionalProperties"] is False
-        assert fields["query"]["description"] == limit
+        assert fields[field]["description"].endswith(limit)
         scope = fields["within"]["description"]
         assert "all readable" in scope and "S document" in scope and "research_contents" in scope
     assert "specific passage" in tools["read_source"]["description"]
@@ -54,7 +55,7 @@ def assert_search(tools):
     page = continuation.get("input_schema") or continuation["parameters"]
     assert set(page["properties"]) == {"ref"}
     assert "next_page" in page["properties"]["ref"]["description"]
-    for name in ("search_sources", "search_keywords", "read_source", "continue_search"):
+    for name in ("search_by_meaning", "search_keywords", "read_source", "continue_search"):
         text = json.dumps(tools[name])
         assert "passage.read_id" not in text and "Cite " not in text
         assert "result_version" not in text and "aliases_of" not in text
@@ -140,12 +141,12 @@ def test_each_role_has_only_its_tools_across_concurrent_turns(current, materials
         assert ("passage.read_id" in text) == fact
         assert ("previous_result" in text) == fact
         assert "independent confirmation" in text
-        assert "search_sources" not in text and "search_keywords" not in text
+        assert "search_by_meaning" not in text and "search_keywords" not in text
         assert_search(offered)
         assert ("anchors" in offered["request_research"]["parameters"]["properties"]) == fact
         assert ("web_search" in offered) == fact
         assert ("select_research_result" in offered) == planning
-        offered["search_sources"]["parameters"].clear()
+        offered["search_by_meaning"]["parameters"].clear()
 
     with ThreadPoolExecutor(max_workers=4) as executor:
         list(executor.map(check, stages * 3))

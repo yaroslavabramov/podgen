@@ -513,6 +513,27 @@ Two provider compactions preceded 11 exact rereads and six history pages.
 The checker requested two new sources, obtained S68 and could not open
 the biography. No supplemental investigation ran.
 
+### Separate question and keyword fields, 24 December
+
+Across the two ice readings with both tools, the checker used hybrid
+search for all 27 library searches and keyword search for 28 of 30
+scoped searches. All 29 hybrid calls used fragments. New writing runs
+offer `search_by_meaning(question, within)` for one question in a full
+sentence and `search_keywords(terms, within)` for words, names or numbers.
+Both scopes remain available. This reuses the question interface from
+`8f8a4d83` and keeps BM25 for keywords. The earlier trial used literal
+phrase matching and stopped after three turns before sending a research
+order. Neither the rankers nor the episode text changed here.
+
+Compared full offline requests against `ebbeb42e` on the ice plan
+(`7c9eda5e`) and fact check (`feb2568e`). Only the two search declarations
+changed. The prior fact request matched the live archive. The archived
+plan predates both tools. Passed three archived planner questions and
+13 ice keyword calls through validation and dispatch using the new fields
+and omitting obsolete pagination arguments. Text and scope were preserved.
+No provider calls or overrides. Whether the checker now asks questions
+and verifies more claims remains open.
+
 ### A known interview in the Louvre revision, 20 December
 
 In `2fe5dd51` the planner searched all documents for both the police

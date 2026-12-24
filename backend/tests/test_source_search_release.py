@@ -28,9 +28,9 @@ def test_search_diagnostics_are_archived_but_never_sent_to_model(monkeypatch):
         call = dict(
             type="function_call",
             call_id="search1",
-            name="search_sources",
+            name="search_by_meaning",
             status="completed",
-            arguments=json.dumps(dict(query="why", within=None)),
+            arguments=json.dumps(dict(question="Why?", within=None)),
         )
         return httpx.Response(
             200,

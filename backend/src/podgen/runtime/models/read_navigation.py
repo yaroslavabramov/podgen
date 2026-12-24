@@ -2,7 +2,7 @@
 
 import re
 
-from podgen.domain.source_tools import SEARCH_RANKINGS
+from podgen.domain.source_tools import KEYWORD_SEARCH, MEANING_SEARCH
 from podgen.writing.prompts.text import text as prompt_text
 
 READERS = {
@@ -26,8 +26,10 @@ class ReadingLinks:
         return issued[1] if issued and issued[0] < turn else {}
 
     def resolve(self, name, arguments, turn):
-        if name in SEARCH_RANKINGS:
-            return dict(arguments, offset=0, ranking=SEARCH_RANKINGS[name])
+        if name == MEANING_SEARCH:
+            return dict(query=arguments["question"], within=arguments["within"], offset=0, ranking="hybrid")
+        if name == KEYWORD_SEARCH:
+            return dict(query=arguments["terms"], within=arguments["within"], offset=0, ranking="bm25")
         if name == "continue_search":
             page = self._target(arguments["ref"], turn).get("search")
             # Journal metadata omits null fields. An absent scope searches all documents.

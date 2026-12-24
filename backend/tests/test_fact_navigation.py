@@ -37,8 +37,8 @@ def setup(monkeypatch, *, enabled=True):
 
 def delivered(journal, history, proxy, result, index=0):
     data = dict(
-        name="search_sources",
-        arguments=dict(query="query"),
+        name="search_by_meaning",
+        arguments=dict(question="query", within=None),
         result=result,
         call_index=index,
         call_id=f"search{index}",
@@ -193,8 +193,8 @@ def test_native_wire_keeps_repeat_pointer_but_no_identity_journal(monkeypatch):
             output = dict(
                 type="function_call",
                 call_id=f"search{turn}",
-                name="search_sources",
-                arguments=json.dumps(dict(query="text", within=None)),
+                name="search_by_meaning",
+                arguments=json.dumps(dict(question="text", within=None)),
             )
             if turn == 1:
                 return answer(body, turn, [dict(type="compaction", encrypted_content="state"), output])
@@ -224,7 +224,7 @@ def test_native_wire_keeps_repeat_pointer_but_no_identity_journal(monkeypatch):
         for e in journal.events(journal.root)
         if e["event_kind"] == "source_tool_result"
     ]
-    searches = [r for r in records if r["data"]["name"] == "search_sources"]
+    searches = [r for r in records if r["data"]["name"] == "search_by_meaning"]
     assert searches[0]["data"]["result"] == result
     assert searches[1]["data"]["result"]["hits"][0]["previous_result"] == dict(index=0, match="same_text")
     assert searches[0]["data"]["search_delivery_identity"]["passages"]

@@ -3,6 +3,7 @@
 from pydantic import Field
 
 from podgen.domain.errors import ContractError
+from podgen.domain.source_tools import KEYWORD_SEARCH, MEANING_SEARCH
 from podgen.writing.prompts.text import text as prompt_text
 from podgen.writing.retrieval_policy import Arguments as Arguments
 
@@ -17,8 +18,13 @@ class SourceRange(Arguments):
     end: int | None
 
 
-class SourceQuery(Arguments):
-    query: str
+class MeaningSearch(Arguments):
+    question: str = Field(description=prompt_text("source-tools", "MeaningSearch.question"))
+    within: str | None
+
+
+class KeywordSearch(Arguments):
+    terms: str = Field(description=prompt_text("source-tools", "KeywordSearch.terms"))
     within: str | None
 
 
@@ -37,14 +43,9 @@ def function(name, model, description, **fields):
     return dict(type="function", name=name, description=description, parameters=parameters, strict=True)
 
 
-def search_tool(name, *, within):
-    return function(
-        name,
-        SourceQuery,
-        prompt_text("source-tools", name),
-        query=prompt_text("source-tools", f"{name}.query"),
-        within=within,
-    )
+def search_tools(*, within):
+    yield function(MEANING_SEARCH, MeaningSearch, prompt_text("source-tools", MEANING_SEARCH), within=within)
+    yield function(KEYWORD_SEARCH, KeywordSearch, prompt_text("source-tools", KEYWORD_SEARCH), within=within)
 
 
 def reading_tools():

@@ -38,6 +38,7 @@ def test_search_then_read_after_restart_with_exact_private_receipts(monkeypatch)
     def execute(name, args, **options):
         corpus.calls.append(name)
         if name == "search_sources":
+            assert args == dict(query="Where is the needle?", within="S1", offset=0, ranking="hybrid")
             match = dict(source_id="S1", start=position, end=position + 6)
             other = dict(match, start=position + 2000, end=position + 2006)
             return dict(
@@ -49,7 +50,7 @@ def test_search_then_read_after_restart_with_exact_private_receipts(monkeypatch)
         return frozen.execute(name, args, **options)
 
     corpus.execute = execute
-    search = action(1, "search_sources", query="needle", within="S1")
+    search = action(1, "search_by_meaning", question="Where is the needle?", within="S1")
     turns = []
     receipt = None
 

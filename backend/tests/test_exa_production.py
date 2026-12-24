@@ -33,8 +33,10 @@ def test_episode_gemini_and_exa_share_contents_and_script_checks_still_use_terra
     # The planner can commission a lead directly after reading the report.
     early = [r for r in models.requests if r["metadata"]["podgen_stage"] == "plan"][-1]
     calls = {i["name"] for i in early["input"] if i.get("type") == "function_call"}
-    assert "read_material" in calls and "search_sources" not in calls
-    assert {"search_sources", "request_research", "read_source"} <= {t.get("name") for t in early["tools"]}
+    assert "read_material" in calls and calls.isdisjoint({"search_by_meaning", "search_keywords"})
+    assert {"search_by_meaning", "search_keywords", "request_research", "read_source"} <= {
+        t.get("name") for t in early["tools"]
+    }
     done = runner.run(wait=False)
     assert done["status"] == "assembled", done["progress"].get("error_code")
     assert runner.run(wait=False) == done

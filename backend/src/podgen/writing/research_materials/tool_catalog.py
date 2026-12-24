@@ -1,21 +1,20 @@
 """Render complete declarations before pinning. Role binding only selects whole tools."""
 
-from podgen.domain.source_tools import SEARCH_RANKINGS
 from podgen.writing.prompts.text import text as prompt_text
-from podgen.writing.source_arguments import function, reading_tools, search_tool
+from podgen.writing.source_arguments import function, reading_tools, search_tools
 
 from . import runtime_tools as args
 from .tools import ReadMaterial
 
 KEY = "tool_instructions"
-VERSION = "research-tool-instructions/8"
+VERSION = "research-tool-instructions/9"
 
 
 def searches(*, reports):
     within = prompt_text("research-tools", "within")
     if reports:
         within += " " + prompt_text("research-tools", "within.report_scope")
-    return [search_tool(name, within=within) for name in SEARCH_RANKINGS]
+    return search_tools(within=within)
 
 
 def readers(*, reports):

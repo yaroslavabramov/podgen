@@ -6,20 +6,20 @@ Read original text. For a specific passage without a ref, search first and wait 
 Copy a hit's ref or a supplied read_source reference. Reopen a passage with its E read_id from this task. Use next or previous for adjoining text. An S identifier opens the beginning only.
 {{endsection}}
 
-{{section search_sources}}
+{{section search_by_meaning}}
 Semantic search.
 {{endsection}}
 
-{{section search_sources.query}}
-Limit 1000 characters and 128 tokens.
+{{section MeaningSearch.question}}
+One focused question in a full sentence. Limit 1000 characters and 128 tokens.
 {{endsection}}
 
 {{section search_keywords}}
 Keyword search.
 {{endsection}}
 
-{{section search_keywords.query}}
-Limit 1000 characters.
+{{section KeywordSearch.terms}}
+Words, names or numbers to match. Limit 1000 characters.
 {{endsection}}
 
 {{section continue_search}}

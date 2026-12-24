@@ -133,7 +133,7 @@ def test_many_aliases_have_bounded_pages_and_preserve_every_original_selector(mo
             <= dict(DIVERSE_STREAMING_PROFILE)["max_response_bytes"]
         )
         view, issued = project(
-            "search_sources" if not turn else "continue_search", raw, turn, 9600, search=query
+            "search_by_meaning" if not turn else "continue_search", raw, turn, 9600, search=query
         )
         assert version not in json.dumps(view)
         links.remember(dict(turn_index=turn, reading_links=issued))

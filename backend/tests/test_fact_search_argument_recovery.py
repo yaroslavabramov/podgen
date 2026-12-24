@@ -23,8 +23,16 @@ from tests.support.source_search_index import admitted
 from tests.support.source_tool_runtime import final
 
 
-@pytest.mark.parametrize("search", ["search_sources", "search_keywords"])
-def test_search_pages_keep_scope_and_reject_unknown_links_after_restart(repo, scope, monkeypatch, search):
+@pytest.mark.parametrize(
+    "search,arguments",
+    [
+        ("search_by_meaning", dict(question="What is known about bacteria?")),
+        ("search_keywords", dict(terms="bacteria")),
+    ],
+)
+def test_search_pages_keep_scope_and_reject_unknown_links_after_restart(
+    repo, scope, monkeypatch, search, arguments
+):
     store, ref = admitted(repo, scope[0])
     monkeypatch.setattr("podgen.retrieval.streaming.models", lambda _: TinyModels())
     index = StreamingSearchIndex(store, ref, streaming_profile())
@@ -69,7 +77,7 @@ def test_search_pages_keep_scope_and_reject_unknown_links_after_restart(repo, sc
         )
         if turn == 0:
             batch = [
-                call(1, search, query="bacteria", within=None),
+                call(1, search, within=None, **arguments),
                 call(2, "continue_search", ref="Q1"),
             ]
         elif turn == 1:
@@ -113,6 +121,7 @@ def test_search_pages_keep_scope_and_reject_unknown_links_after_restart(repo, sc
         if e["event_kind"] == "source_tool_result"
     ]
     assert records[0]["name"] == search
+    assert json.loads(records[0]["raw_arguments"]) == dict(arguments, within=None)
     assert records[0]["result"]["result_version"] == records[2]["result"]["result_version"]
     assert "search_delivery_identity" not in records[1]
     assert records[2]["search_delivery_identity"]["passages"]
