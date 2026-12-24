@@ -2071,6 +2071,28 @@ author payload (`structural` → `document`). Scope, evidence, instructions,
 tools and reply schemas matched. All scripts matched the archived outputs.
 No paid calls, manual text changes or new claims about model quality.
 
+### Revision guidance by available action, 24 December
+
+The solo rollback in `7d62095e` restored instructions for every edit mode
+on top of the selected response schema. Keep the range rules in the
+sequence schema. Pin the solo supplements at run creation and include
+paragraph IDs only when offered. A short script receives the existing
+word target even with no required findings. Keep the first revision's
+instruction to develop a different passage after cuts. For tool edits,
+the version response explains batching and the dialogue brief covers joins.
+Research tools describe their own purpose and share the resume rule.
+
+Compared against `ff00b207` offline using the ice plan, three successive
+script and review pairs from `7c9eda5e`, the fact check from `37ee90e2`
+and solo fixtures. Compared 31 complete request pairs, including synthetic
+recheck inputs, and inspected the other stage instructions separately.
+Payloads, tool availability, constraints and settings matched. Counting
+whitespace-separated words in instructions and descriptions, the first
+solo scene revision went from 2,240 to 1,927 and the first ice revision
+from 1,967 to 1,900. PostgreSQL workflow tests used simulated replies.
+No manual script edits, model overrides or paid calls. Effects on the
+generated text remain unmeasured.
+
 ### Ice dialogue — what the two first readings actually caught
 
 Offline audit of the requests, tool results, reviews and author replies from

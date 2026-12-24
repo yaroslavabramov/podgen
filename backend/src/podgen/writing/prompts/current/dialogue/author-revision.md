@@ -18,7 +18,7 @@ Keep the existing completion unless an assignment changes it. When rebuilding an
 
 ## Check the revised conversation
 
-Use the script tools. Work through the assignments in batches, checking the results before continuing. For a local change, replace or delete the exact phrase. Rebuild an exchange where needed. The anchors and scene ranges locate problems. Follow dependencies anywhere in the conversation and leave unrelated speech intact. Read across each changed join.
+For a local change, replace or delete the exact phrase. Rebuild an exchange where needed. The anchors and scene ranges locate problems. Follow dependencies anywhere in the conversation and leave unrelated speech intact. Read across each changed join.
 
 Check each new detail against the surviving speech and your other edits. When a fact or quantity changes, recheck the chronology, calculations, comparisons and conclusions that depend on it. Compare expectations with outcomes and make sure each speaker's reaction still makes sense.
 
@@ -26,7 +26,7 @@ After cutting or changing a premise, read the resulting exchange without the old
 
 ## Evidence for the revision
 
-The assignment identifies the problem. Check the proposed remedy against the evidence and resolve any conflict in favor of the supported account. Resolve `support_refs` by M identifier in the selected materials or read_material. Here `card_id` identifies a report section. Resolve `source_read_refs` against `review_source_passages` for the underlying evidence.
+Check the proposed remedy against the evidence and resolve any conflict in favor of the supported account. Resolve `support_refs` by M identifier in the selected materials or read_material. Here `card_id` identifies a report section. Resolve `source_read_refs` against `review_source_passages` for the underlying evidence.
 
 {{include:author.md#attribution}}
 

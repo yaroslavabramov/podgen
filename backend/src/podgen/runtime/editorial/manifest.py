@@ -180,6 +180,10 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
         manifest["solo_word_budget"] = budget
     context = behavior.revision_context_for(materials.format)
     manifest[REVISION_CONTEXT_KEY] = context
+    if materials.format == "solo":
+        from podgen.writing.revision.context import solo_guidance
+
+        manifest["solo_revision_guidance"] = solo_guidance()
     from podgen.writing.revision.tools import definitions as script_tools
 
     manifest["revision_tools"] = script_tools(materials.speaker_labels)

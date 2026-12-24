@@ -21,7 +21,7 @@ class SourceCatalogPage(CatalogPage):
 
 
 class ResearchCitationPage(SourceCatalogPage):
-    result_id: str = Field(description=prompt_text("research-tools", "ResearchCitationPage.result_id"))
+    result_id: str = Field(description=prompt_text("research-tools", "result_id"))
 
 
 class SourceRequest(Arguments):
@@ -60,5 +60,5 @@ class ResearchRead(Arguments):
 
 
 class ResearchSelection(Arguments):
-    result_id: str = Field(description=prompt_text("research-tools", "ResearchSelection.result_id"))
+    result_id: str = Field(description=prompt_text("research-tools", "result_id"))
     reason: str = Field(description=prompt_text("research-tools", "ResearchSelection.reason"))

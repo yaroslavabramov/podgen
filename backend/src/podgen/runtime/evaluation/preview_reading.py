@@ -29,8 +29,14 @@ def compile_reading(context: PreviewContext, inputs, reader_response_transport):
     revision = None
     decision = None
     if base == "revise":
+        from podgen.writing.revision.context import solo_guidance
+
         from .revision_preview import prepare as prepare_revision
 
+        if materials.format == "solo":
+            options["solo_revision_guidance"] = (
+                snapshot.manifest["solo_revision_guidance"] if snapshot else solo_guidance()
+            )
         readings = dict(reader=inputs["reader_feedback"], fact=inputs["fact_feedback"])
         if snapshot:
             index = int(stage.rsplit("-", 1)[1]) - 1

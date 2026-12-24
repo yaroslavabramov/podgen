@@ -33,12 +33,17 @@ def test_accepted_short_draft_is_developed_once_and_then_reviewed(repo, scope, p
     assert row["status"] == "assembled"
     assert row["progress"]["revisions_used"] == 1
     commissions = {
-        b["metadata"]["podgen_stage"]: request_payload(b)
+        b["metadata"]["podgen_stage"]: b
         for b in model.requests
         if b["metadata"]["podgen_stage"].startswith("revise-") and b["metadata"]["podgen_source_turn"] == "0"
     }
     assert set(commissions) == {"revise-1"}
-    brief = commissions["revise-1"]
+    request = commissions["revise-1"]
+    instructions = request["instructions"]
+    assert "revision_operation.shortfall" in instructions and "target_words" in instructions
+    assert "estimated_word_target" not in instructions
+    assert "replace_whole" not in instructions and "insert_before" not in instructions
+    brief = request_payload(request)
     assert not brief["revision_tasks"]
     gap = brief["revision_operation"]["shortfall"]
     assert gap["current_words"] < gap["minimum_words"] <= gap["target_words"]

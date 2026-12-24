@@ -9,9 +9,38 @@ from podgen.domain.canonical import digest
 from podgen.runtime.editorial import revision
 from podgen.runtime.editorial.turns import request_payload
 from podgen.runtime.evaluation.preview import preview_request
+from podgen.runtime.models.messages_wire import messages_request
 from podgen.writing import behavior
 from tests.assignment_cases import audited_case
 from tests.revision_cases import composition
+
+
+@pytest.mark.parametrize("scale", ["local", "sequence", "whole_episode"])
+@pytest.mark.parametrize("stage", ["revise-1", "revise-2"])
+def test_solo_guidance_matches_the_offered_edits(stage, scale):
+    materials, plan, script, reviews, profile = audited_case(scale)
+    body = preview_request(
+        uuid4(),
+        stage,
+        profile(stage),
+        materials,
+        draft=script,
+        approved_plan=plan,
+        reader_feedback=reviews["reader"],
+        fact_feedback=reviews["fact"],
+    )
+    operation = request_payload(body)["revision_operation"]
+    native = messages_request(body)
+    instructions = native["system"]
+    result = native["output_config"]["format"]["schema"]["properties"]["result"]["anyOf"][0]
+    for field in ("replace_whole", "insert_before"):
+        assert (field in instructions) == (field in operation)
+    assert "shortfall" not in instructions
+    assert ("estimated_word_target" in instructions) == (stage == "revise-1")
+    assert ("structural" in instructions) == ("version" in result["properties"])
+    assert "range_id" not in instructions
+    if scale == "sequence":
+        assert "range_id" in result["properties"]["sequences"]["description"]
 
 
 @pytest.mark.parametrize("scale", ["local", "sequence"])

@@ -7,8 +7,9 @@ from podgen.writing.model_references import bind_schema, preview_references
 from podgen.writing.plan_editing import contract as plan_contract
 from podgen.writing.projections import role_payload, validate_model_content
 from podgen.writing.prompts import RoleInstructions
-from podgen.writing.prompts.composition import identity, render
+from podgen.writing.prompts.composition import identity
 from podgen.writing.research_materials.pinning import role_instructions
+from podgen.writing.revision.context import apply_solo_guidance
 from podgen.writing.revision.contracts import response_mode
 
 from .compiler import response_request
@@ -29,8 +30,6 @@ def stage_prompt(stage, materials, tools, story=None):
     if stage not in plan_editing.DEDICATED:
         format = story_planning.format_for(stage, materials.format, story)
         body = role_instructions(materials, role, format=format).body
-        if stage == "revise-1" and format == "solo":
-            body = body.rstrip() + "\n\n" + render("solo/author-revision.md#development").strip()
     body = plan_contract.instructions(stage, body)
     body = with_tools(body, stage, tools)
     return RoleInstructions(identity(role, body), body)
@@ -104,6 +103,7 @@ def compile_reading_request(
     fact_navigation_view=None,
     reading_audit_context=None,
     revision_tools=None,
+    solo_revision_guidance=None,
     prompt_cache_layout=None,
     source_tool_contract=None,
     messages_tool_policy=None,
@@ -112,6 +112,9 @@ def compile_reading_request(
 ):
     from podgen.writing.reading_views import reading_payload
 
+    operation = inputs.get("revision_operation")
+    if operation and materials.format == "solo":
+        instructions = apply_solo_guidance(instructions, solo_revision_guidance, operation)
     navigation = catalog_view(source_tool_contract)
     payload = reading_payload(
         base_stage(stage),
@@ -183,7 +186,6 @@ def compile_reading_request(
     body = bind(
         compile_body(body, stage, profile, reader_response_transport), stage, profile, source_tool_contract
     )
-    operation = inputs.get("revision_operation")
     if base_stage(stage) == "revise" and operation and response_mode(operation) == "structural":
         from podgen.writing.revision.tools import definitions
 

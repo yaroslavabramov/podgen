@@ -8,7 +8,7 @@ from . import runtime_tools as args
 from .tools import ReadMaterial
 
 KEY = "tool_instructions"
-VERSION = "research-tool-instructions/7"
+VERSION = "research-tool-instructions/8"
 
 
 def searches(*, reports):

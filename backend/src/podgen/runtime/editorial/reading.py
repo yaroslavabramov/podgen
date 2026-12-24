@@ -173,6 +173,7 @@ class Commission:
             revision_context_contract=revision_context_from_manifest(manifest),
             reading_audit_context=self.audit.view if self.audit is not None else None,
             revision_tools=manifest.get("revision_tools"),
+            solo_revision_guidance=manifest.get("solo_revision_guidance"),
             **revision.inputs if revision else {},
         )
 
