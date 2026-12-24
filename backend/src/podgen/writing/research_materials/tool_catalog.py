@@ -8,15 +8,14 @@ from . import runtime_tools as args
 from .tools import ReadMaterial
 
 KEY = "tool_instructions"
-VERSION = "research-tool-instructions/6"
+VERSION = "research-tool-instructions/7"
 
 
-def searches(*, policy, reports, repeated):
+def searches(*, reports):
     within = prompt_text("research-tools", "within")
     if reports:
         within += " " + prompt_text("research-tools", "within.report_scope")
-    extra = prompt_text("research-tools", "repeats") if repeated else ""
-    return [search_tool(name, policy=policy, within=within, extra=extra) for name in SEARCH_RANKINGS]
+    return [search_tool(name, within=within) for name in SEARCH_RANKINGS]
 
 
 def readers(*, reports):
@@ -85,13 +84,12 @@ def navigation(*, reports):
         )
 
 
-def declarations(*, policy, reports):
+def declarations(*, reports):
     return dict(
         definitions=[
-            *searches(policy=policy, reports=reports, repeated=False),
+            *searches(reports=reports),
             *readers(reports=reports),
             *navigation(reports=reports),
         ],
-        fact_search_tools=searches(policy=policy, reports=reports, repeated=True),
         fact_request_research=research(anchored=True),
     )

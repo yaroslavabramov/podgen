@@ -8,7 +8,7 @@ Use `revision_guidance` to resolve each required problem across the complete pla
 
 {{include:planner.md#evidence}}
 
-Check factual objections and gaps in the report with `search_sources` or `search_keywords` first. Search each claim separately. For a known document, set `within` to its S identifier. Wait for the results, then open the relevant hit's `ref` with `read_source`. When review notes conflict, use the passage in context to decide what the source supports.
+Check factual objections and gaps in the report against retained documents first. Search each claim separately. For a known document, set `within` to its S identifier. Wait for the results, then open the relevant hit's `ref` with `read_source`. When review notes conflict, use the passage in context to decide what the source supports.
 
 Only if a significant question remains open, send `request_research` in a later turn. You can send independent questions together after checking each one.
 

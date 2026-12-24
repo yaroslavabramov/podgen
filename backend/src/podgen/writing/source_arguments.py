@@ -37,16 +37,11 @@ def function(name, model, description, **fields):
     return dict(type="function", name=name, description=description, parameters=parameters, strict=True)
 
 
-def search_tool(name, *, policy, within, extra=""):
-    instructions = [prompt_text("source-tools", name)]
-    if policy:
-        instructions.append(prompt_text("source-tools", "search.grouping"))
-    if extra:
-        instructions.append(extra)
+def search_tool(name, *, within):
     return function(
         name,
         SourceQuery,
-        " ".join(instructions),
+        prompt_text("source-tools", name),
         query=prompt_text("source-tools", f"{name}.query"),
         within=within,
     )

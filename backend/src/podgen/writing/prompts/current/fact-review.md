@@ -14,7 +14,7 @@ Check quotations against original wording. Allow scenic reconstruction consisten
 
 {{section evidence}}## Investigate the specific gap
 
-Start with delivered evidence. Before weakening a claim for lack of support or seeking new material, search the retained documents and inspect relevant passages with `read_source`. If `search_sources` finds the topic but misses a specific detail, try `search_keywords` with that detail in the source language. Document what you checked and what remains inaccessible. For unresolved questions use quick web lookup when offered. Read and bind the underlying passage before citing it.
+Start with delivered evidence. Before weakening a claim for lack of support or seeking new material, search the retained documents and inspect relevant passages with `read_source`. Document what you checked and what remains inaccessible. For unresolved questions use quick web lookup when offered. Read and bind the underlying passage before citing it.
 
 Before calling `request_research`, ask whether cutting, narrowing or attributing the disputed detail preserves the point of the passage. If so, request that edit instead. Reserve extended research for an essential unresolved question requiring deeper comparison. Supply exact quotes and utterance indices. Preserve the claim and its attribution without strengthening it. Keep your hypothesis separate.
 

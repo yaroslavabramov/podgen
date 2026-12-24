@@ -34,28 +34,22 @@ def by_name(tools):
     return names
 
 
-def assert_search(tools, *, fact, reports):
-    for name in ("search_sources", "search_keywords"):
+def assert_search(tools):
+    for name, description, limit in (
+        ("search_sources", "Semantic search.", "Limit 1000 characters and 128 tokens."),
+        ("search_keywords", "Keyword search.", "Limit 1000 characters."),
+    ):
         tool = tools[name]
-        description = tool["description"]
+        assert tool["description"] == description
         schema = tool.get("input_schema") or tool["parameters"]
         fields = schema["properties"]
         assert set(fields) == set(schema["required"]) == {"query", "within"}
         assert schema["additionalProperties"] is False
-        assert "read_source" in description and "independent confirmation" in description
-        assert ("previous_result" in description) == fact
-        query = fields["query"]["description"]
-        if name == "search_sources":
-            assert "meaning" in description and "cross-language" in description
-            assert "focused question" in query and "128 tokens" in query
-        else:
-            assert "specific name" in description and "source language" in query
-            assert "match separately" in query
+        assert fields["query"]["description"] == limit
         scope = fields["within"]["description"]
-        assert "all readable" in scope and "S document" in scope
-        assert ("research_contents" in scope) == reports
+        assert "all readable" in scope and "S document" in scope and "research_contents" in scope
     assert "specific passage" in tools["read_source"]["description"]
-    assert "Wait for the match" in tools["read_source"]["description"]
+    assert "wait for the match" in tools["read_source"]["description"]
     continuation = tools["continue_search"]
     page = continuation.get("input_schema") or continuation["parameters"]
     assert set(page["properties"]) == {"ref"}
@@ -104,7 +98,7 @@ def test_full_provider_request_and_next_turn(materials, current, stage):
         if profile.provider == "anthropic":
             request = messages_request(request)
         tools = by_name(request["tools"])
-        assert_search(tools, fact=stage == "fact-review", reports=True)
+        assert_search(tools)
         assert ("web_search" in tools) == (stage == "fact-review")
         assert ("select_research_result" in tools) == (stage == "plan")
         for name, fields in {
@@ -142,8 +136,12 @@ def test_each_role_has_only_its_tools_across_concurrent_turns(current, materials
         provider = _profile(stage).provider
         offered = by_name(contract.role_definitions(current, stage, provider))
         planning, fact = stage.startswith("plan"), stage.startswith("fact-review")
-        assert ("passage.read_id" in stage_prompt(stage, materials, current).body) == fact
-        assert_search(offered, fact=fact, reports=True)
+        text = stage_prompt(stage, materials, current).body
+        assert ("passage.read_id" in text) == fact
+        assert ("previous_result" in text) == fact
+        assert "independent confirmation" in text
+        assert "search_sources" not in text and "search_keywords" not in text
+        assert_search(offered)
         assert ("anchors" in offered["request_research"]["parameters"]["properties"]) == fact
         assert ("web_search" in offered) == fact
         assert ("select_research_result" in offered) == planning
@@ -170,7 +168,7 @@ def test_recording_keeps_selected_text_without_offering_an_unavailable_tool(mate
     assert payload["support"][0]["text"]
 
 
-@pytest.mark.parametrize("key", ["definitions", "fact_search_tools", "tool_instructions"])
+@pytest.mark.parametrize("key", ["definitions", "tool_instructions"])
 def test_changed_or_unversioned_descriptions_cannot_resume(current, key):
     if key == "tool_instructions":
         current.pop(key)

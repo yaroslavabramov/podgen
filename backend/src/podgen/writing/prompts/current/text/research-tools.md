@@ -1,7 +1,3 @@
-{{section repeats}}
-previous_result points to an earlier preview in work history. Check whether the excerpt changed.
-{{endsection}}
-
 {{section within}}
 An S document from list_sources, or null for all readable documents.
 {{endsection}}

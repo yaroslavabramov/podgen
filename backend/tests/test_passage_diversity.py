@@ -14,7 +14,6 @@ from podgen.domain.errors import Conflict
 from podgen.persistence.database import query
 from podgen.retrieval.config import (
     DIVERSE_STREAMING_PROFILE,
-    PASSAGE_POLICY,
     STREAMING_PROFILE,
     streaming_profile,
 )
@@ -22,7 +21,6 @@ from podgen.retrieval.diversity import group
 from podgen.retrieval.preview import page
 from podgen.retrieval.streaming import StreamingSearch
 from podgen.runtime.editorial.search import StreamingSearchIndex
-from podgen.writing.research_materials.tool_catalog import searches
 from podgen.writing.source_catalog import Source
 from tests.source_search_support import TinyModels
 from tests.support.source_search_index import admitted
@@ -237,17 +235,6 @@ def test_preview_checks_access_for_visible_variant_sources_beyond_inline_aliases
     output = page([selected], docs, "original", 0, dict(DIVERSE_STREAMING_PROFILE))
     assert scopes == [set(id(d) for d in docs.values())]
     assert set(output["sources"]) == set(docs)
-
-
-def test_grouping_does_not_add_model_arguments():
-    def parameters(policy):
-        return {
-            tool["name"]: tool["parameters"] for tool in searches(policy=policy, reports=True, repeated=False)
-        }
-
-    before, after = parameters(None), parameters(PASSAGE_POLICY)
-    assert before == after
-    assert all(set(schema["required"]) == {"query", "within"} for schema in after.values())
 
 
 def test_exact_sql_groups_before_every_candidate_cap_and_keeps_all_aliases(repo, scope):

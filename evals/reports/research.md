@@ -463,6 +463,18 @@ wording and specificity. They measure retrieval on selected details,
 not automated coverage, punctuation or the effect of a new prompt.
 No paid calls, product changes or edits to the episode.
 
+**Search descriptions, 24 December.** The product now labels the tools
+“Semantic search.” and “Keyword search.” Query descriptions give only
+the hard limits. Removed the suggested fallback order and duplicate
+navigation advice. Retrieval and scope are unchanged.
+
+Compared complete offline requests before and after on the ice fact
+check (`37ee90e2`) and plan (`7c9eda5e`). Only instructions and tool
+descriptions changed. The pre-change fact request matched the live
+archive. The archived plan predates the two-tool setup. No overrides,
+manual edits or new generation. Whether the model chooses differently
+remains untested.
+
 ### A known interview in the Louvre revision, 20 December
 
 In `2fe5dd51` the planner searched all documents for both the police

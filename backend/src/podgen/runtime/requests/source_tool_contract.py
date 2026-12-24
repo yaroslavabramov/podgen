@@ -56,7 +56,7 @@ def _research_tools(retrieval):
         "default_read_chars": 9600,
         "context_policy": "provider-compaction/1",
     }
-    tools.update(tool_catalog.declarations(policy=retrieval.get("retrieval_policy"), reports=True))
+    tools.update(tool_catalog.declarations(reports=True))
     return tools
 
 
@@ -144,8 +144,6 @@ def role_definitions(contract, stage, provider):
     replacements = {}
     if fact:
         replacements["request_research"] = contract["fact_request_research"]
-        if navigation_enabled(contract, stage):
-            replacements.update((tool["name"], tool) for tool in contract["fact_search_tools"])
     result = deepcopy(
         [
             replacements.get(tool["name"], tool)

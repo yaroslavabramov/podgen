@@ -43,7 +43,7 @@ def test_only_first_research_plan_explores_alternatives_before_choosing_the_stor
     assert "strongest available original" in evidence
     assert revision.startswith(brief + task)
     assert exploration not in revision
-    assert revision.index("search_sources") < revision.index("request_research")
+    assert revision.index("Search each claim separately") < revision.index("request_research")
     assert "later turn" in revision and "later turn" not in initial
     for research in (initial, revision):
         assert research.count(evidence) == 1
