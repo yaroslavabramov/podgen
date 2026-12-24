@@ -534,6 +534,40 @@ and omitting obsolete pagination arguments. Text and scope were preserved.
 No provider calls or overrides. Whether the checker now asks questions
 and verifies more claims remains open.
 
+### Ice fact check with question and terms fields, 24 December
+
+Ran the first fact check only in `d6ed8463` at `f9301d97`. Reused the
+109-turn dialogue, fixed plan, materials, provider settings and tool
+access from `feb2568e`. Compared the archived first requests. Only the
+two search declarations and run metadata changed. No manual edits or
+restrictions on new material. Stopped after the validated review.
+
+| Measure | feb2568e | d6ed8463 |
+| --- | ---: | ---: |
+| Hybrid searches, library / scoped | 14 / 1 | 0 / 0 |
+| Keyword searches, library / scoped | 0 / 13 | 13 / 7 |
+| Reads / distinct documents / exact rereads | 39 / 13 / 11 | 32 / 9 / 7 |
+| Claim decisions / adverse decisions / findings | 35 / 20 / 16 | 31 / 20 / 18 |
+| Review turns / anchor repairs / web searches | 18 / 0 / 1 | 7 / 1 / 1 |
+| Cost from receipts at pinned rates, USD | 0.464449 | 0.340809 |
+
+The checker sent every term list to BM25. It never asked a semantic
+question. E48 missed S18 on windows and verandahs. E56 opened that
+sentence via a customs search. No decision assessed the renovation.
+The automatic repair corrected one quotation reference in D4 and cost
+USD 0.001255, included above. It left the verdicts and advice intact.
+
+F5 flagged the unclear 100 tons delivered versus 80 lost. F10 caught
+repeat redemption of stolen tickets. Both readings had opened the letter.
+Three earlier objections disappeared. D4 checked financial loss on Martinique
+without checking weak sales. D13 checked committee membership without
+checking Tagore's personal control of supplies. D28 checked the end of
+imports without checking which ice house was demolished. The checker
+had the committee passage and both sites in S49, but missed S34 on brisk
+sales and S55 on demolition. The prior reading reached both via hybrid
+search. The queries also differed. This run shows a change in tool use
+without establishing better coverage or superiority of either ranker.
+
 ### A known interview in the Louvre revision, 20 December
 
 In `2fe5dd51` the planner searched all documents for both the police
