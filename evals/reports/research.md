@@ -431,6 +431,38 @@ across the whole library and no reliable improvement in factual coverage.
 Distinguish failure to retrieve a passage from failure to open an available
 source when comparing subsequent readings.
 
+**Query wording in the same run.** All seven requests kept the same
+instructions and declarations. Both tools took `query` and `within`.
+The checker sent term lists in all 14 hybrid calls despite the field
+asking for one focused question. The planner trial in `8f8a4d83` used
+`search_by_meaning(question, within, …)` with explicit full-sentence
+guidance and got three questions. It also changed the other tool and
+used a different model and role. That result cannot isolate a field name.
+
+Offline replay over the same 64 documents with the production hybrid
+ranker. Before replay, chose one reference detail per query and wrote
+two English probes per detail. Ranks are for a window containing the
+marked passage. A dash means outside the ranked list.
+
+| Call and reference | Archived | Focused terms | Focused question |
+| --- | ---: | ---: | ---: |
+| E10 bishop's last ice, S6 | 1 | – | 1 |
+| E11 salt in the dessert mixture, S21 | 28 | 1 | 3 |
+| E12 cup donor, S33 | 5 | 2 | 3 |
+| E13 stolen tickets, S49 | 13 | 1 | 1 |
+| E14 ice for hospitals, S49 | 141 | 4 | 6 |
+| E15 Indian signatories, S49 | 4 | 1 | 1 |
+| E17 ice-cutting patent, S49 | 11 | 3 | 1 |
+| E49 conversion windows, S18 | – | – | 15 |
+
+First-six hits rose from 3 to 6 and 7. On E17, narrowing the original
+list about coffee debt, patents, profit and competition to `Wyeth ice
+cutting patent` already recovered the target. The question was “Did
+Wyeth patent his ice cutting technology?” The probes changed both
+wording and specificity. They measure retrieval on selected details,
+not automated coverage, punctuation or the effect of a new prompt.
+No paid calls, product changes or edits to the episode.
+
 ### A known interview in the Louvre revision, 20 December
 
 In `2fe5dd51` the planner searched all documents for both the police
