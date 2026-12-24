@@ -386,8 +386,50 @@ query for `Modane` alone found S17 first, outside the 85 scored queries.
 Compared full request previews with `7c9eda5e` planning and `d0066840`
 fact review. Only search and reading tool declarations and the fact
 review's search instructions changed. No script edits or paid calls.
-The union measures availability across two pages. How often the model
-chooses the useful lookup and whether it changes a verdict remain open.
+The union measures availability across two pages. The first live check follows.
+
+### Ice fact check with both searches, 24 December
+
+Ran only the first fact check in `37ee90e2` at `5b1110eb`. Reused the
+109-turn script, accepted plan, research and profiles of `d0066840`.
+Compared the complete archived first requests. The changes were the search
+instructions, tool declarations and run metadata. Kept all acquisition and
+research tools available. No manual script edits. The operator tried to
+record a planning pause after the completed reading on a fixed plan.
+Corrected the operator stop status and verified the saved output hash
+against the export without another model call.
+
+| First reading | 23 Dec | 24 Dec |
+| --- | ---: | ---: |
+| Hybrid searches across all documents / scoped | 20 / 8 | 13 / 1 |
+| Keyword searches across all documents / scoped | 0 / 0 | 0 / 15 |
+| Original passages opened | 30 | 19 |
+| Claim decisions / required findings | 34 / 23 | 24 / 18 |
+| Model turns / web searches | 8 / 1 | 7 / 1 |
+| Cost from receipts at pinned rates, USD | 0.364664 | 0.311120 |
+
+The checker sent term lists to hybrid search again. It used keywords
+inside S49 twelve times, S21, S22 and S33 once each. Six keyword searches
+led directly to reads. Four of those passages were cited across nine
+findings. E25 led to the ticket theft account in S49. F10 correctly
+distinguished theft from repeat redemption, missed in the earlier check.
+Both checks had opened that passage. Causality remains uncertain.
+
+The lower finding count includes combined objections and missed checks.
+The checker noted uncertainty about the Madras conversion without asking
+for a cut. D24 verified the building's later use. The checker never opened
+S18 or S4. E49 mixed names, dates and architectural details in one global
+query. Offline BM25 on that same query ranked the passage 67th. Manual
+`windows veranda` missed the global shortlist but ranked third within M8.
+`windows verandah` ranked fourth globally. In Bombay the first E15 hit
+was S48, cited in M10 for the 1862 factory. The preview started after
+that fact. Opening the link would have shown it. The checker opened S49
+instead and omitted the earlier factory objection.
+
+Keep keyword lookup for specific details. This run shows no use of it
+across the whole library and no reliable improvement in factual coverage.
+Distinguish failure to retrieve a passage from failure to open an available
+source when comparing subsequent readings.
 
 ### A known interview in the Louvre revision, 20 December
 
