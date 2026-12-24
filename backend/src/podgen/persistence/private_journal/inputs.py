@@ -5,7 +5,6 @@ from podgen.domain.errors import AccessDenied
 from podgen.persistence.archive_authorization import archive_write
 from podgen.persistence.database import one
 from podgen.persistence.execution.bindings import bind_references
-from podgen.persistence.execution.live import authorize
 from podgen.persistence.project_access import locked_member
 
 from . import metadata_access
@@ -63,8 +62,6 @@ def bind(repo, project, run_id, *, generation=(), inputs=()):
     def write(tx, row):
         repo.authorize_project(tx, project, write=True)
         last = row["last_id"]
-        if last is not None:
-            authorize(repo, tx, project, last)
         refs = _public_inputs(repo, tx, project, run_id, inputs)
         if not refs and not generation and last is None:
             refs = (RuntimeRef(record_kind="context_assembly", record_id=row["manifest_id"]),)

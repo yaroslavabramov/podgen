@@ -1,22 +1,9 @@
 """Metadata and direct references of requested runtime records; loading is never an access decision."""
 
-from uuid import UUID
-
 from podgen.domain.errors import AccessDenied
 
 from .blob_access import BLOB_COLUMNS
 from .database import query
-
-
-def sources(predicate):
-    """Group steps that used the same sources."""
-    return f"""
-    SELECT l.runtime_record_id,e.last_input_id
-    FROM semantic_execution_links l JOIN execution_entries e USING(project_id,entry_id)
-    WHERE l.project_id=:p AND {predicate}
-    GROUP BY l.runtime_record_id,e.last_input_id
-    """
-
 
 SQL = f"""
 WITH runtime_reach(record_id) AS (SELECT unnest(CAST(:ids AS uuid[])))
@@ -38,11 +25,7 @@ SELECT r.project_id,r.record_id,r.record_kind,r.audience,r.reference_policy,
             WHERE b.project_id=a.project_id AND b.storage_key=a.storage_key
         ) binding)))
         FROM runtime_blob_refs a WHERE a.project_id=r.project_id AND a.record_id=r.record_id),
-        '[]'::jsonb) AS blob_references,
-    CASE WHEN r.reference_policy='acquisition-journal/2' THEN '[]'::jsonb ELSE
-        COALESCE((SELECT jsonb_agg(to_jsonb(origin)) FROM (
-            {sources("l.runtime_record_id=r.record_id")}
-        ) origin), '[]'::jsonb) END AS semantic_sources
+        '[]'::jsonb) AS blob_references
 FROM runtime_reach n CROSS JOIN LATERAL (
     SELECT project_id,record_id,record_kind,audience,reference_policy
     FROM runtime_records WHERE project_id=:p AND record_id=n.record_id LIMIT 1
@@ -55,7 +38,7 @@ def visible_rows(tx, project, reader, sql, **params):
     """Load membership with the first live metadata, including an empty batch.
 
     The lateral subquery is gated by the member row. A populated invocation
-    graph still needs this fresh check before loading mutable provenance.
+    graph still needs this fresh check.
     """
     if reader is not None and reader.repo.in_workspace(project):
         yield from query(tx, sql, p=project, **params).mappings()
@@ -80,7 +63,4 @@ def visible_rows(tx, project, reader, sql, **params):
 
 
 def load(tx, project, identities, known, *, reader=None):
-    for row in visible_rows(tx, project, reader, SQL, ids=list(identities), known=list(known)):
-        for source in row["semantic_sources"]:
-            source["runtime_record_id"] = UUID(source["runtime_record_id"])
-        yield row
+    yield from visible_rows(tx, project, reader, SQL, ids=list(identities), known=list(known))

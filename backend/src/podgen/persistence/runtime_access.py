@@ -5,18 +5,7 @@ from itertools import batched
 from podgen.domain.contracts.common import ArtifactRef, BlobRef, RuntimeRef
 
 from .blob_access import BLOB_FACTS
-from .runtime_frontier import sources, visible_rows
-
-_SOURCES = sources("l.runtime_record_id=ANY(CAST(:records AS uuid[]))")
-
-# Runtime roots often introduce both blob and semantic references. Read those
-# independent frontiers together without multiplying their cardinalities.
-_SOURCES_WITH_BLOBS = f"""
-SELECT s.*,NULL::uuid AS project_id,NULL::text AS storage_key,NULL::text AS sha256,
-       NULL::bigint AS byte_length,NULL::text AS media_type
-FROM ({_SOURCES}) s
-UNION ALL SELECT NULL,NULL,b.* FROM ({BLOB_FACTS}) b
-"""
+from .runtime_frontier import visible_rows
 
 
 class RuntimeFacts:
@@ -27,7 +16,6 @@ class RuntimeFacts:
 
     def reset(self):
         self.rows, self.references, self.missing = {}, {}, set()
-        self.semantic_sources = {}
 
     def prefetch(self, project, references, *, blob_keys=()):
         self._closure(project, [reference.record_id for reference in references], blob_keys=blob_keys)
@@ -94,7 +82,6 @@ class RuntimeFacts:
             refs.append(ref)
             if binding := item["binding"]:
                 self.blobs.rows[key[0], ref.storage_key] = dict(binding, project_id=key[0])
-        self.semantic_sources[key] = row["semantic_sources"]
         self.references[key] = refs
 
     def _live_facts(self, project, blob_keys, reader):
@@ -107,13 +94,7 @@ class RuntimeFacts:
                 self.tx,
                 project,
                 reader,
-                _SOURCES_WITH_BLOBS,
-                records=[],
+                BLOB_FACTS,
                 keys=list(blobs),
             ):
-                if row["runtime_record_id"] is not None:
-                    self.semantic_sources[project, row["runtime_record_id"]].append(
-                        {field: row[field] for field in ("runtime_record_id", "last_input_id")}
-                    )
-                else:
-                    self.blobs.rows[project, row["storage_key"]] = row
+                self.blobs.rows[project, row["storage_key"]] = row

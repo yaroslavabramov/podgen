@@ -4,7 +4,6 @@ from podgen.domain.errors import AccessDenied
 from podgen.persistence.access_facts import access_facts
 from podgen.persistence.database import one, query
 from podgen.persistence.project_access import allows_private, member_sql
-from podgen.persistence.read_authorization import authorization_state
 
 
 def remember_role(repo, tx, project, role):
@@ -15,20 +14,7 @@ def remember_role(repo, tx, project, role):
         facts.roles[project] = dict(role=role)
 
 
-def _run(repo, tx, project, run_id, actor):
-    dict(actor_id=actor)
-
-
 def run(repo, tx, project, run_id):
-    state = authorization_state(repo, tx)
-    # Run status is mutable. Only a read operation has a fixed, read-only snapshot.
-    if state is None or state.owner is None:
-        return _load_run(repo, tx, project, run_id)
-    row = _load_run(repo, tx, project, run_id)
-    return dict(row) if row else None
-
-
-def _load_run(repo, tx, project, run_id):
     row = one(
         tx,
         f"""SELECT r.*,m.role AS reader_role FROM ({member_sql(repo, project)}) m
@@ -44,7 +30,6 @@ def _load_run(repo, tx, project, run_id):
         return None
     if row["actor_id"] != repo.actor_id:
         raise AccessDenied()
-    _run(repo, tx, project, run_id, row["actor_id"])
     return {key: value for key, value in row.items() if key != "reader_role"}
 
 
@@ -98,10 +83,8 @@ def read_entries(repo, tx, project, columns, selector, **params):
     rows = list(
         query(
             tx,
-            f"""SELECT {columns},w.actor_id AS run_actor,
-        m.role AS reader_role
+            f"""SELECT {columns},m.role AS reader_role
         FROM execution_entries e JOIN writing_records c USING(project_id,entry_id)
-        JOIN writing_runs w USING(project_id,run_id)
         LEFT JOIN ({member_sql(repo, project)}) m ON true
         WHERE e.project_id=:p AND {selector}""",
             p=project,
@@ -112,9 +95,4 @@ def read_entries(repo, tx, project, columns, selector, **params):
     if not rows:
         return rows
     remember_role(repo, tx, project, rows[0]["reader_role"])
-    from podgen.persistence.execution.live import authorize_many
-
-    for row in rows:
-        _run(repo, tx, project, row["run_id"], row["run_actor"])
-    authorize_many(repo, tx, project, {row["last_input_id"] for row in rows})
     return rows

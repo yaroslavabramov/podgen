@@ -2,7 +2,7 @@
 
 The caller supplies a topological ordering of one immutable operation. Only
 plain, project-visible records whose dependencies fit that ordering qualify.
-A record with an artifact, execution ancestry or outside dependency requires
+A record with an artifact or outside dependency requires
 the general authorization walk. Membership belongs to the caller's transaction.
 """
 
@@ -18,8 +18,6 @@ expected AS MATERIALIZED (
     SELECT r.record_id
     FROM expected e JOIN runtime_records r USING(record_id,record_kind)
     WHERE r.project_id=:p AND r.audience='project'
-      AND NOT EXISTS (SELECT FROM semantic_execution_links x
-                      WHERE x.project_id=:p AND x.runtime_record_id=e.record_id)
       AND NOT EXISTS (SELECT FROM runtime_artifact_refs a
                       WHERE a.project_id=:p AND a.record_id=e.record_id AND a.read_required)
       AND NOT EXISTS (

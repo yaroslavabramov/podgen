@@ -13,7 +13,7 @@ from podgen.persistence.read_authorization import read_connection
 
 from . import access, metadata_access
 from .archive import ExecutionArchiveAdapter
-from .current_state import authorize_history, identity_row
+from .current_state import identity_row
 
 BATCH = 64
 
@@ -22,19 +22,16 @@ BATCH = 64
 class Attempt:
     revision: int
     turns: Path | None
-    owners: tuple[UUID, ...]
 
 
-def authorize_attempts(repo, project, run_id, ids):
-    """Include private state changes without archive aliases or blobs."""
+def authorize_run(repo, project, run_id):
     with read_connection(repo) as tx:
         access.run_access(repo, tx, project, run_id)
-        authorize_history(repo, tx, project, run_id, ids)
 
 
 def _limits(tx, project, run_id, ids, directory):
     return {
-        row["id"]: Attempt(row["revision"], directory / str(row["id"]) if directory else None, ids)
+        row["id"]: Attempt(row["revision"], directory / str(row["id"]) if directory else None)
         for row in query(
             tx,
             """SELECT a.id,
@@ -76,7 +73,7 @@ def _turn_rows(tx, project, run_id, ids):
 
 def _snapshot(repo, project, run_id, ids, turns, directory):
     with read_connection(repo) as tx:
-        authorize_attempts(repo, project, run_id, ids)
+        authorize_run(repo, project, run_id)
         result = _limits(tx, project, run_id, ids, directory)
         if turns:
             for attempt in turns:
@@ -134,7 +131,6 @@ def event_batches(journal, root, limits, *, bodies=True):
             )
             if not rows:
                 return
-            authorize_attempts(repo, project, root["run_id"], limits.owners)
             page = [event_row(project, root, row) for row in rows]
             payloads = None
             if bodies:
@@ -149,7 +145,7 @@ def event_batches(journal, root, limits, *, bodies=True):
 def event_pages(journal, root):
     attempt = root["invocation_id"]
     with read_connection(journal.repo) as tx:
-        authorize_attempts(journal.repo, journal.project, root["run_id"], [attempt])
+        authorize_run(journal.repo, journal.project, root["run_id"])
         limits = _limits(tx, journal.project, root["run_id"], [attempt], None)[attempt]
     for events, _ in event_batches(journal, root, limits, bodies=False):
         yield events
@@ -164,5 +160,5 @@ def turn_pages(journal, root, selection=None):
     if selection.turns and selection.turns.exists():
         with selection.turns.open(encoding="utf-8") as stream:
             for page in batched(map(json.loads, stream), BATCH):
-                authorize_attempts(journal.repo, journal.project, root["run_id"], selection.owners)
+                authorize_run(journal.repo, journal.project, root["run_id"])
                 yield [identity_row(row) for row in page]

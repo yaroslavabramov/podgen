@@ -1,11 +1,10 @@
-"""Direct current descriptors, with fresh access to every contributing fact."""
+"""Read current descriptors under the reader's role."""
 
 from uuid import UUID
 
 from podgen.domain.errors import AccessDenied
-from podgen.persistence.database import one, query
-from podgen.persistence.execution import live
-from podgen.persistence.project_access import member_sql
+from podgen.persistence.database import query
+from podgen.persistence.project_access import PRIVATE_ROLES, member_sql
 from podgen.persistence.read_authorization import read_connection
 
 from .metadata_access import remember_role
@@ -30,24 +29,6 @@ def identity_row(value):
     }
 
 
-def authorize_history(repo, tx, project, run_id, attempts):
-    if not attempts:
-        return
-    row = one(
-        tx,
-        """SELECT ARRAY(SELECT DISTINCT last_input_id FROM execution_entries
-          WHERE project_id=:p AND run_id=:r AND attempt_id=ANY(CAST(:ids AS uuid[]))) AS sets""",
-        p=project,
-        r=run_id,
-        ids=list(attempts),
-    )
-    # execution_entries has an exact (project, run, set) foreign key.
-    # Callers have authorized this run. Check the live resources for every set.
-    from podgen.persistence.execution.live import authorize_many
-
-    authorize_many(repo, tx, project, row["sets"])
-
-
 def _descriptors(repo, tx, project, run_id, selection, *, owned, **params):
     """Read the selected descriptors with the reader's role. Stage lookups require the run owner."""
     rows = (
@@ -62,7 +43,9 @@ def _descriptors(repo, tx, project, run_id, selection, *, owned, **params):
               AND m.role=ANY(:private_roles)
         )
         SELECT d.descriptor,a.* FROM authorized a LEFT JOIN selected d ON true""",
-            **live.principal(repo, project),
+            p=project,
+            actor=repo.actor_id,
+            private_roles=list(PRIVATE_ROLES),
             r=run_id,
             owned=owned,
             **params,

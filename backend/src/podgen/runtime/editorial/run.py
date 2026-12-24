@@ -139,7 +139,7 @@ class OperationGuard:
 
     def __call__(self):
         self.checkpoint()
-        self.store.authorize_inputs(self.run_id)
+        self.store.authorize_member()
         self.checkpoint()
 
 

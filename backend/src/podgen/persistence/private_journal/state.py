@@ -4,7 +4,6 @@ from uuid import uuid5
 
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.database import one
-from podgen.persistence.execution import live
 from podgen.persistence.project_access import member_sql
 from podgen.persistence.read_authorization import read_connection
 
@@ -44,7 +43,6 @@ def head(repo, project, run_id):
         metadata_access.remember_role(repo, tx, project, row["reader_role"])
         if row["last_entry_id"] is None:
             return None
-        live.authorize(repo, tx, project, row["last_input_id"])
         if "generation_calls" in row["accounting"]:
             row["accounting"].setdefault("output_reserved", 0)
         row["accounting"].setdefault("uncertain_calls", 0)

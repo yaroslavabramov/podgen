@@ -41,6 +41,16 @@ verify that existing current descriptors survive the upgrade and accept new
 events. The stage lookup
 reads one matching row with 4,096 unrelated attempts.
 
+On 24 December 2026 the links from step results to journal entries were removed
+(migration `0082_no_execution_links`). In the Louvre database, 406 of 456 links
+repeated locators already stored in the result, and the other 50 pointed at the
+entry that published it. Source access had been decided by project role alone
+since 18 December, so the links no longer guarded a read. A result is now
+recognized by its contract, and publishing the same result twice is a conflict.
+The journal, the results and the current state tables hold different data and
+stay separate. Request and response bodies exist only in PostgreSQL. The object
+store holds no second copy.
+
 ## Reusing writing results and reading live access facts
 
 The document and

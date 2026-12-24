@@ -112,7 +112,7 @@ class ResearchMaterials:
         """
         if run_id not in store.last_input:
             raise ContractError("execution_material_inputs_not_prepared")
-        return replace(self, authorize=lambda: store.authorize_inputs(run_id))
+        return replace(self, authorize=store.authorize_member)
 
     @property
     def case_id(self):

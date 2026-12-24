@@ -43,7 +43,6 @@ def export_saved(journal, directory, monkeypatch):
         "snapshot",
         lambda j, run, roots, **kwargs: nullcontext({r["invocation_id"]: None for r in roots}),
     )
-    monkeypatch.setattr("podgen.runtime.exports.selection.authorize_attempts", lambda *args: None)
     monkeypatch.setattr(export_archive, "event_pages", lambda j, root: iter([j.events(root)]))
     monkeypatch.setattr(
         export_archive, "turn_pages", lambda j, root, selection: iter([model_turns.rows(j, root)])

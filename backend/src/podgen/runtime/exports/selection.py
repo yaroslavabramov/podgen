@@ -1,12 +1,10 @@
 """The exact attempt selection and immutable semantic outputs used by all export views."""
 
 from itertools import batched
-from uuid import UUID
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.private_journal.archive import ExecutionArchiveAdapter
-from podgen.persistence.private_journal.archive_pages import authorize_attempts
 from podgen.runtime.requests.source_tool_contract import applies, from_manifest
 
 
@@ -43,12 +41,6 @@ class ExportSelection:
         ]
         for refs in batched(outputs, 64):
             self.records.update(zip(refs, self.read_many(refs), strict=True))
-        attempts = files.ledger(
-            lambda ids: authorize_attempts(
-                journal.repo, journal.project, run_id, [UUID(value) for value in ids]
-            )
-        )
-        attempts(str(row["invocation_id"]) for row in self.attempt_rows)
         self.turn_roots = self._turn_roots()
 
     def __getattr__(self, name):

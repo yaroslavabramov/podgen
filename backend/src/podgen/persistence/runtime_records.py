@@ -1,9 +1,6 @@
 """One append boundary for immutable runtime records, including package and staging imports."""
 
 from collections.abc import Iterable
-from dataclasses import dataclass
-from itertools import batched
-from uuid import UUID
 
 from podgen.domain.canonical import canonical_bytes
 from podgen.domain.contracts.common import ArtifactRef, BlobRef, RuntimeRef
@@ -13,24 +10,6 @@ from podgen.domain.references import walk_values
 from podgen.persistence.project_access import PRIVATE_ROLES, WRITE_ROLES, locked_member, require_private
 
 from .database import json_text, one, query
-
-
-@dataclass(frozen=True)
-class Provenance:
-    """Sources and exact bindings selected by the journal in the current write snapshot."""
-
-    last_input_id: int
-    covered: frozenset[ArtifactRef | RuntimeRef]
-    entries: tuple[UUID, ...]
-
-
-_LINK = """INSERT INTO semantic_execution_links(project_id,runtime_record_id,entry_id)
-    SELECT :project,:r,unnest(CAST(:entries AS uuid[]))"""
-
-
-def _link_pages(tx, project, ref, pages):
-    for page in pages:
-        query(tx, _LINK, project=project, r=ref.record_id, entries=list(page))
 
 
 def publish_runtime(repo, project, ref, payload, audience, *, replay):
@@ -68,7 +47,7 @@ def append_runtime(
     *,
     replay=False,
     existing=...,
-    provenance: Provenance | None = None,
+    covered: frozenset[ArtifactRef | RuntimeRef] = frozenset(),
 ):
     repo.authorize_project(tx, project, write=True)
     repo._lock(tx, project)
@@ -77,9 +56,6 @@ def append_runtime(
     if audience == "private":
         require_private(repo, tx, project)
     canonical_bytes(payload)
-    pages = batched(provenance.entries if provenance else (), 128)
-    if provenance and audience != "private":
-        raise ContractError("invalid_semantic_audience")
     if existing is ...:
         existing = one(
             tx,
@@ -98,27 +74,20 @@ def append_runtime(
         # A previously public record can acquire private dependencies later.
         # Replaying it must pass the same audience checks as a new publication.
         validate_runtime_inputs(repo, tx, project, (ref,), audience)
-        _link_pages(tx, project, ref, pages)
         return ref
     links = tuple(linked for _, _, linked in walk_values(payload))
-    pending = links
-    if provenance:
-        pending = (link for link in links if link not in provenance.covered)
-    validate_runtime_inputs(repo, tx, project, pending, audience)
-    entries = next(pages, ())
+    # The journal has already matched covered references to the inputs of its step.
+    validate_runtime_inputs(repo, tx, project, (link for link in links if link not in covered), audience)
     body = json_text(payload)
     query(
         tx,
-        (f"WITH linked AS ({_LINK}) " if entries else "")
-        + "INSERT INTO runtime_records VALUES(:project,:r,:k,CAST(:body AS json),:a)",
+        "INSERT INTO runtime_records VALUES(:project,:r,:k,CAST(:body AS json),:a)",
         project=project,
-        entries=list(entries),
         r=ref.record_id,
         k=ref.record_kind,
         body=body,
         a=audience,
     )
-    _link_pages(tx, project, ref, pages)
     # Ref/blob decisions cannot survive publication; locked roles are unchanged
     # within this same transaction.
     from .publication_scope import AccessChange, Append

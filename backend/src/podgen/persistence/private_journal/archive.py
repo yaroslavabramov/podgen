@@ -5,7 +5,6 @@ from itertools import batched
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.domain.errors import AccessDenied
 from podgen.domain.references import walk_values
-from podgen.persistence.access_facts import access_facts
 from podgen.persistence.read_authorization import (
     read_connection,
     read_operation,
@@ -100,12 +99,8 @@ class ExecutionArchiveAdapter:
 
 def read_published(repo, project, refs):
     """Published outputs have normal project references. No private file access is needed."""
-    from .semantic import restore_locators
+    from .semantic import RESULT_CONTRACTS, restore_locators
 
-    with read_connection(repo) as tx:
-        rows = repo.get_runtime_many(project, refs)
-        sources = access_facts(repo, tx).runtimes.semantic_sources
-        return [
-            restore_locators(row) if sources[project, ref.record_id] else row
-            for ref, row in zip(refs, rows, strict=True)
-        ]
+    rows = repo.get_runtime_many(project, refs)
+    # Other records may contain the locator key as ordinary data.
+    return [restore_locators(row) if row.get("contract") in RESULT_CONTRACTS else row for row in rows]

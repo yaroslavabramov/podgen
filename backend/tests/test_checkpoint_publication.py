@@ -8,9 +8,11 @@ from uuid import uuid4, uuid5
 import pytest
 from sqlalchemy import event
 
+from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict
 from podgen.persistence.database import query
 from podgen.persistence.private_journal import store as writer
+from podgen.persistence.private_journal.contracts import SemanticResult
 from podgen.persistence.private_journal.objects import prepare
 from podgen.runtime.editorial.journal import WritingJournal
 from tests.support.private_journal_core import private as private
@@ -102,3 +104,39 @@ def test_interruption_after_sql_append_rolls_back_bytes_and_checkpoint(private, 
     assert _state(repo, project) == (0, 0, 0)
     writer.save(WritingJournal(repo, project), command)
     assert _state(repo, project) == (1, 2, 1)
+
+
+def test_result_is_published_once_and_keeps_its_citations(private):
+    repo, project, command = private
+    journal = WritingJournal(repo, project)
+    command = _receipt(command, project)
+    writer.save(journal, command)
+    cited = RuntimeRef(record_id=command.views[0]["record_id"], record_kind="tool_execution")
+    output = RuntimeRef(record_id=uuid4(), record_kind="tool_execution")
+    payload = dict(
+        contract="writing-output/1",
+        stage="draft",
+        request_ref=cited.model_dump(mode="json"),
+        output="spoken text",
+    )
+    final = replace(
+        command,
+        kind="attempt_output",
+        entry_id=uuid4(),
+        attempt=None,
+        objects=(),
+        views=(),
+        state=dict(status="completed", output_record_id=str(output.record_id)),
+        semantic_result=SemanticResult(output, payload),
+    )
+    writer.save(journal, final)
+    assert journal.read(output) == payload
+    before = _state(repo, project)
+    for text in ("spoken text", "another text"):
+        repeated = replace(
+            final, entry_id=uuid4(), semantic_result=SemanticResult(output, dict(payload, output=text))
+        )
+        with pytest.raises(Conflict, match="runtime_id_reused_with_different_input"):
+            writer.save(journal, repeated)
+    assert _state(repo, project) == before
+    assert journal.read(output) == payload

@@ -17,7 +17,7 @@ GRANT SELECT ON
   projects, project_members, episodes, artifacts, artifact_revisions,
   revision_links, artifact_blobs, blobs, media_block_hashes,
   runtime_records, runtime_artifact_refs, runtime_blob_refs, runtime_runtime_refs, runtime_links,
-  semantic_execution_links, episode_production_runs, episode_production_events,
+  episode_production_runs, episode_production_events,
   episode_milestones, hosted_research_heads, writing_runs,
   execution_entries, writing_usage, execution_attempt_states, execution_step_states,
   writing_inputs,
@@ -66,7 +66,7 @@ GRANT INSERT ON web_security_events TO podgen_api, podgen_operator;
 
 -- Generation has no browser credentials, subject identifiers or membership management.
 GRANT INSERT ON blobs, artifact_blobs, media_block_hashes, runtime_records, runtime_links,
-  runtime_artifact_refs, runtime_blob_refs, runtime_runtime_refs, semantic_execution_links,
+  runtime_artifact_refs, runtime_blob_refs, runtime_runtime_refs,
   hosted_research_heads, writing_runs, execution_entries, writing_usage,
   execution_objects, writing_records, execution_attempt_states, execution_step_states,
   writing_inputs TO podgen_worker;
@@ -91,7 +91,6 @@ GRANT SELECT (project_id) ON web_workspaces TO podgen_catalog;
 GRANT SELECT (project_id,run_id,actor_id) ON writing_runs TO podgen_catalog;
 GRANT SELECT ON projects, project_members, blobs, media_block_hashes,
   runtime_records, runtime_artifact_refs, runtime_blob_refs, runtime_runtime_refs, runtime_links,
-  semantic_execution_links,
   revision_links,
   artifact_blobs, execution_entries, writing_inputs TO podgen_catalog;
 GRANT INSERT ON runtime_records, runtime_links, runtime_artifact_refs, runtime_blob_refs, runtime_runtime_refs,

@@ -6,13 +6,16 @@ from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict, ContractError
 from podgen.domain.references import walk_values
 from podgen.persistence.database import one
-from podgen.persistence.execution import live, runtime_bindings
-from podgen.persistence.read_authorization import invalidate_publication_facts
-from podgen.persistence.runtime_records import Provenance, append_runtime
+from podgen.persistence.execution import runtime_bindings
+from podgen.persistence.runtime_records import append_runtime
 
 from .lineage import lineage
 
 LOCATOR = "$podgen_execution_ref"
+# Only these records are written by publish(), so only they contain locators.
+RESULT_CONTRACTS = frozenset(
+    ("writing-output/1", "independent-reading-output/1", "writer-material-request/1")
+)
 
 
 def _transform(value, aliases):
@@ -55,7 +58,7 @@ def restore_locators(value):
     return value
 
 
-def _sources(repo, tx, project, command, references):
+def _sources(tx, project, command, references):
     """Resolve citations from their record IDs inside the result transaction."""
     result = command.semantic_result
     record = result.reference.record_id
@@ -73,8 +76,7 @@ def _sources(repo, tx, project, command, references):
             SELECT attempt_id,descriptor FROM execution_attempt_states
             WHERE project_id=:p AND run_id=:run AND stage=:stage
         ), selected AS (
-            SELECT e.entry_id,e.run_id,e.last_input_id
-            FROM execution_entries e WHERE e.project_id=:p AND (
+            SELECT e.run_id FROM execution_entries e WHERE e.project_id=:p AND (
                 e.entry_id=:entry OR e.entry_id IN (SELECT entry_id FROM cited)
                 OR (e.run_id=:run AND e.attempt_id IN (SELECT attempt_id FROM attempts))
             )
@@ -83,10 +85,7 @@ def _sources(repo, tx, project, command, references):
             (SELECT row_to_json(r) FROM runtime_records r
              WHERE r.project_id=:p AND r.record_id=:record) AS existing_record,
             ARRAY(SELECT DISTINCT run_id FROM selected) AS runs,
-            ARRAY(SELECT DISTINCT last_input_id FROM selected) AS sets,
             (SELECT descriptor FROM attempts ORDER BY (descriptor->>'attempt_index')::integer DESC LIMIT 1) AS descriptor,
-            ARRAY(SELECT entry_id FROM semantic_execution_links
-                  WHERE project_id=:p AND runtime_record_id=:record) AS linked,
             (SELECT jsonb_object_agg(record_id,jsonb_build_array(entry_id,record_kind)) FROM cited) AS aliases""",
         p=project,
         entry=command.entry_id,
@@ -100,19 +99,14 @@ def _sources(repo, tx, project, command, references):
         lineage(tx, project, command.run_id)
     ):
         raise ContractError("semantic_execution_source_missing")
-    live.authorize_many(repo, tx, project, row["sets"])
     descriptor = row["descriptor"]
     if completing and (not descriptor or descriptor["invocation_id"] != str(command.attempt_id)):
         raise ContractError("semantic_attempt_stage_mismatch")
     aliases = {UUID(key): (UUID(entry), kind) for key, (entry, kind) in (row["aliases"] or {}).items()}
     if record in aliases:
         raise Conflict("semantic_result_identity_is_private_alias")
-    entries = {command.entry_id, *(entry for entry, _ in aliases.values())}
-    if row["linked"] and set(row["linked"]) != entries:
-        raise Conflict("semantic_execution_sources_changed")
     covered = frozenset(candidates[pos - 1] for pos in row["covered"])
-    provenance = Provenance(command.last_input_id, covered, () if row["linked"] else tuple(entries))
-    return aliases, provenance, row["existing_record"], descriptor
+    return aliases, covered, row["existing_record"], descriptor
 
 
 def publish(repo, tx, project, command):
@@ -122,8 +116,10 @@ def publish(repo, tx, project, command):
         return
     if not isinstance(result.reference, RuntimeRef) or not isinstance(result.payload, dict):
         raise ContractError("invalid_semantic_result")
+    if result.payload.get("contract") not in RESULT_CONTRACTS:
+        raise ContractError("unsupported_semantic_result_contract")
     references = {ref for _, _, ref in walk_values(result.payload)}
-    aliases, provenance, prior, descriptor = _sources(repo, tx, project, command, references)
+    aliases, covered, prior, descriptor = _sources(tx, project, command, references)
     payload = _transform(result.payload, aliases)
     append_runtime(
         repo,
@@ -132,13 +128,7 @@ def publish(repo, tx, project, command):
         result.reference,
         payload,
         audience="private",
-        replay=True,
         existing=prior,
-        provenance=provenance,
+        covered=covered,
     )
-    from podgen.persistence.publication_scope import AccessChange
-
-    # Provenance is read live. Attaching it never changes the immutable body
-    # or the typed references projected at INSERT.
-    invalidate_publication_facts(repo, tx, effect=AccessChange())
     return descriptor

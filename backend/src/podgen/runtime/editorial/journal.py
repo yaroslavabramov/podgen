@@ -13,13 +13,13 @@ from podgen.domain.source_tools import SEARCH_ACTIONS
 from podgen.persistence.archive_authorization import archive_write
 from podgen.persistence.blob_batch import save_blobs
 from podgen.persistence.database import query
-from podgen.persistence.execution.live import authorize
 from podgen.persistence.private_journal import access, metadata_access, state
 from podgen.persistence.private_journal.attempt_projection import project_attempts_many
 from podgen.persistence.private_journal.contracts import Step
 from podgen.persistence.private_journal.encoding import archive_value
 from podgen.persistence.private_journal.inputs import bind, latest
 from podgen.persistence.private_journal.objects import prepare as prepare_bytes
+from podgen.persistence.private_journal.semantic import RESULT_CONTRACTS
 from podgen.persistence.private_journal.store import save
 from podgen.persistence.project_access import require_private
 from podgen.persistence.read_authorization import read_connection, read_operation
@@ -82,11 +82,7 @@ class WritingJournal:
     def record(self, payload, *, record_id=None, kind="tool_execution"):
         ref = RuntimeRef(record_kind=kind, record_id=record_id or uuid4())
 
-        if payload.get("contract") in (
-            "writing-output/1",
-            "independent-reading-output/1",
-            "writer-material-request/1",
-        ):
+        if payload.get("contract") in RESULT_CONTRACTS:
             self.complete(payload, reference=ref)
         else:
             self.repo.append_runtime(self.project, ref, payload, "private", replay=True)
@@ -455,10 +451,9 @@ class ExecutionSession:
         self._issued = None
         self._head_run, self._head = None, None
 
-    def authorize_inputs(self, run_id):
-
+    def authorize_member(self):
         with read_connection(self.repo) as tx:
-            return authorize(self.repo, tx, self.project, self.last_input[run_id])
+            return self.repo.authorize_project(tx, self.project)
 
     def publish(self, operation):
         return archive_write(self.repo, self.project, operation)
