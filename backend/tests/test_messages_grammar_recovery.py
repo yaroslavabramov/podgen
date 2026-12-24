@@ -5,7 +5,7 @@ from copy import deepcopy
 from types import SimpleNamespace
 from uuid import uuid4
 
-import httpx
+import httpx2
 import pytest
 
 from podgen.runtime.editorial.accounting import attempt_usage, incoming
@@ -21,6 +21,7 @@ from podgen.runtime.models.messages_wire import messages_request
 from podgen.runtime.requests.compiler import response_request
 from tests.source_tool_runtime_support import MemoryJournal
 from tests.support.messages_grammar_recovery import GRAMMAR_ERROR, request
+from tests.support.messages_stream import streamed
 from tests.support.research_navigation_contract import _profile
 from tests.support.research_runtime import invoke
 
@@ -137,7 +138,7 @@ def test_real_database_retry_keeps_paid_turn_and_validates_non_strict_arguments(
         sent.append(native)
         number = len(sent)
         if number == 2:
-            return httpx.Response(400, json=GRAMMAR_ERROR)
+            return httpx2.Response(400, json=GRAMMAR_ERROR)
         content = (
             [
                 dict(
@@ -150,9 +151,8 @@ def test_real_database_retry_keeps_paid_turn_and_validates_non_strict_arguments(
             if number < 4
             else [dict(type="text", text='{"answer":"done"}')]
         )
-        return httpx.Response(
-            200,
-            json=dict(
+        return streamed(
+            dict(
                 type="message",
                 role="assistant",
                 model=body["model"],
@@ -160,10 +160,10 @@ def test_real_database_retry_keeps_paid_turn_and_validates_non_strict_arguments(
                 stop_reason="tool_use" if number < 4 else "end_turn",
                 content=content,
                 usage=dict(input_tokens=100, output_tokens=10),
-            ),
+            )
         )
 
-    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+    with httpx2.Client(transport=httpx2.MockTransport(handler)) as client:
         gateway = ModelGateway(
             journal,
             lambda _: AnthropicProvider("test-key-absent-from-content", http_client=client),

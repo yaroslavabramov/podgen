@@ -137,7 +137,7 @@ def messages_request(body):
             if body["tool_choice"] == "auto"
             else dict(type="none")
         )
-    result.update(max_tokens=body["max_output_tokens"], stream=False)
+    result.update(max_tokens=body["max_output_tokens"], stream=True)
     if body.get("metadata", {}).get("podgen_prompt_cache_layout") == "research-role-prefix/2":
         from podgen.runtime.models.research_cache_layout import validate_boundaries
 

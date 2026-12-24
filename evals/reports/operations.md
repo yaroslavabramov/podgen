@@ -191,6 +191,26 @@ The former journal lookup test read two parent records with two SQL statements a
 
 An older staging format still checks access to the entire input set. Revoking the unused fixed plan can therefore block an own-plan run even though the selector omitted the text. The access regression tests distinguish selection from authorization.
 
+### Streamed Claude responses, 24 December
+
+Claude requests now use the official SDK (`anthropic` 2.25.0) and stream the
+response. The previous client waited up to 30 minutes on a silent connection,
+which Anthropic advises against because networks drop idle connections. A
+dropped response is an unknown outcome and resume can pay for it again. No
+such drop is recorded in these reports; the change is preventive.
+
+SDK retries, tracing and stream resumption stay off, so retry and spending
+rules are unchanged. The API version still comes from the model profile. The
+archive now holds the message assembled from the stream, not the raw response
+bytes. After an interruption it also holds the partial message and the usage
+reported so far. A stream that ends without its final event is never accepted.
+
+Only `stream` changed in the request body. The SDK sends the key as a bearer
+token. Checked offline against simulated event streams with tool turns,
+compaction, schema recovery and four kinds of interruption. No paid call was made, so
+delivery from the live service remains to be confirmed on the next
+authorized run.
+
 ## Episode SQL baseline
 
 At `79800c63` the [60-minute target fixture](../../backend/tests/web/test_hour_recording.py)

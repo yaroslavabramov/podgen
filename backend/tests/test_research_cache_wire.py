@@ -3,7 +3,6 @@
 import json
 from copy import deepcopy
 
-import httpx
 import httpx2
 import pytest
 
@@ -15,6 +14,7 @@ from podgen.runtime.models.messages_versions import CURRENT_API, api_version
 from podgen.runtime.models.openai_provider import OpenAIProvider
 from podgen.runtime.models.research_cache_layout import VERSION, content, mark_turn, validate_boundaries
 from podgen.runtime.models.responses_wire import responses_request
+from tests.support.messages_stream import streamed
 from tests.support.source_tool_runtime import call, final, setup
 
 
@@ -41,7 +41,6 @@ def test_real_tool_loop_submit_and_resume_keep_exact_results(monkeypatch, provid
     journal.root["request_record_id"] = journal.store_request(body)
     assert request_payload(body) == semantic
     submits = []
-    transport = httpx2 if provider == "openai" else httpx
 
     def handler(request):
         native = json.loads(request.content)
@@ -105,9 +104,9 @@ def test_real_tool_loop_submit_and_resume_keep_exact_results(monkeypatch, provid
                 stop_reason="tool_use" if turn < 5 else "end_turn",
                 usage=dict(input_tokens=100, output_tokens=10),
             )
-        return transport.Response(200, json=response)
+        return httpx2.Response(200, json=response) if provider == "openai" else streamed(response)
 
-    with transport.Client(transport=transport.MockTransport(handler)) as client:
+    with httpx2.Client(transport=httpx2.MockTransport(handler)) as client:
         factory = (
             (lambda _: OpenAIProvider("not-real", http_client=client))
             if provider == "openai"
