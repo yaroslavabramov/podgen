@@ -568,6 +568,47 @@ sales and S55 on demolition. The prior reading reached both via hybrid
 search. The queries also differed. This run shows a change in tool use
 without establishing better coverage or superiority of either ranker.
 
+### What changed before the first search, 24 December
+
+The first ten tool results delivered to the checker in `feb2568e` and
+`d6ed8463` matched exactly. Both search tools were available with automatic
+choice in all seven turns of the latter. Its 20 keyword calls came in
+two batches of 12 and eight. The first batch preceded all search results
+and context compaction. Every page offered six hits and the checker opened
+links from 18 of the 20 pages. A full page gives little indication that
+the specific question remains open. The 14 December planner's literal
+tool could take one contiguous phrase. Today's keyword tool accepts the
+same multi-topic lists that previously went to hybrid search.
+
+Local replay on the 64 admitted documents of `d6ed8463`. Reused the
+saved index and product rankers. Selected five details from the review
+comparison. Each cell gives the rank of the window containing the marked
+passage in BM25 / hybrid order. Only the first six are initially visible.
+A dash means outside the ranked set. All five original BM25 pages matched
+the archived window positions. The questions were written manually.
+
+| Search and passage | Original terms | Focused question | Question used in replay |
+| --- | --- | --- | --- |
+| E20 demolition, S55 | 46 / 8 | 5 / 2 | Was the Calcutta ice house demolished in 1882 the same building erected by public subscription in 1835? |
+| E21 sales, S34 | 30 / 4 | 18 / 3 | How well did the first shipment of ice sell in Martinique in 1806? |
+| E18 committee, S49 | 2 / 7 | 1 / 4 | Did Dwarkanath Tagore personally distribute ice in Calcutta or was he a member of the supply committee? |
+| E48 renovation, S18 | 11 / – | 69 / 16 | What happened to the windows and verandas when the Madras ice house was converted to a home? |
+| E14 tickets, S49 | 5 / 5 | 5 / – | Did Ladd report that stolen tickets were used a second time to obtain ice? |
+
+The fourth hybrid link on the ticket question still opened a longer
+passage containing the evidence. Shorter terms alone also changed ranks.
+For example, `Calcutta ice house demolition 1882` gave 7 / 4 and
+`Ladd tickets theft` gave 2 / 1. These selected cases measure access to
+specific evidence. They cannot identify a winning query format.
+
+The final request still contained the two ice houses (E50), committee
+membership (E51) and circular verandahs (E56) after compaction. The
+checker marked all 109 turns reviewed. D13 covered committee membership
+in turns 46–51 and omitted personal distribution in 51. In the prior
+reading D16 and D17 separately assessed these claims. Compare the actual
+claims against the decisions before attributing missed findings to ranking.
+No provider calls, changes to the script or production changes in this replay.
+
 ### A known interview in the Louvre revision, 20 December
 
 In `2fe5dd51` the planner searched all documents for both the police
