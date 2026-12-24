@@ -18,7 +18,7 @@ Keep the existing completion unless an assignment changes it. When rebuilding an
 
 ## Check the revised conversation
 
-For a local change, replace or delete the exact phrase. Rebuild an exchange where needed. The anchors and scene ranges locate problems. Follow dependencies anywhere in the conversation and leave unrelated speech intact. Read across each changed join.
+For a local change, replace or delete the exact phrase. Rebuild an exchange where needed. The anchors and scene ranges locate problems. Follow dependencies anywhere in the conversation and leave unrelated speech intact. Read across each changed join to check the flow (`read_script`).
 
 Check each new detail against the surviving speech and your other edits. When a fact or quantity changes, recheck the chronology, calculations, comparisons and conclusions that depend on it. Compare expectations with outcomes and make sure each speaker's reaction still makes sense.
 

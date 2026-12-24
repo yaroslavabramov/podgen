@@ -2093,6 +2093,18 @@ from 1,967 to 1,900. PostgreSQL workflow tests used simulated replies.
 No manual script edits, model overrides or paid calls. Effects on the
 generated text remain unmeasured.
 
+**Meaning check after `0c2e8f3d`.** The solo rewrite had lost its explicit
+limit on using report sections as evidence. Join checks survived in both
+roles but lost the link to the script reader. Restored the context-only
+limit and named `read_script` where available. The fact checker again
+distinguishes a changed excerpt at a familiar location in its navigation
+instructions. The two search descriptions remain unchanged.
+
+Repeated the 31 comparisons above against `0c2e8f3d` with the same inputs.
+Only instruction text changed. The active word target, shortfall assignment
+and first-pass guidance after cuts retain the wording from `ff00b207`.
+No model calls or script edits.
+
 ### Ice dialogue — what the two first readings actually caught
 
 Offline audit of the requests, tool results, reviews and author replies from

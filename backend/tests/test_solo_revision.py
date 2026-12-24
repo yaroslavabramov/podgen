@@ -37,7 +37,8 @@ def test_solo_guidance_matches_the_offered_edits(stage, scale):
         assert (field in instructions) == (field in operation)
     assert "shortfall" not in instructions
     assert ("estimated_word_target" in instructions) == (stage == "revise-1")
-    assert ("structural" in instructions) == ("version" in result["properties"])
+    tools = {tool["name"] for tool in native["tools"]}
+    assert ("read_script" in instructions) == ("read_script" in tools) == ("version" in result["properties"])
     assert "range_id" not in instructions
     if scale == "sequence":
         assert "range_id" in result["properties"]["sequences"]["description"]
